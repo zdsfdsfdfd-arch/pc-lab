@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.log
+*.zip
+host/sdk/
+*.tmp
+.env*
+.DS_Store
