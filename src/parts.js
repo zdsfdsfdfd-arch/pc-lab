@@ -1,0 +1,192 @@
+import {item as toPart} from './mapdb.cjs'
+import {storedImage} from './profile'
+import mapped from './index.json'
+import raw from './dns.json'
+import more from './more.json'
+import liquid from './aio.json'
+export const titles={case:'Корпус',board:'Материнская плата',cpu:'Процессор',cooler:'Охлаждение',ram:'Оперативная память',gpu:'Видеокарта',ssd:'SSD-накопитель',psu:'Блок питания',paste:'Термопаста',disk:'Диск SATA',fan:'Вентилятор корпуса'}
+export const keys=Object.keys(titles)
+export const info={
+ disk:'Дополнительное место для данных. Диски SATA требуют кабеля данных к плате и питания от блока питания.',
+ fan:'Упражнение показывает один вентилятор на выдув сзади. Размер и питание конкретного вентилятора проверь по инструкции корпуса и платы.',
+ paste:'Для тренировки шприц доступен всегда. Добавляй тюбик в смету, только если хочешь купить пасту отдельно. Поверх готового слоя её наносить не нужно.',
+ case:'Определяет, поместятся ли плата, видеокарта и кулер. Передние вентиляторы обычно подают свежий воздух, задний выводит нагретый.',
+ board:'Соединяет все детали. Сокет должен подходить процессору, слоты памяти — модулям DDR, а размер платы — корпусу.',
+ cpu:'Выполняет команды программ. Проверь сокет и версию BIOS платы. В комплекте OEM обычно нет кулера.',
+ cooler:'Отводит тепло от процессора. Сверь крепление с сокетом и высоту башни с допустимой высотой в корпусе.',
+ ram:'Временно хранит данные запущенных программ. Для двух модулей на этих платах начни со слотов A2 и B2. Для паспортной скорости может понадобиться профиль XMP или EXPO.',
+ gpu:'Обрабатывает графику. Проверь длину карты, мощность блока питания и разъём дополнительного питания. Монитор подключай к самой карте.',
+ ssd:'Хранит систему, игры и файлы. Эти накопители формата M.2 2280 ставятся прямо на плату. Кабели питания и SATA им не нужны.',
+ psu:'Питает все компоненты. Сверь мощность с рекомендациями для видеокарты. Используй только кабели, предназначенные для этого блока питания.'
+}
+export const catalog=Object.fromEntries(keys.map(k=>[k,[]])), parts={}
+function item(type,id,name,spec,params){
+ const p={type,id,name,spec,...params,...raw[id]}; catalog[type].push(p);parts[id]=p
+}
+function tower(id,name,white,xr,mini=false){
+ const limit=xr?420:mini?378:370, high=xr?175:165
+ item('case',id,name,(white?'Белый':'Чёрный')+' · '+(mini?'Micro-ATX':'ATX / Micro-ATX')+' · '+(xr?'3 × 120':mini?'2 × 140 + 120':'4 × 120')+' мм · GPU до '+limit+' мм',{white,xr,mini,limit,high})
+}
+tower('46_0','DeepCool CC560 ARGB V2',false,false)
+tower('3_0','DeepCool CC560 V2 White',true,false)
+tower('11_0','Montech XR Black',false,true)
+tower('11_7','Montech XR White',true,true)
+tower('69_0','DeepCool CH360',false,false,true)
+function mb(id,name,socket,mem,atx=false){item('board',id,name,[socket,atx?'ATX':'Micro-ATX','4 слота '+mem].join(' · '),{socket,mem,atx})}
+mb('14_0','MSI B650 Gaming Plus WiFi','AM5','DDR5',true)
+mb('14_2','MSI B650M Gaming Plus WiFi','AM5','DDR5')
+mb('7_0','MSI B550M PRO-VDH WiFi','AM4','DDR4')
+mb('13_0','MSI PRO B760M-P DDR4','LGA 1700','DDR4')
+function chip(id,name,socket,cores,hz){item('cpu',id,name,socket+' · '+cores+' · до '+hz+' ГГц · OEM',{socket,intel:socket==='LGA 1700'})}
+chip('23_0','AMD Ryzen 5 7500F','AM5','6 ядер','5')
+chip('19_0','AMD Ryzen 7 7700','AM5','8 ядер','5,3')
+chip('15_0','AMD Ryzen 5 5600','AM4','6 ядер','4,4')
+chip('28_0','AMD Ryzen 7 5700X','AM4','8 ядер','4,6')
+chip('16_0','Intel Core i5-12400F','LGA 1700','6 ядер','4,4')
+chip('29_0','Intel Core i5-14400F','LGA 1700','10 ядер','4,7')
+item('cooler','26_0','DeepCool AG400 BK ARGB','150 мм · AM4 / AM5 / LGA 1700 · ARGB',{height:150,rgb:true})
+item('cooler','21_0','DeepCool AK400 WH','155 мм · AM4 / AM5 / LGA 1700 · белый',{height:155,white:true})
+item('cooler','25_0','ID-Cooling SE-214-XT','AM4 / LGA 1700 · 120 мм · без подсветки',{height:150,old:true})
+function memory(id,name,mem,gb,rgb=false,white=false){item('ram',id,name+' '+gb+' ГБ',mem+' · 2 × '+gb/2+' ГБ · '+(mem==='DDR5'?'6000':'3200')+' МГц'+(white?' · белая':rgb?' · чёрная':''),{mem,gb,rgb,white})}
+memory('47_0','XPG Lancer Blade RGB','DDR5',32,true)
+memory('24_0','XPG Lancer Blade','DDR5',32)
+memory('47_2','XPG Lancer RGB WH','DDR5',32,true,true)
+memory('27_0','G.Skill Aegis','DDR4',16)
+memory('45_0','G.Skill Aegis','DDR4',32)
+function card(id,name,label,vram,length,power,brand){item('gpu',id,name,vram+' · '+String(length).replace('.',',')+' мм · БП от '+power+' Вт · '+(power===750?'16':'8')+' pin',{label,length,power,brand})}
+card('51_0','Palit GeForce RTX 5060 Dual','GEFORCE RTX','8 ГБ GDDR7',262.1,550,'PALIT')
+card('76_0','Gigabyte RTX 5050 Windforce OC','GEFORCE RTX','8 ГБ GDDR6',199,550,'GIGABYTE')
+card('35_0','Sapphire RX 9060 XT Pulse OC','RADEON','16 ГБ GDDR6',240,450,'SAPPHIRE')
+card('42_0','Gigabyte RTX 5070 Windforce OC','GEFORCE RTX','12 ГБ GDDR7',282,750,'GIGABYTE')
+for(const [id,gb] of [['34_0',1000],['38_0',500],['31_0',2000]]) item('ssd',id,'Kingston NV3 '+(gb===500?'500 ГБ':gb/1000+' ТБ'),'M.2 2280 · PCIe 4.0 ×4 · NVMe',{gb})
+for(const [id,name,watt,cert] of [['30_0','MSI MAG A650BN',650,'Bronze'],['32_0','DeepCool PK550D',550,'Bronze'],['36_0','MSI MAG A750GL PCIe5',750,'Gold'],['37_0','DeepCool PF450',450,'Standard']]) item('psu',id,name+' '+watt+' Вт',watt+' Вт · ATX · 80 PLUS '+cert,{watt,cert})
+import {isA4} from './chassis'
+export function dimensions(a){
+ if(a.type==='board')a.itx=form(a)==='Mini-ITX'
+ if(a.type==='case'&&isA4(a))Object.assign(a,{itxOnly:true,mini:true,unknownSize:false,limit:322,high:55,mounts:{top:[240],front:[]}})
+}
+function form(a){
+ if(!a)return ''
+ const text=[a.spec,a.name,a.url].join(' ')
+ if(a.type==='board')return /mini[ -]?itx|\bitx\b|\d{3}itx\b/i.test(text)?'Mini-ITX':/micro[ -]?atx|\bmatx\b/i.test(text)?'Micro-ATX':a.atx||/\batx\b/i.test(text)?'ATX':''
+ if(a.type==='psu')return /\bp?sfx(?:-l)?(?:\b|\d)/i.test(text)?'SFX':/\b(?:tfx|flex.atx)\b/i.test(text)?'другой':/\batx\b(?!\s*[23])/i.test(text)?'ATX':''
+ return ''
+}
+const tooLarge=(c,b)=>c?.itxOnly?!!form(b)&&form(b)!=='Mini-ITX':c?.mini&&b?.atx
+const wrongPSU=(c,s)=>c?.itxOnly&&!!form(s)&&form(s)!=='SFX'
+export const storeExtra=(a)=>{
+ if(!a||parts[a.id]||!keys.includes(a.type))return
+ dimensions(a)
+ catalog[a.type].push(a);parts[a.id]=a
+}
+for(let a of [...more,...liquid])storeExtra(a)
+const originals=new Set(Object.values(parts).map(a=>a.url.split('/')[4]))
+for(let row of mapped)if(!originals.has(row[0]))storeExtra(toPart(row))
+for(let a of Object.values(parts)){
+ const pic=storedImage(a)
+ if(a.mapped&&pic?.name&&!a.tracker){
+  a.full=pic.name
+  if(pic.article)a.sku=pic.article
+  a.name=pic.name.replace(/^(Корпус|Процессор|Видеокарта|Материнская плата|Кулер для процессора|Система охлаждения|Оперативная память|Блок питания|Термопаста|Вентилятор) /i,'')
+  if(pic.spec&&pic.spec.includes(','))a.spec=pic.spec.slice(0,160)
+ }
+ if(pic?.spec&&a.type==='case'&&a.unknownSize&&/ATX|ITX/i.test(pic.spec)){
+  a.mini=!/(?:Standard|E)-ATX/i.test(pic.spec)&&/Micro-ATX|Mini-ITX/i.test(pic.spec)
+  a.unknownSize=false
+ }
+}
+for(let a of catalog.board)dimensions(a)
+for(let a of catalog.case){
+ dimensions(a)
+ if(/CC560 .*V2|CH360/i.test(a.name)){a.mounts={top:[120,140,240],front:[120,140,240,280,360]}}
+ if(/^Montech XR (Black|White)$/i.test(a.name))a.mounts={top:[120,140,240,360],front:[]}
+}
+for(let a of catalog.cooler)if(!a.sockets)a.sockets=a.old?['AM4','LGA 1700','LGA 1851']:['AM4','AM5','LGA 1700','LGA 1851']
+export const defaultSet=keys.map((k,i)=>i>=8?null:catalog[k][0].id)
+export function uncertain(p){
+ const list=[]
+ if(p.case?.itxOnly&&p.board&&!form(p.board))list.push('формат платы — требуется Mini-ITX')
+ if(p.case?.itxOnly&&p.psu&&!form(p.psu))list.push('формат блока питания — требуется SFX или SFX-L')
+ if(p.case&&p.gpu&&(!p.case.limit||!p.gpu.length))list.push('длина видеокарты и запас места в корпусе')
+ if(p.cooler?.aio){
+  if(!p.case?.mounts||!p.cooler.mm)list.push('совместимость корпуса с радиатором в выбранном положении')
+  list.push('толщина радиатора с вентиляторами, зазоры до памяти и видеокарты, питание помпы')
+ }
+ if(keys.some(k=>p[k]?.mapped))list.push('точные размеры, питание и совместимость моделей из карты DNS')
+ if(p.cpu&&!p.cpu.socket||p.board&&!p.board.socket)list.push('сокеты процессора и платы')
+ if(p.board&&!p.board.mem)list.push('поколение оперативной памяти')
+ if(p.cooler&&!p.cooler.sockets?.length)list.push('крепления системы охлаждения')
+ if(p.fan)list.push('размер и разъём корпусного вентилятора')
+ if(p.disk)list.push('наличие свободного отсека, порта SATA и кабеля питания')
+ if(keys.some(k=>p[k]?.live))list.push('неполные данные DNS о товарах из автоматической загрузки')
+ if(p.case&&p.cooler&&!p.cooler.aio&&(!p.case.high||!p.cooler.height))list.push('высота кулера и зазор до крышки')
+ if(p.gpu?.ref)list.push('разъёмы и требование к БП конкретной версии видеокарты')
+ if(p.cpu?.tdp>=105)list.push('способность кулера отвести тепло при полной нагрузке')
+ if(keys.some(k=>p[k]?.custom))list.push('характеристики из добавленной вручную карточки')
+ return list
+}
+export const byKey=arr=>Object.fromEntries(keys.map((k,i)=>[k,parts[arr[i]]||null]))
+export const amount=arr=>arr.reduce((sum,id)=>sum+(parts[id]?.price||0),0)
+export function check(p){
+ let errors=[]
+ function err(a,b,why){errors.push({a,b,why})}
+ const {case:c,board:b,cpu:t,cooler:h,ram:r,gpu:g,psu:s}=p
+ if(wrongPSU(c,s))err('psu','case','У A4-H2O передний кронштейн под SFX или SFX-L. Выбранный блок не подходит по размеру и расположению отверстий.')
+ if(tooLarge(c,b))err('board','case',c.itxOnly?'В A4-H2O предусмотрены четыре стойки под Mini-ITX (170 × 170 мм). Плата '+form(b)+' перекроет отсек блока питания.':'В этом корпусе доступен формат Micro-ATX. Выбранная плата ATX слишком большая.')
+ if(r?.count>2&&b?.itx)err('ram','board','В выбранной плате Mini-ITX два слота. В наборе '+r.count+' модулей. Выбери комплект из одной или двух планок.')
+ if(t?.socket&&b?.socket&&t.socket!==b.socket)err('cpu','board','Процессору нужен сокет '+t.socket+', а на плате стоит '+b.socket+'.')
+ if(r?.mem&&b?.mem&&r.mem!==b.mem)err('ram','board','На плате слоты '+b.mem+'. Модули '+r.mem+' в них не поместятся из-за другого положения выреза.')
+ if(h?.sockets?.length&&(b||t)?.socket&&!h.sockets.includes((b||t).socket))err('cooler',b?'board':'cpu','У системы охлаждения не указано крепление под '+(b||t).socket+'. Подбери совместимый комплект крепежа.')
+ if(h?.aio&&h.mm&&c?.mounts&&!c.mounts[h.front?'front':'top'].includes(h.mm)){
+  let side=h.front?'спереди':'сверху',other=h.front?'top':'front'
+  err('cooler','case','У корпуса нет крепления '+side+' под радиатор '+h.mm+' мм. '+(c.mounts[other].includes(h.mm)?'Перенеси его '+(h.front?'на верхнюю панель.':'на переднюю панель.'):'Выбери корпус или радиатор другого размера.'))
+ }
+ if(h&&!h.aio&&c?.high&&h.height>c.high)err('cooler','case','Высота кулера '+h.height+' мм, до крышки только '+c.high+' мм. Боковина не закроется.')
+ if(g&&c?.limit&&g.length>c.limit)err('gpu','case','Длина видеокарты '+g.length+' мм, в корпусе доступно '+c.limit+' мм. Карта упрётся в переднюю панель.')
+ if(g&&s?.watt&&g.power>s.watt)err('psu','gpu','Ориентир для этой видеокарты — от '+g.power+' Вт. Сейчас выбран блок на '+s.watt+' Вт.')
+ return errors
+}
+export function fix(arr,keep){
+ // Keep the chosen product. Compare equivalent parts by replacement count, then cost.
+ const old=byKey(arr),cost=a=>!a||old[a.type]===a?0:1e7+a.price
+ const candidates={}
+ for(let k of keys){
+  if(!old[k]||keep===k||k==='ssd'||k==='paste'){candidates[k]=[old[k]];continue}
+  const sig=a=>JSON.stringify([a.socket,a.mem,a.atx,a.mini,a.high,a.limit,a.height,a.sockets,a.power,a.length,a.watt,a.itxOnly,a.mm,a.front,a.mounts,a.count,form(a)])
+  let seen=new Set()
+  candidates[k]=catalog[k].slice().sort((a,b)=>cost(a)-cost(b)).filter(a=>{let id=sig(a);if(seen.has(id))return false;seen.add(id);return true})
+ }
+ let best=Infinity,result=arr.slice()
+ for(let c of candidates.case){
+  if(cost(c)>=best)continue
+  let graphics,scoreG=Infinity
+  for(let g of candidates.gpu){
+   if(cost(g)>=scoreG)continue
+   if(g&&c?.limit&&g.length>c.limit)continue
+   let ps=candidates.psu.find(s=>(!s||!c?.itxOnly||form(s)==='SFX')&&(!g||!s||s.watt>=g.power))
+   if(ps===undefined)continue
+   let score=cost(g)+cost(ps)
+   if(score<scoreG){scoreG=score;graphics={gpu:g,psu:ps}}
+  }
+  if(!graphics)continue
+  for(let b of candidates.board){
+   if(tooLarge(c,b)||c?.itxOnly&&b&&!form(b))continue
+   let r=candidates.ram.find(m=>!b||!m||m.mem===b.mem&&(!b.itx||!(m.count>2)))
+   if(r===undefined)continue
+   let baseScore=cost(c)+cost(b)+scoreG+cost(r)
+   if(baseScore>=best)continue
+   for(let t of candidates.cpu){
+    if(b&&t&&b.socket!==t.socket)continue
+    let so=(t||b)?.socket
+    let h=candidates.cooler.find(h=>!h||((!so||h.sockets.includes(so))&&(h.aio?(!c?.mounts||c.mounts[h.front?'front':'top'].includes(h.mm)):(!c?.high||!h.height&&!c.itxOnly||h.height<=c.high))))
+    if(h===undefined)continue
+    let price=baseScore+cost(t)+cost(h)
+    if(price<best){
+     const x={...old,case:c,board:b,ram:r,cpu:t,cooler:h,...graphics}
+     best=price;result=keys.map(k=>x[k]?.id||null)
+    }
+   }
+  }
+ }
+ return result
+}
