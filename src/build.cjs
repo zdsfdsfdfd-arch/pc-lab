@@ -3,7 +3,7 @@ process.chdir(__dirname)
 fs.mkdirSync('../dist',{recursive:true})
 const read=f=>fs.readFileSync(f,'utf8')
 const write=(f,v)=>fs.writeFileSync(f,v)
-const compile=f=>esbuild.buildSync({entryPoints:[f],write:false,bundle:true,minify:true,target:['chrome102','firefox105','safari16'],legalComments:'inline'}).outputFiles[0].text.replace(/<\/script/ig,'<\\/script')
+const compile=f=>esbuild.buildSync({absWorkingDir:__dirname,entryPoints:[f],write:false,bundle:true,minify:true,target:['chrome102','firefox105','safari16'],legalComments:'inline'}).outputFiles[0].text.replace(/<\/script/ig,'<\\/script')
 if(process.argv[2]==='thumb'){
  write('thumb.html','<!doctype html><meta charset=utf-8><body style="margin:0;background:radial-gradient(ellipse at 50% 48%,#283347,#0e1019)"><script>'+compile('thumb.js')+'</script>')
 }else{
