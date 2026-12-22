@@ -62,8 +62,10 @@ card('35_0','Sapphire RX 9060 XT Pulse OC','RADEON','16 ГБ GDDR6',240,450,'SAP
 card('42_0','Gigabyte RTX 5070 Windforce OC','GEFORCE RTX','12 ГБ GDDR7',282,750,'GIGABYTE')
 for(const [id,gb] of [['34_0',1000],['38_0',500],['31_0',2000]]) item('ssd',id,'Kingston NV3 '+(gb===500?'500 ГБ':gb/1000+' ТБ'),'M.2 2280 · PCIe 4.0 ×4 · NVMe',{gb})
 for(const [id,name,watt,cert] of [['30_0','MSI MAG A650BN',650,'Bronze'],['32_0','DeepCool PK550D',550,'Bronze'],['36_0','MSI MAG A750GL PCIe5',750,'Gold'],['37_0','DeepCool PF450',450,'Standard']]) item('psu',id,name+' '+watt+' Вт',watt+' Вт · ATX · 80 PLUS '+cert,{watt,cert})
+import {updateHardware,record,motherboard} from './hardware'
 import {isA4} from './chassis'
 export function dimensions(a){
+ updateHardware(a)
  if(a.type==='case')applyClearances(a)
  if(a.type==='board')a.itx=form(a)==='Mini-ITX'
  if(a.type==='case'&&isA4(a))Object.assign(a,{itxOnly:true,mini:true,unknownSize:false,limit:322,high:55,mounts:{top:[240],front:[]}})
@@ -71,6 +73,7 @@ export function dimensions(a){
 function form(a){
  if(!a)return ''
  const text=[a.spec,a.name,a.url].join(' ')
+ if(a.type==='board'&&record(a).form)return record(a).form
  if(a.type==='board')return /mini[ -]?itx|\bitx\b|\d{3}itx\b/i.test(text)?'Mini-ITX':/micro[ -]?atx|\bmatx\b/i.test(text)?'Micro-ATX':a.atx||/\batx\b/i.test(text)?'ATX':''
  if(a.type==='psu')return /\bp?sfx(?:-l)?(?:\b|\d)/i.test(text)?'SFX':/\b(?:tfx|flex.atx)\b/i.test(text)?'другой':/\batx\b(?!\s*[23])/i.test(text)?'ATX':''
  return ''
@@ -99,7 +102,7 @@ for(let a of Object.values(parts)){
   a.unknownSize=false
  }
 }
-for(let a of catalog.board)dimensions(a)
+for(let a of [...catalog.board,...catalog.gpu,...catalog.ssd,...catalog.psu,...catalog.fan,...catalog.cooler,...catalog.cpu])dimensions(a)
 for(let a of catalog.case)dimensions(a)
 for(const a of catalog.cooler)if(a.aio){
  const pic=storedImage(a),info=pic?.spec||a.spec||''
@@ -154,7 +157,7 @@ export function check(p){
  const {case:c,board:b,cpu:t,cooler:h,ram:r,gpu:g,psu:s}=p
  if(wrongPSU(c,s))err('psu','case','У A4-H2O передний кронштейн под SFX или SFX-L. Выбранный блок не подходит по размеру и расположению отверстий.')
  if(tooLarge(c,b))err('board','case',c.atxPower?'Для CH160 нужна плата Mini-ITX. Формат '+form(b)+' не совпадает с расположением стоек.':c.itxOnly?'В A4-H2O предусмотрены четыре стойки под Mini-ITX (170 × 170 мм). Плата '+form(b)+' перекроет отсек блока питания.':'В этом корпусе доступен формат Micro-ATX. Выбранная плата ATX слишком большая.')
- if(r?.count>2&&b?.itx)err('ram','board','В выбранной плате Mini-ITX два слота. В наборе '+r.count+' модулей. Выбери комплект из одной или двух планок.')
+ if(r?.count>2&&b&&motherboard(b).slots===2)err('ram','board','У выбранной платы два слота памяти. В наборе '+r.count+' модулей. Выбери комплект из одной или двух планок.')
  if(t?.socket&&b?.socket&&t.socket!==b.socket)err('cpu','board','Процессору нужен сокет '+t.socket+', а на плате стоит '+b.socket+'.')
  if(r?.mem&&b?.mem&&r.mem!==b.mem)err('ram','board','На плате слоты '+b.mem+'. Модули '+r.mem+' в них не поместятся из-за другого положения выреза.')
  if(h?.sockets?.length&&(b||t)?.socket&&!h.sockets.includes((b||t).socket))err('cooler',b?'board':'cpu','У системы охлаждения не указано крепление под '+(b||t).socket+'. Подбери совместимый комплект крепежа.')
@@ -193,7 +196,7 @@ export function fix(arr,keep){
   if(!graphics)continue
   for(let b of candidates.board){
    if(tooLarge(c,b)||c?.itxOnly&&b&&!form(b))continue
-   let r=candidates.ram.find(m=>!b||!m||m.mem===b.mem&&(!b.itx||!(m.count>2)))
+   let r=candidates.ram.find(m=>!b||!m||m.mem===b.mem&&(motherboard(b).slots!==2||!(m.count>2)))
    if(r===undefined)continue
    let baseScore=cost(c)+cost(b)+scoreG+cost(r)
    if(baseScore>=best)continue

@@ -56,8 +56,8 @@ function svg(a){
   if(d.loc==='bank')s+=repeat(5,i=>rect(b-3,5+i*2.5,1.4,1.3,edge))
   s+='</g></g>'
  }else if(k==='gpu'){
-  let n=a.fans||2,d=n===3?83:n===1?46:71,x=(96-d)/2,f=d/n
-  s='<g transform="translate('+x+' 24) skewY(-6)">'+rect(0,1,d,42,edge,3)+rect(0,4,d,40,col,3)+rect(7,44,32,4,'#c9a15f')+rect(-3,0,3,47,'#b4bccc')+rect(3,6,d-6,2,acc)+repeat(n,i=>blade(f*(.5+i),25,Math.min(15,f*.44),w?'#bdc8d0':'#687588',7+v%4))+text(m.title,d/2,42,5,ink)+'</g>'
+  let n=a.fans??2,d=n===3?83:n===1?46:71,x=(96-d)/2,f=d/Math.max(1,n)
+  s='<g transform="translate('+x+' 24) skewY(-6)">'+rect(0,1,d,42,edge,3)+rect(0,4,d,40,col,3)+rect(7,44,32,4,'#c9a15f')+rect(-3,0,3,47,'#b4bccc')+rect(3,6,d-6,2,acc)+(n?'':repeat(17,i=>rect(4+i*(d-8)/17,10,1.8,27,'#818990')))+repeat(n,i=>blade(f*(.5+i),25,Math.min(15,f*.44),w?'#bdc8d0':'#687588',7+v%4))+text(m.title,d/2,42,5,ink)+'</g>'
  }else if(k==='board'){
   let h=a.atx?68:55
   s='<g transform="translate(20 '+(80-h)/2+')">'+rect(0,0,56,h,edge,2)+rect(1,1,54,h-2,'#202e3a')+rect(1,4,12,29,col)+rect(3,5,6,21,w?'#edf0ff':edge)+rect(12,3,25,5,edge)+rect(19,11,16,16,'#bdc4c6')+rect(21,13,12,12,'#29303e')+repeat(4,i=>rect(39+i*3,4,2,30,i%2?acc:edge))+repeat(a.atx?4:2,i=>rect(5,36+i*6,32,2,i===0?'#ccd4db':edge))+rect(40,38,12,10,col)+text(m.facet||brand,27,h-3,5,ink)+'</g>'

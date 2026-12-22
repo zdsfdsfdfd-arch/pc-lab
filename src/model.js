@@ -4,11 +4,13 @@ import {look} from './profile'
 import {scanOf} from './scan'
 import {design,caseShape,caseSizes,caseTools} from './casekit'
 import {envelope} from './chassis'
-import {relief,tint} from './surface'
+import {machine} from './mechanics'
+import {graphics,supply,storage,processorSize,measurePart,air,motherboard,record} from './hardware'
+import {tint} from './surface'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 const PI=Math.PI,Q=PI/2,tau=PI*2
-const metal=0x424959, dark=0x121622, black=0x070a11, grey=0x777f90, silver=0xb6bac8, gold=0xbe9450
+const gun=0x3e444b, al=0xb5bbc3, metal=0x424959, dark=0x121622, black=0x070a11, grey=0x777f90, silver=0xb6bac8, gold=0xbe9450
 const materials=new Map(), shapes=new Map()
 function cached(map,key,make){if(!map.has(key))map.set(key,make());return map.get(key)}
 function mat(c){return c.isMaterial?c:cached(materials,c,()=>new T.MeshPhongMaterial({color:c,specular:0x272b31,shininess:34}))}
@@ -90,28 +92,6 @@ export const palettes=[
  ['#fff0e2','#ffbd58','#ff4e52','#fc337b','#ff3661','#ff8655','#fff0e2'],
  ['#fcffff','#acdfff','#779cee','#f7f9ff','#97bcff','#b0eaff','#fcffff']
 ]
-function fanArt(mode){
- return tex('rotor'+mode,512,512,(c,w,h)=>{
-  let rgb=mode>=0;c.translate(256,256)
-  let grad=stops(c.createConicGradient(.7,0,0),palettes[mode]||['#596271','#202329','#6e7780','#232634','#596271'])
-  circle(c,0,0,254,'#060811')
-  if(rgb){
-   c.globalAlpha=.24;circle(c,0,0,243,grad);c.globalAlpha=1
-   c.lineWidth=14;c.strokeStyle=grad;c.beginPath();c.arc(0,0,232,0,tau);c.stroke()
-   c.lineWidth=4;c.strokeStyle='#ffffffac';c.stroke()
-  }
-  for(let i=0;i<9;i++){
-   c.rotate(tau/9)
-   c.beginPath();c.moveTo(43,-23);c.bezierCurveTo(79,-82,126,-140,187,-113);c.quadraticCurveTo(225,-72,218,-3);c.quadraticCurveTo(154,-40,52,27);c.closePath()
-   c.fillStyle=grad;c.fill()
-   let k=stops(c.createLinearGradient(160,-120,177,4),rgb?['#000525ac','#06053160','#ffffff22','#ffffff75']:['#080b17cc','#131924ee','#38404be8','#939aafba']);c.fillStyle=k;c.fill()
-   c.strokeStyle='#c5ebff45';c.lineWidth=2;c.stroke()
-  }
-  let gl=stops(c.createRadialGradient(0,0,33,0,0,230),rgb?['#ffffffac','#fffdff47','#0725a500','#0605321f','#aebfff55']:['#000000a0','#00000044','#00000020'])
-  circle(c,0,0,225,gl)
-  circle(c,0,0,65,'#111523')
- },{alphaTest:.2,transparent:false,depthWrite:true})
-}
 function halo(mode){
  return tex('glow'+mode,256,256,(c,w,h)=>{
    c.translate(128,128);circle(c,0,0,128,stops(c.createConicGradient(.7,0,0),palettes[mode]))
@@ -119,21 +99,10 @@ function halo(mode){
    circle(c,0,0,129,stops(c.createRadialGradient(0,0,0,0,0,128),['#00000015','#00000030','#00000055','#000000b0','#00000028','#00000000','#00000000']))
  },{blending:T.AdditiveBlending,opacity:.38})
 }
-function fan(p,x,y,z,size,mode,white=false,rot=0,rx=0,rec=null){
- let g=group(p,x,y,z);g.rotation.set(rx,rot,0,'YXZ');g.scale.setScalar(size/120)
- let c=tint(white?0xe3e6ed:dark,rec,.28)
- box(g,c,0,0,-7,119,119,16,5)
- circ(g,black,0,0,1.4,58.3,1.5,Q,0,64)
- if(!relief(g,rec,0,0,2.5,116,116,4.6)){
- plane(g,fanArt(mode),0,0,2.5,115,115)
- torus(g,white?silver:0x303442,0,0,2.6,57,1)
- circ(g,white?0xccccce:metal,0,0,3.2,15,3)
- circ(g,white?0xededed:dark,0,0,5,13.7,1.3)
- torus(g,white?silver:metal,0,0,6,11.7,.4)
- for(let i=0;i<3;i++)box(g,white?metal:0xa7b4c5,(i-1)*3.5,0,6.1,1.9,9-Math.abs(i-1)*3,.4).rotation.z=-.42
- }
- for(let a of [-52,52])for(let b of [-52,52])screw(g,a,b,1.5,2.4)
- if(mode>=0)plane(g,halo(mode),0,0,7,182,182)
+function fan(p,x,y,z,size,mode,white=false,rot=0,rx=0){
+ const g=group(p,x,y,z)
+ g.rotation.set(rx,rot,0,'YXZ')
+ bodyKit.rotor(g,0,0,0,size,{w:white,mode,num:9})
  return g
 }
 function rgbLine(mode,axis=0){
@@ -157,26 +126,40 @@ function glass(p,x,y,z,w,h,ry=0,rec=null){
  g.userData.order=6;plane(p,g,x,y,z,w,h,0,ry)
 }
 const bodyKit=caseTools({group,box,circ,torus,plane,light,mesh,label,tex,vent,screw,glass})
-export function coords(c,b,gpu,h,disk,extraFan,fixed){
+const {graphicsCard,powerSupply,chip,memory,m2}=machine({group,box,plane,circ,torus,wire,label,mesh,screw,vent,rotor:bodyKit.rotor,light,rgbLine})
+export function coords(c,b,gpu,h,disk,extraFan,fixed,parts={}){
  let mini=c?.mini,xr=c?.xr
  let H=mini?408:xr?431:455,W=xr?450:432,D=xr?230:215
  const plan=fixed||c&&design(c,scanOf(c)),compact=plan?.id==='a4'
  const customSize=c&&(caseSizes[plan.id]||envelope(plan))
  if(customSize)[W,H,D]=customSize
  let L=-W/2,R=W/2,B=-H/2,U=H/2,Z=D/2,back=compact?9:-Z+32,top=compact?U-90:U-30,left=L+14
- const itx=!!b?.itx
- let bh=compact||itx?244:b?.atx?305:244
- let center=[left+122,top-bh/2,back],cx=left+106,cy=top-79,slot=top-165,len=gpu?.length||(gpu?.fans===3?306:235)
-  let driveX=R-106,driveY=B+52,driveEdge=driveX+(disk?.hdd?72:50)
- const o={W,H,D,L,R,B,U,Z,back,top,left,bh,center,cx,cy,slot,len,h,extraFan,compact,itx,plan,caseId:c?.id,
+ const mb=motherboard(b||{}),itx=mb.itx,two=mb.slots===2
+ const [gLen,gHeight,gDepth]=graphics(gpu||{}).dims
+ const [pd,pw,ph]=supply(parts.psu||{}).dims
+ const len=gpu?gLen:235,ml=storage(parts.ssd||{}).dims[0]
+ const boardUnit=itx&&compact?244/170:1
+ const bw=mb.dims[0]*boardUnit,bh=mb.dims[1]*boardUnit
+ const tiny=itx&&!compact
+ const dimm=two?[bw-39,bw-29.6]:[176,185.4,194.8,204.2]
+ const m2x=tiny?118:152,m2y=tiny?109:137
+ let center=[left+bw/2,top-bh/2,back],cx=left+(tiny?71:106),cy=top-(tiny?65:79),slot=top-(tiny?151:165)
+ const seating=[[9,8],[bw-9,bh-7],[bw-9,8],[9,bh-7],...(itx?[]:[[9,151],[bw-9,151]])]
+ const [dw,dh,dd]=measurePart(disk)?.dims||[100.5,69.85,7]
+ const driveX=R-74-dw/2,driveY=B+54,driveEdge=driveX+dw/2+4,driveZ=Z-9-dd/2
+ const o={W,H,D,L,R,B,U,Z,back,top,left,bh,bw,mb,tiny,m2x,m2y,ml,dimm,two,seating,center,cx,cy,slot,len,gHeight,gDepth,h,extraFan,compact,itx,plan,caseId:c?.id,
   hasDeck:!!(customSize&&['air207','lcd','timber','infinity'].includes(caseShape(c))),
-  disk:[driveX,driveY,Z+5],satapwr:[driveEdge,driveY-14,Z+5],sata:[left+235,top-190,back+21],
+  tray:disk?[driveX,driveY,driveZ,dw,dh,dd]:null,disk:[driveX,driveY,driveZ],satapwr:[driveEdge,driveY-14,driveZ],sata:[left+235,top-190,back+21],
   fan:[L+27,U-83,15],feedCPU:[L+49,U-26,-Z+8],feedATX:[L+292,U-123,-Z+8],feedGPU:[L+261,B+132,-Z+8],
   radiator:h?.front?[R-39,0,-1]:[-6,U-36,17],pump:[left+146,top-43,back+10],
-  ramA:[left+185.4,cy-4,back+8],ramB:[left+204.2,cy-4,back+8],paste:[cx,cy,back+13],case:[0,0,0],board:center,cpu:[cx,cy,back+7],ram:[left+195,cy-4,back+8],ssd:[left+112,top-137,back+8],
-  cooler:[cx,cy,back+12],gpu:[left+len/2,slot-14,back+66],psu:[L+84,B+52,8],
-  atx:[left+232,top-100,back+14],eps:[left+28,top-10,back+15],panel:[left+219,top-bh+11,back+8],
-  audio:[left+34,top-bh+11,back+11],usb:[left+106,top-bh+10,back+12],usb2:[left+67,top-bh+10,back+10],typec:[left+142,top-bh+10,back+12],sysfan:[left+28,top-150,back+10],gpupwr:[left+len*.828,slot,back+128],cpufan:[left+155,top-10,back+8]}
+  ramA:[left+dimm[two?0:1],top-83,back+8],ramB:[left+dimm[two?1:3],top-83,back+8],paste:[cx,cy,back+13],case:[0,0,0],board:center,cpu:[cx,cy,back+7],
+  ram:[left+(parts.ram?.count===1?dimm[two?0:1]:(dimm[two?0:1]+dimm[two?1:3])/2),top-83,back+8],ssd:[left+m2x-ml/2,top-m2y,back+8],
+  cooler:[cx,cy,back+12],gpu:[left+len/2,slot-12,back+gHeight/2+7],psu:[L+pd/2+10,B+ph/2+9,8],psuSize:[pd,pw,ph],
+  atx:[left+bw-12,top-100,back+14],eps:[left+28,top-10,back+15],panel:[left+bw-25,top-bh+(tiny?37:11),back+8],
+  audio:[left+(tiny?16:34),top-bh+(tiny?36:11),back+11],usb:[left+(tiny?77:106),top-bh+(tiny?36:10),back+12],usb2:[left+(tiny?43:67),top-bh+(tiny?36:10),back+10],typec:[left+(tiny?106:142),top-bh+(tiny?36:10),back+12],sysfan:[left+28,top-(tiny?110:150),back+10],
+  gpupwr:[left+len*.828,slot-12+19-gDepth/2,back+gHeight+8],cpufan:[left+(tiny?111:155),top-10,back+8]}
+ if(tiny){o.pump=[left+103,top-37,back+10];o.sata=[left+bw-8,top-53,back+21]}
+ else o.sata=[left+bw-9,top-190,back+21]
  if(compact){
   const gx=L+len/2+9
   Object.assign(o,{psu:[R-114,-22,47],gpu:[gx,-43,-43],gpupwr:[L+len*.828+9,39,-44],gpuSeat:[L+99,B+38,-41],mains:[L-9,-152,47],video:[L-9,-33,-45],
@@ -238,9 +221,8 @@ function tower(p,c,o,mode,open){
  tray(holeL,holeR,holeT,U-7);tray(holeL,holeR,B+7,holeB)
  box(p,w?0x737e94:dark,(holeL+holeR)/2,(holeT+holeB)/2,back-22,holeR-holeL+24,holeT-holeB+28,2,2)
  for(let i of [holeL,holeR])box(p,edge,i,(holeB+holeT)/2,back-12,3,holeT-holeB,9,1)
- for(const x of [9,166,235])for(const y of [8,151,o.bh-7]){
-  if(x===166&&y===8)continue
-  const sx=L+14+x,sy=U-30-y
+ for(const [x,y] of o.seating){
+  const sx=o.left+x,sy=o.top-y
   circ(p,w?0xb49b70:0x927952,sx,sy,back-4.6,3.6,5.7,Q,0,6)
   circ(p,dark,sx,sy,back-1.67,1.44,.34)
  }
@@ -393,10 +375,21 @@ function tower(p,c,o,mode,open){
  const sw=front-L-23, sx=L+sw/2+5
  box(p,frame,sx,B+106,0,sw,6,D-16,2)
  box(p,plate,right-3,B+56,0,5,98,D-17,1)
- box(p,frame,(L+right)/2,B+98,Z-11,right-L,17,6,1)
- box(p,frame,(L+right)/2,B+14,Z-11,right-L,16,6,1)
+ const tray=studio?null:o.tray,edgeX=tray?Math.max(L+149,tray[0]-tray[3]/2-6):right
+ box(p,frame,(L+edgeX)/2,B+98,Z-11,edgeX-L,17,6,1)
+ box(p,frame,(L+edgeX)/2,B+14,Z-11,edgeX-L,16,6,1)
+ if(tray){
+  const [dx,dy,dz,dw,dh,dd]=tray
+  const bracket=group(p,dx,dy,dz)
+  box(bracket,trim,0,0,-dd/2-3,dw+8,dh+3,4,2)
+  for(const j of [-1,1]){
+   box(bracket,frame,-dw/2-2,j*dh*.36,-1,3,dh*.25,dd+4,1)
+   box(bracket,trim,dw/2+2,j*dh*.39,-1,3,dh*.2,dd+4,1)
+   box(bracket,metal,0,j*(dh/2-3),-dd/2-18,dw-4,4,30)
+  }
+ }
  box(p,frame,L+17,B+55,Z-11,20,77,6,1)
- box(p,frame,(L+147+right)/2,B+55,Z-11,right-L-147,76,6,1)
+ box(p,frame,(L+147+edgeX)/2,B+55,Z-11,edgeX-L-147,76,6,1)
  if(open===2){
   for(let child of p.children){if(child.position.z===Z-11&&child.position.y<B+110)child.visible=false}
  }
@@ -414,7 +407,7 @@ function tower(p,c,o,mode,open){
    }
  }
  if(!xr){
-  if(!compact&&!splitSide&&!metalSide&&shape.face!=='solid'){
+  if(!compact&&!splitSide&&!metalSide&&shape.face!=='solid'&&(!o.tray||studio)){
   for(let i=0;i<10;i++)box(p,trim,L+182+i*9,B+54,Z-7,4,43,1).rotation.z=-.4
   label(p,brand,right-57,B+48,Z-7,74,14,w?'#464a5b':'#a6adc0')
   box(p,led,right-57,B+34,Z-7,75,1.25,1)
@@ -463,12 +456,12 @@ function tower(p,c,o,mode,open){
  }
 }
 
-function pcb(){
- return tex('board',768,960,(c,w,h)=>{
-  c.fillStyle='#151a22';c.fillRect(0,0,w,h)
+function pcb(white){
+ return tex('board'+white,768,960,(c,w,h)=>{
+  c.fillStyle=white?'#c0c5ca':'#15191b';c.fillRect(0,0,w,h)
   let s=43,ran=()=>((s=s*16807%2147483647)/2147483647)
   for(let i=0;i<260;i++){
-   let x=ran()*w,y=ran()*h;c.strokeStyle=ran()<.5?'#34394a':'#262e3a';c.lineWidth=1.6
+   let x=ran()*w,y=ran()*h;c.strokeStyle=white?'#a9afb1':ran()<.5?'#343738':'#242a29';c.lineWidth=1.6
    c.beginPath();c.moveTo(x,y);c.lineTo(x+19,y+19);c.lineTo(x+76,y+19);c.lineTo(x+129,y+72);c.stroke()
    circle(c,x,y,2.1,'#707070')
   }
@@ -478,151 +471,161 @@ function pcb(){
   }
  },{transparent:false,depthWrite:true,side:T.FrontSide})
 }
-function port(p,x,y,w,h,n,z=7){
- box(p,0x303744,x,y,z,w,h,9,1)
- box(p,black,x,y,z+4.5,w-2,h-2,1)
- let vertical=h>w
- for(let i=0;i<n;i++){
-  let u=(i+.5)/n-.5
-  box(p,0x48505e,x+(vertical?0:u*w),y+(vertical?u*h:0),z+5,vertical?w-1:1,vertical?1:h-1,.6)
+function port(p,x,y,w,h,n,z,slot){
+ const vertical=h>w,power=slot==='atx'||slot==='eps',fan=slot.endsWith('fan')||slot==='pump'
+ const dim=vertical?h:w,height=power?10:slot==='usb'?7:3
+ const plastic=slot==='usb'?0x273a53:0x23282e
+ box(p,plastic,x,y,z-4+height/2,w,h,height,.62)
+ const top=z-4+height
+ if(fan)box(p,plastic,x,y+2,top+2,w-3,1,5,.35)
+ if(power)box(p,grey,x+(vertical?w/2:0),y+(vertical?0:h/2),top-3,vertical?2:6,vertical?6:2,3)
+ for(let i=0;i<n;i++)for(let j=0;j<(fan?1:2);j++){
+  const pitch=(dim-1)/n,u=(i-(n-1)/2)*pitch,v=fan?0:(j-.5)*(power?4.6:3.1)
+  const X=x+(vertical?v:u),Y=y+(vertical?u:v)
+  if(power){
+   box(p,black,X,Y,top,pitch-.48,pitch-.48,.37)
+   box(p,gun,X,Y,top+.24,1.86,1.86,.21)
+   box(p,black,X,Y,top+.37,1.1,1.1,.12)
+  }else{
+   if(!fan&&j===1&&i===n-(slot==='audio'?2:1))continue
+   if(slot==='usb')box(p,black,X,Y,top,pitch-.24,2.77,.42)
+   box(p,gold,X,Y,top+1.77,.72,.72,3.9)
+  }
  }
 }
 function board(g,b,o,loose=false){
- let h=o.bh,p=group(g,-122,h/2,0)
- box(p,0x242732,122,-h/2,0,244,h,3,1)
- plane(p,pcb(),122,-h/2,1.52,244,h)
- relief(p,scanOf(b),122,-h/2,1.58,244,h,.38)
- label(p,b.name.slice(0,34),106,-182,2.3,104,6.3,'#c5cbd2')
- let rear=group(p,122,-h/2,-2);rear.rotation.y=PI
- plane(rear,pcb(),0,0,0,243,h)
- box(rear,metal,16,h/2-79,2,85,78,3,3)
- label(rear,b.socket||'CPU',16,h/2-79,4,47,11)
- let highlight=/white|ICE|STEEL LEGEND|серебр/i.test(b.name)?0xe1e5f0:b.socket==='AM5'?0x727989:0x363840
- // VRM, rear I/O, capacitor banks.
- box(p,grey,14,-79,21,25,119,37,2)
- for(let j=0;j<6;j++)box(p,black,0,-32-j*19,22,4,12,26)
- const skin=look(b)
- box(p,tint(skin.w?0xc0c7d2:0x323947,scanOf(b),.46),27,-69,26,37,100,22,2)
- box(p,skin.accent,41,-65,38,2,53,1).rotation.z=-.2
- for(let i=0;i<6;i++)box(p,highlight,25,-27-i*6,38,31,2,3).rotation.z=-.21
- label(p,b.brand||'MSI',34,-91,38.9,31,10,'#ddddde',0,0,Q)
- let ports=group(p,-20,-82,13);ports.rotation.y=-Q
- box(ports,metal,0,0,0,39,140,2,1)
- for(let i=0;i<5;i++)for(let j=0;j<2;j++){
-  box(ports,black,-9+j*18,52-i*19,1.7,14,9,2,1)
-  box(ports,i<2?0x1c8ac5:i<4?0xc44343:grey,-9+j*18,50-i*19,3,12,3,1)
- }
- for(let i=0;i<3;i++)torus(ports,[0x69d59a,0xd7897b,0x72b4e1][i],-11+i*11,-55,2,3.5,1.6)
- box(p,metal,95,-16,16,92,22,25,1)
- for(let j=0;j<5;j++)box(p,highlight,96,-7-j*4,29,89,1.5,1.9)
- for(let i=0;i<8;i++){
-  box(p,0x444a51,54,-34-i*11,6,9,9,9,1)
-  circ(p,silver,63,-38-i*11,7,3,9,Q,0,10)
-  circ(p,grey,75+i*9,-32,7,3,10,Q,0,10)
- }
- let cast=b.socket==='AM4';box(p,light(0xffd457),82,-53,8,3,3,2)
- box(p,cast?0xbfc3ca:0x89909a,106,-79,4,52,55,5,2)
- box(p,black,106,-79,6.5,43,45,1)
- box(p,cast?metal:gold,106,-79,7.1,37,37,.5)
- plane(p,vent(24,24,cast?'#d1d4d1':'#7c562c'),106,-79,7.4,37,37)
- box(p,silver,136,-79,9,2,57,2)
- for(let i of [-1,1])for(let j of [-1,1])screw(p,106+i*36,-79+j*37,4,2.6)
- for(let j=0;j<4;j++){
-  if(o.itx&&!(j%2))continue
-  let x=176+j*9.4
-  box(p,j%2?0x555c6e:dark,x,-83,6,6,141,9,1)
-  box(p,black,x,-83,10.6,3,130,1)
-  box(p,0x63687a,x,-84,11,3,4,1)
-  for(let s of [1,-1])box(p,j%2?silver:grey,x,-83+s*69,11,6,8,9,1)
-  label(p,o.itx?j===1?'A1':'B1':['A1','A2','B1','B2'][j],x,-158,2,7,4.5)
- }
- for(let t of o.itx?[165]:[165,h-44]){
-  box(p,t===165?silver:metal,104,-t,7,102,11,11,1)
-  box(p,black,104,-t,13,99,4,1)
-  box(p,grey,72,-t,13,3,5,1)
-  box(p,silver,159,-t,10,11,10,12,1)
- }
- port(p,67,-h+10,20,8,5,6)
- box(p,silver,142,-h+10,5,18,8,9,1)
- box(p,black,142,-h+10,10,16,6,2,.75)
- box(p,grey,142,-h+10,11,12,1,1,.4)
- for(let i=-4;i<=4;i++)box(p,gold,142+i*1.18,-h+10,11.6,.54,.6,.4)
- label(p,'USB 2',67,-h+20,2,19,4.7)
- label(p,'TYPE-E',142,-h+20,2,21,4.7)
- port(p,106,-h+10,32,10,10,7);port(p,34,-h+11,19,8,5,6)
- port(p,28,-150,14,6,4,6)
- label(p,'HD_AUDIO',34,-h+20,2,27,5)
- label(p,'USB 3',106,-h+20,2,25,5)
- label(p,'SYS_FAN',28,-141,2,23,5)
- port(p,232,-100,12,52,12);port(p,28,-10,21,11,4)
- port(p,146,-43,14,6,4,4);label(p,'PUMP',146,-35,2,16,5)
- port(p,155,-10,14,6,4,4);port(p,219,-h+11,22,8,5,4)
- label(p,'CPU_FAN1',154,-19,2,24,5)
- label(p,b.panel||'JFP1',219,-h+19,2,16,5)
- label(p,'M2_1',51,-137,2,23,7)
- box(p,0x363942,152,-137,6,7,23,7,1);if(!loose)screw(p,72,-137,5);else circ(p,gold,72,-137,4,3.4,5)
- for(let j=0;j<3;j++)box(p,black,235,-176-j*14,10,13,12,16,1)
- label(p,'SATA',232,-161,3,20,5)
- box(p,0x242938,198,-201,8,48,43,12,2)
- for(let i=0;i<8;i++)box(p,highlight,182+i*4.4,-201,15,2,33,2).rotation.z=-.19
- label(p,b.brand||'MSI',198,-202,16.5,28,12)
- circ(p,silver,34,-201,6,11,6);circ(p,grey,34,-201,9.3,9,1)
- for(let j=0;j<9;j++)circ(p,j%2?gold:grey,14+(j%2)*9,-162-j*8,7,3,9,Q,0,9)
- for(let i of [9,166,235])for(let j of [8,151,h-7])if(o.itx?i!==166&&j!==151:j!==8||i!==166){if(!loose)screw(p,i,-j,3,3.6);else{circ(p,gold,i,-j,2,4,1.6);circ(p,black,i,-j,3,2.3,1)}}
- if(b.atx){
-  if(!scanOf(b)?.canvas)label(p,b.series||'GAMING   PLUS',106,-237,2,76,10)
-  for(let j=0;j<7;j++)box(p,0x343942,83+11*j,-196,5,8,10,4)
- }
-}
-function processor(g,c){
- let h=c.intel?44:40
- box(g,0x135756,0,0,1.4,40,h,2,1)
- box(g,0x999991,0,0,3,36,h-4,2,1)
- box(g,0xe4e4de,0,0,4.6,34,h-6,2,1)
- if(c.socket==='AM5')for(let d of [-1,1])for(let y of [-11,0,11])box(g,0x255151,d*16,y,4.5,5,4,2.8)
- if(!relief(g,scanOf(c),0,0,5.98,39.95,h-.1,.53)){
- label(g,c.intel?'intel':'AMD',0,9,5.71,16,6,'#535459')
- label(g,c.intel?'CORE':'RYZEN',0,1,5.72,25,9,'#34363c')
- label(g,c.name.replace(/ BOX$| OEM$/,'').split(' ').pop(),0,-7,5.76,16,4,'#525454')
- }
- box(g,light(0xffd457),-18,18,3,2.5,2.5,2)
- let bottom=group(g,0,0,.4);bottom.rotation.y=PI
- let pins=c.socket==='AM4'
- for(let i=-12;i<=12;i++)for(let j=-12;j<=12;j++)if(Math.abs(i)>4||Math.abs(j)>4)
-  box(bottom,gold,1.48*i,j*(h-3)/25,pins?.92:.1,pins?.42:1,pins?.42:1,pins?1.9:.15)
- for(let i=-2;i<=2;i++)for(let j=-3;j<=3;j++)box(bottom,i%2?grey:dark,2*i,1.45*j,.3,1.5,.82,.5)
-}
-function memory(g,r,mode,one=false){
- for(let j=0;j<(one?1:r.count||2);j++){
-  let p=group(g,one?0:-9.6+18.8*j,0,0)
-  box(p,0x13151c,0,0,15,3,133,31)
-  box(p,gold,0,0,0,2,130,4)
-  for(let z=0;z<125;z++)box(p,dark,0,z*1.03-64,-.7,2.1,.18,2.7)
-  box(p,black,0,r.mem==='DDR4'?2:-6,0,3,2,6)
-  const rec=scanOf(r)
-  if(!relief(p,rec,-3.55,0,18,132,30,1.1,0,-Q,-Q))label(p,r.name.slice(0,31),-3.7,0,18,97,8,r.white?'#161729':'#ecf1fd',0,-Q,-Q)
-  box(p,tint(r.white?0xcfd4df:0x2e3039,rec,.46),0,0,19,6.9,132,28,2)
-  if(!relief(p,rec,3.55,0,18,132,30,1.1,0,Q,Q)){
-  for(let i=0;i<7;i++)box(p,r.white?0xe5e7ed:0x4b5263,3.5,-55+i*17,20,1.1,4,19).rotation.x=.5
-  label(p,r.brand||(r.mem==='DDR5'?'XPG':'G.SKILL'),4.3,0,21,35,12,r.white?'#1f262f':'#ebedf5',0,Q,Q)
+ const {mb,bw:w,bh:h,tiny,m2x,m2y,ml}=o
+ const p=group(g,-w/2,h/2,0),brand=(b.brand||b.name.split(' ')[0]).toUpperCase()
+ const base=mb.white?0xc2c9cd:0x15191c,shield=mb.white?0xdbdcdd:0x363b41,rib=mb.white?0x8c9199:0x555c62
+ const accent=mb.accent,ink=mb.white?'#252729':'#d9e1e5'
+ const x=o.cx-o.left,y=o.cy-o.top
+ const quality=/gaming|rog|aorus|tomahawk|steel legend|mag |tuf|taichi|prime|mpg|proart/i.test(b.name)
+ const intel=/LGA/.test(b.socket),am4=b.socket==='AM4'
+ const rear=group(p,w/2,-h/2,-1.1);rear.rotation.y=PI
+ box(p,base,w/2,-h/2,0,w,h,1.8,.7)
+ plane(p,pcb(mb.white),w/2,-h/2,.96,w-.9,h-.9)
+ plane(rear,pcb(mb.white),0,0,0,w-1,h-1)
+ box(p,gun,x,y,-2.65,80,77,3,3)
+ box(p,0x232528,x,y,-4.27,58,54,.75)
+ // Solder pads, controllers and small passive components on the front.
+ for(let i=0;i<(tiny?26:63);i++){
+  const px=9+(i*67+13)%(Math.floor(w)-18),py=-13-(i*43+7)%(Math.floor(h)-27)
+  if(px>42&&px<127&&py>-119||py<-h+23)continue
+  box(p,0x24272a,px,py,1.72,6,5,1.33,.3)
+  for(let j=-2;j<=2;j++){
+   box(p,0x8b9295,px+1.12*j,py-2.9,1.6,.55,1.33,.61)
+   box(p,0x888781,px+1.12*j,py+2.9,1.6,.55,1.33,.61)
   }
-  box(p,r.rgb?0xe0edfc:rec?.tone||(r.mem==='DDR4'?0x8e313b:metal),0,0,34,6.7,132,5,1)
-  if(r.rgb&&mode>=0){plane(p,rgbLine(mode),0,0,37,6.9,130);plane(p,halo(mode),0,0,37.2,39,209)}
  }
-}
-function ssd(g,s,loose=false){
- box(g,0x172d48,0,0,0,80,22,2)
- box(g,gold,39,0,0,4,19,1)
- for(let j=0;j<4;j++)box(g,black,25-j*17,0,1.7,15,18,2)
- if(!relief(g,scanOf(s),0,0,2.8,79.8,21.8,.81)){
- box(g,0xd6d9e3,-1,0,3,68,19,.6)
- box(g,/samsung/i.test(s.name)?0x71192a:/kingston/i.test(s.name)?0x17569d:/wd black/i.test(s.name)?0x181919:0x30394c,-18,0,3.5,33,19,.5)
- box(g,look(s).accent,-1,0,3.8,1.3,19,.7)
- label(g,s.brand||'Kingston',-18,3,4,28,7,'#ffffff');label(g,s.model||'NV3',-18,-5,4,18,8,'#fff')
- label(g,s.gb+' GB',15,4,4,24,7,'#162c5c')
- for(let i=0;i<17;i++)box(g,black,2+i*1.63,-5,4,.5+i%2*.5,5,.6)
+ // VRM heatsink fins and the rear panel, including real connector openings.
+ const ioWidth=tiny?22:38,ph=tiny?90:116
+ box(p,gun,10,-ph/2-19,14,19,ph,25,1)
+ const io=group(p,0,-ph/2-18,14);io.rotation.y=-Q
+ box(io,shield,0,0,0,29,ph,2.3,1.2)
+ for(let i=0;i<(tiny?3:4);i++)for(let j=0;j<2;j++){
+  const px=-7+j*14,py=ph/2-10-i*19
+  box(io,black,px,py,1.7,9,14,1.8)
+  box(io,i===0?gun:i===3?0xb84b3c:0x1e6496,px-1.7,py,2.77,2.2,11,1)
+  for(let k=-1;k<=1;k++)box(io,gold,px,py+3*k,3,.9,.58,.59)
  }
- if(!loose)screw(g,-39,0,3.4,2.7);else circ(g,metal,-39,0,2,2.7,3)
+ for(let i=0;i<3;i++){
+  const yy=-ph/2+8+10*i
+  torus(io,[0x60ab87,0xbd789b,0x6095aa][i],5,yy,1.6,3.4,1)
+  circ(io,black,5,yy,1.4,2.5,.9)
+ }
+ box(io,black,-7,-ph/2+18,1.2,11,17,2)
+ for(let j=-3;j<=3;j++)box(io,gold,-9,-ph/2+18+j*1.75,2.4,4,.6,.35)
+ if(quality||!tiny){
+  box(p,shield,ioWidth/2+3,-ph/2-20,26,ioWidth,ph+2,13,1.8)
+  for(let i=0;i<12;i++)box(p,i===2?accent:rib,ioWidth/2+3,-27-i*3.6,33,ioWidth-5,1.6,3).rotation.z=-.17
+  box(p,accent,ioWidth-1,-ph+2,32.9,2.5,33,1).rotation.z=-.08
+  label(p,brand,ioWidth/2+2,-ph+7,33,Math.min(36,ph*.37),tiny?6:10,ink,0,0,Q)
+ }
+ const phases=quality&&!tiny?9:6
+ for(let i=0;i<phases;i++){
+  box(p,0x454950,x-(tiny?39:51),y+31-i*9,5,7,7,7,.6)
+  circ(p,0xaab0ad,x-(tiny?32:42),y+32-i*9,5,3.05,8,Q,0,12)
+  circ(p,0x4f5959,x-(tiny?32:42),y+32-i*9,9.15,2.5,.3,Q,0,12)
+ }
+ const vrm=group(p,x,-14,0)
+ if(quality){
+  box(vrm,shield,0,0,10,tiny?54:91,20,17,1.7)
+  for(let j=-2;j<=2;j++)box(vrm,rib,0,j*3.9,20,tiny?52:89,1.55,5)
+ }
+ for(let i=-3;i<=3;i++)box(p,gun,x+i*9,y+36,5,7.45,7.2,7,1)
+ // Socket key, contact field, latch and retention hardware.
+ const sh=intel?51:45
+ box(p,am4?0x646564:al,x,y,4,52,sh+7,5,2)
+ box(p,black,x,y,6.5,43,sh,1)
+ box(p,am4?metal:0x926e3c,x,y,7.1,36,sh-8,.5)
+ plane(p,vent(32,34,am4?'#c9c8c1':'#f9cc80'),x,y,7.4,36,sh-8)
+ box(p,0x202122,x,y,7.5,13,17,.6)
+ for(let i of [-1,1]){
+  box(p,am4?grey:silver,x+i*22,y,7.7,3,sh-4,2.1,.65)
+  for(let j of [-1,1]){
+   screw(p,x+i*23,y+j*sh/2,8.1,1.6)
+   torus(p,grey,x+i*36,y+j*37,1.43,2.2,.67)
+  }
+ }
+ box(p,gold,x-21,y+sh/2+1,9,3,3,1)
+ wire(p,silver,[[x+19,y+sh/2,8],[x+28,y+sh/2,8],[x+28,y,7],[x+28,y-sh/2-2,9],[x+24,y-sh/2-5,10]],1.1)
+ for(const [i,dx] of o.dimm.entries()){
+  box(p,i%2?rib:dark,dx,-83,6,6,140,9,.75)
+  box(p,black,dx,-83,10.59,3,130,.65)
+  box(p,grey,dx,-84,11,3,3,1)
+  for(let side of [1,-1])box(p,i%2?al:grey,dx,-83+side*68,11,6,8,9,1)
+  label(p,o.two?i?'B1':'A1':['A1','A2','B1','B2'][i],dx,-158,1.42,7,4.5,ink)
+ }
+ const pcies=record(b).pcie||(o.itx?1:2)
+ for(let i=0;i<(o.itx?1:Math.min(3,pcies));i++){
+  const t=i?i===1?h-44:h-87:o.top-o.slot,px=tiny?73:104
+  box(p,i?metal:al,px,-t,7,102,10,11,1)
+  box(p,black,px,-t,13,99,3.8,1)
+  box(p,grey,px-31,-t,13,3,5,1)
+  box(p,al,px+55,-t,10,10,10,12,1)
+ }
+ for(const [tag,slot,ww,hh,n] of [['USB 2','usb2',18,8,5],['HD_AUDIO','audio',18,8,5],['USB 3','usb',29,10,10],['TYPE-E','typec',18,8,0],[b.panel||'JFP1','panel',21,8,5],['SYS_FAN','sysfan',14,6,4],['PUMP','pump',14,6,4],['CPU_FAN','cpufan',14,6,4],['','eps',21,11,4],['','atx',12,52,12]]){
+  const [a,z]=o[slot],x=a-o.left,y=z-o.top
+  if(n)port(p,x,y,ww,hh,n,6,slot)
+  else{
+   box(p,silver,x,y,5,18,8,9,1)
+   box(p,black,x,y,10,16,6,2,.75)
+   box(p,grey,x,y,11,12,1,1,.4)
+  }
+  if(tag)label(p,tag,x,y+(y>-25?-10:9),1.35,Math.min(tag.length*3.22,26),4.6,ink)
+ }
+ const post=m2x-ml+2.75
+ label(p,'M.2',post-14,-m2y,1.35,14,5,ink)
+ box(p,0x303438,m2x,-m2y,6,6.5,23,7,1)
+ for(let j=0;j<17;j++)box(p,gold,m2x-3.2,-m2y-8+j,7.8,1,.56,.5)
+ circ(p,gold,post,-m2y,4,3,5)
+ circ(p,dark,post,-m2y,6.6,1.45,.4)
+ if(!loose)screw(p,post,-m2y,7.6,2.3)
+ for(let i=0;i<(tiny?1:Math.min(4,record(b).sata||3));i++){
+  const sy=tiny?53:176+i*14
+  box(p,0x232629,w-9,-sy,10,14,12,16,.55)
+  for(const z of [7,13])box(p,black,w-1.8,-sy,z,.6,9,3.51)
+ }
+ if(!tiny){
+  const sx=w-47
+  box(p,shield,sx,-201,8,48,43,12,2)
+  for(let i=0;i<10;i++)box(p,rib,sx-18+i*4,-201,15,2,33,2).rotation.z=-.19
+  box(p,shield,sx,-201,16.4,46,13,1.4,.4)
+  label(p,brand,sx,-201,17.21,29,8,ink)
+  circ(p,gun,34,-194,4,12.25,6);circ(p,al,34,-194,7.3,10.7,1)
+  label(p,'+',34,-194,7.88,5,5,'#424242')
+  for(let j=0;j<(mb.atx?11:7);j++)circ(p,j%2?gold:grey,13+(j%2)*9,-167-j*8,6,3,9,Q,0,10)
+  if(mb.atx&&quality){
+   box(p,shield,106,-229,6,113,25,8,1)
+   for(let j=0;j<4;j++)box(p,rib,106,-222-j*4.5,10.4,107,1.7,1)
+   label(p,'M.2',145,-229,11.24,14,6,ink)
+  }
+  label(p,b.name.slice(0,34),104,-182,1.4,102,5,ink)
+ }
+ for(const [i,j] of o.seating){
+  circ(p,gold,i,-j,1.38,4,.69);circ(p,black,i,-j,1.78,2.3,.22)
+  if(!loose)screw(p,i,-j,3,3.6)
+ }
 }
 function radiator(p,c,mode){
  const v=liquidDesign(c),{fan:f,count,length,depth,span,brand}=v
@@ -728,6 +731,33 @@ function pump(p,c,mode){
   label(p,brand,0,block==='frost'?-14:0,D+1.7,Math.min(W*.61,43),8,block==='frost'?ink:'#e8f0ff')
  }
 }
+function tableLoop(g,c,v,mode){
+ const rx=-38,rz=-72,px=v.dual?48:0,pz=85
+ const radiatorSeat=group(g,rx,v.depth,rz)
+ radiatorSeat.rotation.x=PI
+ radiator(radiatorSeat,c,mode)
+ const pumps=group(g,px,.95,pz);pumps.rotation.x=-Q
+ pump(pumps,c,mode)
+ if(v.dual){
+  const mate=group(pumps,-108,0,0);mate.rotation.z=PI
+  pump(mate,c,mode)
+ }
+ const t=c.white?0xd4d9dc:0x191c21
+ for(const j of [-1,1]){
+  const x=rx+pipeEnd(v),y=v.depth+16,z=rz-14*j
+  const start=px+v.size[0]/2+11, offset=pz-11*j
+  const edge=Math.max(x+48,start+49)+16*j
+  // Resting tube centre stays at least one sleeve radius above the mat.
+  let path=[[start,22,offset],[start+20,20,offset],[edge-21,9,offset-11],[edge,8,offset-34],[edge+7,9,rz+40],[x+20,y+17,z+14],[x+4,y+20,z],[x,y,z]]
+  if(v.dual&&j<0){
+   const left=px-108-v.size[0]/2-11
+   wire(g,t,[[start,22,offset],[start+13,21,pz+30],[px+23,12,pz+61],[left+11,8,pz+60],[left-20,18,pz+30],[left,22,offset]],5.6)
+   path=[[left,22,pz-11],[left-18,18,pz-26],[left+7,10,22],[edge-12,11,26],...path.slice(4)]
+  }
+  wire(g,t,path,5.65)
+  wire(g,c.white?0xf6f5f2:0x393c40,path.map(([x,y,z])=>[x,y+5.22,z+1]),.56)
+ }
+}
 function hoses(p,c,o,local=false){
  const v=liquidDesign(c)
  const [x,y,z]=o.cooler,[a,b,d]=local?[x+22,y+153,z+18]:o.radiator
@@ -752,15 +782,16 @@ function hoses(p,c,o,local=false){
  }
 }
 function cooler(p,c,mode){
- let w=c.white,col=w?0xdfe2ec:0x414655,z=(c.height||150)-10
+ const spec=air(c)
+ let w=c.white,col=w?0xdfe2ec:0x414655,z=spec.dims[2]-10
  if(c.height>0&&c.height<85){
   const d=Math.max(79,Math.min(c.fanSize||92,120)),hi=Math.max(15,c.height-20)
   box(p,0xb87841,0,0,3,42,42,6,1)
   for(let i=-17;i<18;i++)box(p,silver,i*d/36,0,(hi+5)/2,1.05,d*.92,hi-5,.44)
   for(const i of [-1,1])for(const j of [-1,1])screw(p,i*36,j*37,hi,3)
-  fan(p,0,0,c.height-5,d,c.rgb?mode:-1,w,0,0,scanOf(c));return
+  fan(p,0,0,c.height-5,d,c.rgb?mode:-1,w);return
  }
- let dual=/620|720|Assassin|Peerless|Phantom Spirit|FROZN A6/i.test(c.name)
+ let dual=spec.two
  if(dual){
   for(let j=0;j<31;j++)box(p,w?silver:0x727a88,-69,0,32+j*3.42,42,118,1.55)
   box(p,col,-69,0,z,45,119,5,2)
@@ -768,118 +799,37 @@ function cooler(p,c,mode){
  }
  label(p,c.name.slice(0,27),16,0,z+4.5,82,6,w?'#131b30':'#a6b1cd',0,0,Q)
  box(p,grey,0,0,4,49,48,9,2)
- for(let i=0;i<4;i++)wire(p,c.old?gold:silver,[[-17+i*10,-54,z+3],[-17+i*10,-54,36],[-17+i*10,0,7],[-17+i*10,54,36],[-17+i*10,54,z+3]],2.8)
+ const pipes=Math.min(8,spec.pipes),pitch=44/Math.max(pipes,4)
+ for(let i=0;i<pipes;i++){
+  const x=(i-(pipes-1)/2)*pitch
+  wire(p,c.old?gold:silver,[[x,-48,z+3],[x,-48,36],[x,0,7],[x,48,36],[x,48,z+3]],Math.min(2.8,pitch*.41))
+ }
  box(p,0x383c49,0,0,85,48,113,104)
  for(let j=0;j<32;j++)box(p,w?silver:0x727a88,0,0,32+j*3.42,55,120,1.65)
  box(p,col,0,0,z,56,120,6,2)
- for(let i=0;i<4;i++)for(let b of [-1,1])circ(p,w?silver:grey,-17+i*11,b*48,z+4,3.6,4)
+ for(let i=0;i<pipes;i++)for(let b of [-1,1])circ(p,w?silver:grey,(i-(pipes-1)/2)*pitch,b*48,z+4,Math.min(3.6,pitch*.46),4)
  for(let j=0;j<23;j++)box(p,w?0xc4c8d0:0x242938,0,-38+j*3.4,z+3,49,1,1)
  label(p,c.brand||(c.old?'ID-COOLING':'DEEPCOOL'),0,0,z+4,65,13,w?'#353e4d':'#d3dbef',0,0,Q)
  if(!c.old)box(p,light(0x39efd2),-16,0,z+4,1.5,56,1)
- fan(p,46,0,85,Math.min(c.fanSize||120,140),c.rgb?mode:-1,w,Q,0,scanOf(c))
-}
-function gpu(p,g,mode){
- let len=g.length||(g.fans===3?306:235),r=g.label==='RADEON',long=g.fans?g.fans===3:g.power===750,wide=long?50:r?46:40
- const rec=scanOf(g)
- if(rec?.aspect)wide=Math.max(36,Math.min(57,wide+(rec.aspect-2.04)*5))
- let top=15,mid=top-wide/2,bottom=top-wide
- box(p,tint(g.white?0xe5e4ef:0x181b24,rec),0,mid,-1,len-5,wide-4,118,4)
- box(p,metal,0,13,0,len-2,5,119,2)
- box(p,g.white?0xbac3ce:0x171b23,0,16,0,len-10,1,112)
- label(p,g.name.slice(0,44),-len*.126,17.2,17,len*.55,12,g.white?'#1e2b36':'#cbd3de',-Q)
- for(let i of [-1,1])for(let j of [-1,1])circ(p,grey,i*(len/2-13),17,j*48,2.5,2,0)
- for(let j=0;j<5;j++)box(p,g.white?0xe1e7f1:0x323949,-len*.34+j*7,17,-26,3,1,26).rotation.y=.6
- for(let j=0;j<8;j++)box(p,metal,len/2-77+j*8,17,-5,3,1,76).rotation.y=-.3
- for(let i=0;i<Math.floor(len/3.1)-4;i++)box(p,grey,-len/2+7+i*3.1,1,57,1,16,12)
- box(p,tint(g.white?0xa3b0c3:dark,rec),0,mid,62,len-3,wide*.64,7,2)
- box(p,rec?.accent||look(g).accent,0,mid-9,66,len-8,3,2)
- box(p,grey,-len/2,mid,-1,4,wide+10,129,1)
- box(p,gold,-len/2+80,14,-62,89,2.2,12)
- for(let j=0;j<4;j++)box(p,metal,-len/2-9,mid+6,-40+j*26,18,9,23,1)
- box(p,grey,-len/2-10,mid-wide*.4,-1,18,2,116)
- for(let j=0;j<23;j++)box(p,metal,-len/2-10,mid-7,-53+j*4.8,17,13,1.1)
- let ports=group(p,-len/2-21,mid,0);ports.rotation.y=-Q
- box(ports,metal,0,0,0,123,wide-2,3,1)
- for(let j=0;j<4;j++){
-  box(ports,silver,-40+j*26,6,2,22,9,3,1)
-  box(ports,black,-40+j*26,6,4,19,7,2,1)
-  box(ports,grey,-40+j*26,5,5,15,1,1)
- }
- for(let j=0;j<17;j++)box(ports,black,-51+j*6.3,-9,1.8,3,11,1).rotation.z=.23
- label(p,g.brand,-len*.337,mid+1,66,Math.min(47,len*.24),12,r?'#ff765b':'#e3e7ff')
- label(p,g.label,len*.044,mid+1,66,Math.min(96,len*.41),16,'#f6faff')
- for(let n=0;n<5;n++)box(p,r?0xcb4140:metal,len*.342+n*6,mid,66.1,2.6,18,1.2).rotation.z=-.41
- if(mode>=0&&!r&&g.brand==='PALIT')plane(p,rgbLine(mode),-len*.31,mid-8,67,2,69,0,0,Q)
- if(!relief(p,rec,0,bottom+1.9,-1,len-5,118,10,Q))for(let i=0;i<(g.fans|| (long?3:2));i++){
-  let num=g.fans||(long?3:2),sz=Math.min(110,len/num-6)
-  let at=(i-(num-1)/2)*len/num
-  fan(p,at,bottom+1,-2,sz,g.rgb?mode:-1,g.white,0,Q)
-    if(/tuf|astral|gaming|proart|suprim|aorus|nitro|prime|dual|ventus|gamerock/i.test(g.name)){
-     let slim=/proart|suprim|prime/i.test(g.name)
-     for(let k of [-1,1]){
-      box(p,slim?0xc2a067:g.white?0xd2d7e4:0x484f64,at,bottom-7,-2+k*sz*.5,sz*.81,3,4,1)
-      box(p,slim?0x8a7042:0x555d6c,at+k*sz*.446,bottom-7,-2+k*sz*.398,sz*.25,3.4,6,1).rotation.y=.8
-     }
-    }
-  let tag=group(p,at,bottom-12,-2);tag.rotation.x=Q;label(tag,g.brand,0,0,1,sz*.23,sz*.075,g.white?'#4b5366':'#eeeeff')
-  torus(p,/AORUS|Gaming|TUF|ROG|Pulse/i.test(g.name)?r?0xa23227:0x697181:dark,at,bottom-7,-2,sz*.45,1.1,Q)
- }
- if(g.pins!=='нет')box(p,black,len*.328,12,56,22,12,14,2)
-}
-function compactSupply(p,s){
- const large=/sfx[ -]?l\b/i.test(s.name+' '+s.spec)
- const d=large?130:100,w=s.white,col=w?0xe2e1dc:0x26272b,edge=w?0xbcbec3:0x3e4146
- const g=group(p,0,large?-10:0,0)
- g.scale.setScalar(244/170)
- box(g,col,0,0,0,125,d,63.5,1.7)
- const diam=large?113:89
- bodyKit.rotor(g,0,0,30.5,diam,{w,mode:-1,num:9,brand:''})
- for(let i=1;i<=8;i++)torus(g,edge,0,0,34,diam*(.085+.048*i),.58)
- for(const angle of [-.785,.785])box(g,edge,0,0,34.3,diam*1.12,1.5,1.2).rotation.z=angle
- circ(g,col,0,0,35.2,12,.86)
- label(g,s.brand||s.name.split(' ')[0],0,0,35.85,18,4.2,w?'#272926':'#dfdfda')
- for(const x of [-1,1])for(const y of [-1,1])screw(g,57*x,y*(d/2-6),32,2.05)
- const plate=group(g,0,d/2,0);plate.rotation.x=-Q
- plane(plate,vent(30,13,w?'#999a9a':'#383838'),-20,0,.42,75,52)
- box(plate,black,36,7,1,33,22,3,1.2)
- for(let i=-1;i<=1;i++)box(plate,metal,36+i*9,5+(i===0?6:0),2.4,1.5,5,3)
- box(plate,black,35,-13,1,21,12,4,1);label(plate,'I  O',35,-13,3.2,14,6)
- for(let i=0;i<4;i++)for(let j=0;j<2;j++){
-  const socket=group(g,-42+i*28,-d/2,-13+26*j);socket.rotation.x=Q
-  port(socket,0,0,23,12,5,1.8)
- }
- const badge=group(g,62.8,0,0);badge.rotation.y=Q
- label(badge,[large?'SFX-L':'SFX',s.watt?s.watt+'W':''].join(' '),0,0,0,46,8,w?'#29292a':'#ceccce')
-}
-function psu(p,s){
- box(p,tint(s.white?0xdfe5ea:0x1f222d,scanOf(s)),0,0,0,145,86,150,3)
- if(!relief(p,scanOf(s),0,43.1,0,141,145,1.3,-Q))label(p,s.name.slice(0,31),0,43.3,0,116,14,s.white?'#243140':'#b6bece',-Q)
- for(let i=0;i<4;i++)for(let j=0;j<2;j++){box(p,black,73,14-25*j,-51+i*33,5,16,24,1);for(let x=0;x<4;x++)for(let y=0;y<2;y++)box(p,grey,76,11-25*j+y*6,-60+i*33+x*6,1,3,3)}
- box(p,black,0,0,75,130,67,1)
- box(p,/gold/i.test(s.cert)?0xe5b543:/bronze/i.test(s.cert)?0xb47444:look(s).accent,34,23,79,53,3,1)
- box(p,metal,0,0,76,124,59,1)
- box(p,dark,0,0,77,121,56,1)
- for(let j=0;j<5;j++)box(p,0x313847,-46+j*8,0,78,4,51,1).rotation.z=-.2
- label(p,s.brand||s.name.split(' ')[0],-30,3,79,39,19)
- label(p,s.watt?s.watt+'W':'PSU',19,1,79,46,19,'#f1f5fb')
- label(p,String(s.cert||'').toUpperCase(),20,-14,79,40,7,'#a3adbd')
- for(let i of [-59,59])for(let j of [-31,31])screw(p,i,j,77)
- fan(p,0,-40,0,119,-1,false,0,Q)
- for(let i=0;i<8;i++)torus(p,grey,0,-47,0,12+i*6,1,Q)
- let back=group(p,-73,0,0);back.rotation.y=-Q
- box(back,metal,0,1,0,147,81,3,2)
- box(back,black,-24,2,2,88,74,2)
- plane(back,vent(22,18,'#38404d'),-24,2,4,88,74)
- box(back,black,44,17,3,37,27,4,2)
- for(let i=0;i<3;i++)box(back,silver,35+i*9,16+i%2*4,6,2,6,2)
- box(back,black,44,-16,3,25,25,6,1)
- label(back,'I  O',44,-16,7,17,11)
+ fan(p,44,0,85,Math.min(spec.fan,140),c.rgb?mode:-1,w,Q)
 }
 function drive(g,a){
- const hdd=a.hdd,w=hdd?144:101,h=hdd?101:70,d=hdd?23:8
+ const hdd=a.hdd,[w,h,d]=measurePart(a).dims
  box(g,hdd?metal:dark,0,0,0,w,h,d,3)
- box(g,hdd?silver:0x363e52,0,0,d/2,w-3,h-4,2,2)
- if(!relief(g,scanOf(a),0,0,d/2+1.05,w-4,h-4,.72)){
+ box(g,hdd?silver:0x363e52,0,0,d/2-.45,w-3,h-4,.95,2)
+ if(hdd){
+  const back=group(g,0,0,-d/2);back.rotation.y=PI
+  circ(back,gun,18,0,1,43,2)
+  circ(back,al,18,0,2.6,14,2)
+  for(let j=0;j<6;j++)screw(back,18+9*Math.cos(j*PI/3),9*Math.sin(j*PI/3),4,1.4)
+  box(back,0x183e35,-41,0,1,61,h-6,2,1)
+  for(let j=-1;j<2;j++){
+   box(back,dark,-41,27*j,3,22,17,2)
+   for(let n=0;n<9;n++)box(back,al,-40,27*j-7+n*1.6,2,27,.73,.7)
+  }
+  for(const k of [-1,1])for(const j of [-1,0,1])circ(g,black,k*(w/2-10),j*(h/2-17),d/2+.1,2.7,.55)
+ }
+ {
  box(g,0xe4e5eb,0,0,d/2+1,w*.72,h*.72,1)
  box(g,look(a).accent,0,h*.23,d/2+2,w*.72,h*.22,1)
  label(g,a.brand||'SATA',0,h*.23,d/2+3,w*.56,10,'#152433')
@@ -889,7 +839,7 @@ function drive(g,a){
  for(let i of [-1,1])for(let j of [-1,1])screw(g,i*(w/2-5),j*(h/2-6),d/2+1,3)
  for(let y of [-14,14]){
   box(g,black,w/2,y,0,7,y>0?15:24,8)
-  box(g,gold,w/2+4,y,0,1,y>0?10:20,2)
+  for(let j=0,n=y>0?7:15;j<n;j++)box(g,gold,w/2+3.7,y+(j-(n-1)/2)*1.35,0,.6,.84,2.2)
  }
 }
 function routeBundle(p,k,o){
@@ -1013,21 +963,23 @@ function cables(p,key,o){
  }
  if(key==='gpupwr')for(let j=0;j<2;j++)box(p,metal,x-1+j*4,y-25-j*28,z+31,23,4,6,1)
 }
-export function make(k,a,o,mode=0,open=false){
+export function make(k,a,o,mode=0,open=false,placement='mounted'){
+ const loose=placement!=='mounted'
  let g=group(null,...(o[k]||[0,0,0]));g.name=k
  if(k==='case')tower(g,a,o,mode,open)
  else if(k==='cableTray'){g.position.set(0,0,0);routeCase(g,o)}
  else if(k.startsWith('feed')){g.position.set(0,0,0);routeBundle(g,k,o)}
  else if(k==='disk')drive(g,a)
- else if(k==='fan')fan(g,0,0,0,Math.min(132,a.size||120),a.rgb?mode:-1,a.white,Q,0,scanOf(a))
- else if(k==='board')board(g,a,o,open===3)
- else if(k==='cpu')processor(g,a)
- else if(k==='ram')memory(g,a,mode)
+ else if(k==='fan')fan(g,0,0,0,measurePart(a).dims[0],a.rgb?mode:-1,a.white,loose?0:Q)
+ else if(k==='board')board(g,a,loose&&o.compact&&o.itx?coords(null,a):o,open===3||loose)
+ else if(k==='cpu')chip(g,a)
+ else if(k==='ram')memory(g,a,mode,false,loose,o.two)
  else if(k==='ramA'||k==='ramB')memory(g,a,mode,true)
  else if(k==='paste'){let dot=mesh(g,new T.SphereGeometry(4.1,24,12).toNonIndexed(),0x96b5cb,0,0,0);dot.scale.z=.48}
  else if(k==='cooler'&&a.aio){
-  pump(g,a,mode)
   const v=liquidDesign(a)
+  if(placement==='desk'){tableLoop(g,a,v,mode);return batch(g)}
+  pump(g,a,mode)
   if(v.dual){
    const mate=group(g,-101,0,0);mate.rotation.z=PI
    pump(mate,a,mode)
@@ -1039,23 +991,23 @@ export function make(k,a,o,mode=0,open=false){
  }
  else if(k==='radiator'){let mount=group(g);if(o.h.front)mount.rotation.z=-Q;radiator(mount,o.h,mode)}
  else if(k==='hoses'){g.position.set(0,0,0);hoses(g,o.h,o)}
- else if(k==='cooler')cooler(g,a,mode)
+ else if(k==='cooler'){
+  const stack=group(g);cooler(stack,a,mode)
+  const [width,depth,height]=air(a).dims
+  const extent=new T.Box3().setFromObject(stack,true).getSize(new T.Vector3())
+  stack.scale.set(depth/extent.x,width/extent.y,height/extent.z)
+ }
  else if(k==='psu'){
-  if(/\bp?sfx(?:\b|\d)/i.test(a.name+' '+a.spec)){
-   const unit=group(g);compactSupply(unit,a)
-   if(!o.compact){unit.scale.setScalar(170/244);unit.rotation.set(Q,0,0)}
-  }else{
-   const unit=o.compact?group(g):g
-   psu(unit,a)
-   if(o.compact){unit.rotation.x=-Q;unit.scale.set(1.17,.97,1.1)}
-  }
+  const unit=o.compact&&!loose?group(g):g
+  powerSupply(unit,a)
+  if(o.compact&&!loose){unit.rotation.set(-Q,0,Q,'ZYX');if(supply(a).sfx)unit.scale.setScalar(244/170)}
  }
  else if(k==='gpu'){
-  const unit=o.compact?group(g):g
-  gpu(unit,a,mode)
-  if(o.compact){unit.rotation.x=Q;unit.scale.set(1,1,1.25)}
+  const unit=o.compact&&!loose?group(g):g
+  graphicsCard(unit,a,mode)
+  if(o.compact&&!loose)unit.rotation.x=Q
  }
- else if(k==='ssd')ssd(g,a,open===3)
+ else if(k==='ssd')m2(g,a,open===3||loose)
  else {g.position.set(0,0,0);if(k==='video'||k==='mains')external(g,k,o);else cables(g,k,o)}
  return batch(g)
 }
@@ -1072,7 +1024,7 @@ export function toolModel(k,p,o){
   let g=group(t);g.rotation.z=-.82
   for(let [r,start,length,col] of [[1.25,0,10,silver],[3,10,6,metal],[6.4,16,43,0xe6ecf7],[6.55,20,31,0x172538],[6.66,23,3,cyan],[6.66,48,2,cyan],[9,59,3,grey],[3.8,62,17,0xe6ecf7],[8,79,4,0xbabec4]])circ(g,col,0,start+length/2,0,r,length,0)
   for(let i=0;i<4;i++)box(g,metal,0,52+i*1.6,6.5,3+(i%2)*2,.55,.5)
-  if(!relief(g,scanOf(p?.paste),0,37,4.82,10.3,40,2.21))label(g,p?.paste?.name?.replace('Термопаста ','').slice(0,14)||'THERMAL',0,37,6.75,26,5.3,'#fbfcff',0,0,Q)
+  label(g,p?.paste?.name?.replace('Термопаста ','').slice(0,14)||'THERMAL',0,37,6.75,26,5.3,'#fbfcff',0,0,Q)
  }else if(k==='driver'){
   for(let [r,start,length,col] of [[1.4,0,7,metal],[2,7,43,silver],[5.8,50,10,cyan],[8,60,43,dark],[8.5,99,6,cyan],[7,105,4,metal]])circ(t,col,0,0,start+length/2,r,length)
   for(let n=0;n<9;n++)box(t,0x354056,8*Math.cos(n*tau/9),8*Math.sin(n*tau/9),80,2.5,2.5,31,1).rotation.z=n*tau/9

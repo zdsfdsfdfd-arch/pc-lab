@@ -520,7 +520,7 @@ function photo(url){
  })
 }
 export function prepare(a,force=false){
- if(!enabled||!a?.id)return
+ if(!enabled||!a?.id||a.type!=='case')return
  const id=a.id,url=pictureUrl(a),failed=retries.get(id)
  if(!validImg(url)||requests.has(id))return
  if(!force&&data.get(id)?.src===url){

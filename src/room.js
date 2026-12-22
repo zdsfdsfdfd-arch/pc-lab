@@ -133,7 +133,7 @@ export function roomKit(scene,renderer){
  plane(0,.05,5,2239,1139,oak,true)
  plane(0,-21,575.1,2226,37,oak)
  box(0,-51,3,2218,19,1111,dark,6)
- plane(194,2,46,850,872,canvas(1650,1696,(c,w,h)=>mat(c,w,h,rand)),true,true)
+ plane(191,2,46,914,874,canvas(1650,1696,(c,w,h)=>mat(c,w,h,rand)),true,true)
  // Soft bands of window light travel across both surfaces.
  const sun=canvas(1152,615,(c,w,h)=>{
   c.translate(527,258);c.rotate(-.37);c.translate(-527,-258)
@@ -228,7 +228,7 @@ export function roomKit(scene,renderer){
   }
   contactPatch(fixed,x,y+1,z,215*size,218*size)
  }
- plant(-307,2,-452,1.02);plant(788,1,-356,1.08)
+ plant(-307,2,-452,1.02);plant(956,1,-441,.9)
  // Two speakers and small hardware storage
  for(let x of [-102,421]){
   box(x,72,-452,90,141,86,0x49352c,6)
@@ -249,8 +249,8 @@ export function roomKit(scene,renderer){
  }
  contactPatch(fixed,156,1,-447,445,163)
  // Counterbalanced desk lamp
- const base=[635,21,-306],elbow=[643,238,-319],head=[445,390,-209]
- rod([635,2,-306],[635,19,-306],76,dark,72,40);contactPatch(fixed,636,1.2,-306,260,251)
+ const base=[821,21,-306],elbow=[829,238,-319],head=[631,390,-209]
+ rod([821,2,-306],[821,19,-306],76,dark,72,40);contactPatch(fixed,822,1.2,-306,260,251)
  for(let s of [-12,12]){
   const shift=a=>[a[0],a[1]+s,a[2]]
   rod(shift(base),shift(elbow),6,0x191c1b)
@@ -260,13 +260,13 @@ export function roomKit(scene,renderer){
   rod([p[0],p[1],p[2]-15],[p[0],p[1],p[2]+14],20,dark)
   rod([p[0],p[1],p[2]+14],[p[0],p[1],p[2]+18],7,brass)
  }
- rod(head,[456,420,-223],19,dark,18)
- rod(head,[425,353,-195],30,dark,42,28)
- rod([425,353,-195],[383,310,-164],42,0x23312f,89,45)
- rod([383,310,-164],[382,308,-163],87,cream,85,45)
- rod([382,308,-163],[381,306,-162],77,new T.MeshBasicMaterial({color:0xffedc4}),76,45)
+ rod(head,[642,420,-223],19,dark,18)
+ rod(head,[611,353,-195],30,dark,42,28)
+ rod([611,353,-195],[569,310,-164],42,0x23312f,89,45)
+ rod([569,310,-164],[568,308,-163],87,cream,85,45)
+ rod([568,308,-163],[567,306,-162],77,new T.MeshBasicMaterial({color:0xffedc4}),76,45)
  const pool=canvas(256,256,(c,w,h)=>fade(c,128,128,128,['#ffda843d','#ffc47221','#ffc47200']))
- plane(359,2.8,-123,625,616,pool,true,true)
+ plane(502,2.35,-119,740,688,pool,true,true)
  // Loose hardware, tool tray
  box(-382,7,386,288,12,89,0x242724,5)
  box(-382,14,386,278,3,80,0x151918,3)
@@ -295,39 +295,51 @@ export function roomKit(scene,renderer){
   geos.forEach(g=>g.dispose())
  }
  const shadows=new Map()
+ // Millimetres on the same mat. Rotations are independent of the camera.
  const plan={
-  case:[-404,-4,466,484,247,-.58,0],board:[22,27,297,53,312,-.057,-Q],
-  cooler:[58,-243,238,164,174,.24,0],psu:[409,-214,190,156,176,-.23,0],
-  gpu:[36,340,382,105,151,.087,0],ram:[367,320,197,49,103,-.07,-Q],
-  cpu:[310,70,87,33,87,-.21,-Q],ssd:[315,196,153,29,55,.12,-Q],
-  fan:[517,16,139,39,139,.16,-Q],disk:[524,195,123,55,145,-.09,-Q],
-  paste:[279,-87,47,33,125,-.16,-Q]
+  case:[-451,-20,-.49,0],board:[-19,65,-.028,-Q],
+  cooler:[41,-230,.035,0],psu:[454,-214,-.21,PI],
+  gpu:[11,359,.052,PI],ram:[315,326,-.045,-Q],
+  cpu:[220,29,-.16,-Q],ssd:[227,152,.048,-Q],
+  fan:[503,19,.14,-Q],disk:[525,284,-.07,-Q],
+  paste:[325,33,-.18,-Q]
  }
- function place(g,k,a){
+ function place(g,k,a,o){
   if(!plan[k])return
-  const [x,z,w,h,d,angle,rx]=plan[k]
-  g.scale.setScalar(1);g.position.set(0,0,0);g.rotation.set(rx,0,0)
-  if(k==='gpu')g.rotation.set(PI,0,0)
-  if(k==='psu')g.rotation.set(PI,0,0)
-  if(k==='ram')g.rotation.set(-Q,0,-Q,'YXZ')
-  if(k==='ssd')g.rotation.set(-Q,0,0,'YXZ')
-  if(k==='paste')g.rotation.set(-Q,0,.86,'YXZ')
-  if(k==='cooler')g.rotation.set(0,-1.05,0)
+  let [x,z,angle,rx]=plan[k]
+  g.scale.setScalar(1);g.position.set(0,0,0)
+  g.rotation.set(rx,0,k==='paste'?.82:0,'YXZ')
+  if(k==='cooler'){
+   if(a.aio){angle=-.019;x=23;z=-239}
+   else{g.rotation.set(-Q,-.8,0,'YXZ');angle=-.24;z=-224}
+  }
+  // Restore the real envelope for compact cases whose interior is enlarged for lessons.
+  if(k==='case'&&o.plan?.build?.dims){
+   const [length,height,width]=o.plan.build.dims
+   g.scale.set(length/o.W,height/o.H,width/o.D)
+  }
   g.updateMatrixWorld(true)
   const bounds=new T.Box3().setFromObject(g,true),dim=bounds.getSize(vec()),mid=bounds.getCenter(vec())
-  let scale=Math.min(w/dim.x,h/dim.y,d/dim.z)
-  if(k==='case'&&dim.x/dim.y>1.16)scale=Math.min(484/dim.x,398/dim.y,262/dim.z)
-  if(k==='cooler'&&a?.aio)scale*=1.04
-  if(!Number.isFinite(scale))scale=1
-  g.scale.setScalar(scale);g.rotateOnWorldAxis(vec(0,1,0),angle)
-  const baseH=k==='case'?1:3.5
-  mid.y=bounds.min.y;mid.multiplyScalar(scale).applyAxisAngle(vec(0,1,0),angle)
+  const {x:W,y:H,z:D}=dim
+  if(k==='case'){
+   const extent=(Math.cos(angle)*W+Math.abs(Math.sin(angle))*D)/2
+   x=Math.min(-438,-175-extent)
+   if(D>300)angle=-.34
+  }
+  if(k==='cooler'&&a.aio){x=Math.max(x,W/2-175);z=-230}
+  if(k==='ram'&&D>150)z=293
+  if(k==='gpu'&&W>361)x=24
+  g.rotateOnWorldAxis(vec(0,1,0),angle)
+  const baseH=k==='case'?1:3.05
+  mid.y=bounds.min.y;mid.applyAxisAngle(vec(0,1,0),angle)
   g.position.set(x,baseH,z).sub(mid)
-  if(!shadows.has(k))shadows.set(k,[contactPatch(contact,x,baseH-.23,z,1,1,angle,.94),contactPatch(contact,x,baseH-.54,z,1,1,angle,.72)])
-  const [shadow,pen]=shadows.get(k),W=dim.x*scale,D=dim.z*scale,H=dim.y*scale
-  shadow.scale.set(W*1.53+14,D*1.53+14,1)
-  pen.scale.set(W*1.7+H*.8,D*1.6+H*.82,1)
-  pen.position.set(x+H*.27,baseH-.54,z+H*.142)
+  if(!shadows.has(k))shadows.set(k,[contactPatch(contact,x,baseH-.19,z,1,1,angle,.99),contactPatch(contact,x,baseH-.32,z,1,1,angle,.76)])
+  const [shadow,pen]=shadows.get(k)
+  for(let sh of [shadow,pen])sh.rotation.set(-Q,angle,0,'YXZ')
+  shadow.position.set(x,baseH-.19,z)
+  shadow.scale.set(W*1.49+13,D*1.48+17,1)
+  pen.scale.set(W*1.68+H*.68,D*1.59+H*.72,1)
+  pen.position.set(x+H*.19,baseH-.32,z+H*.138)
   g.userData.deskPoint=[x,H*.7,z]
  }
  // The other cameras use a defocused view of this same room behind the part.

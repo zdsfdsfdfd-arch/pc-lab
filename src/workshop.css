@@ -78,3 +78,15 @@ header{background:#191b1d;padding-inline:26px;border-color:#37383b}
 
 .quality button:disabled{opacity:.48;cursor:default}
 .bolt.paired.offset::after{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) translate(var(--dx),var(--dy));border-radius:50%;background:#ffb565;width:4px;height:4px;pointer-events:none}.bolt.paired.tight::after{display:none}
+#boot:disabled{color:#8f969b;opacity:.75;cursor:not-allowed;box-shadow:none;background:transparent}
+#boot:enabled{color:#8fe3b4}
+@media(max-width:640px){
+ #stage.atDesk .camtools{top:12px;right:10px;transform:none;flex-direction:row;align-items:center}
+ #stage.atDesk .camtools hr{height:17px;width:1px;margin:0 3px}
+ #stage.atDesk .camtools button{width:31px;height:33px}
+ #stage.atDesk #hud{max-width:calc(100% - 158px)}
+}
+@media(max-width:359px){
+ #stage.atDesk .camtools{top:59px}
+ #stage.atDesk #hud{max-width:92%}
+}

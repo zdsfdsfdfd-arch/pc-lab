@@ -4,16 +4,17 @@ import {pictureUrl} from './profile'
 import {reference,hasFile} from './mesh'
 import {caseShape} from './casekit'
 import {measured,detailsOf} from './catalogGeometry'
+import {measurePart} from './hardware'
 import {liquidDesign} from './liquid'
 const bodies=new Set(['a4','air3','air215','air216','air207','lcd','timber','infinity'])
 export function shapeStatus(a){
  if(hasFile(a))return 'Свой GLB'
- if(reference(a))return 'Готовая 3D'
+ if(reference(a)||measurePart(a)?.exact)return 'Готовая 3D'
  if(a.type==='cooler'&&a.aio&&liquidDesign(a).specific)return 'Готовая 3D'
  if(a.type==='case'&&(bodies.has(caseShape(a))||detailsOf(a)))return 'Готовая 3D'
  return ''
 }
-export const shapeText=a=>shapeStatus(a)||(measured(a)?'3D по фото':'Упрощённая')
+export const shapeText=a=>shapeStatus(a)||(measured(a)||a.type==='gpu'&&measurePart(a)?.marked?'3D по фото':'Упрощённая')
 export const presets={
  gpu:['NVIDIA','AMD','Intel'],cpu:['AMD','Intel'],board:['AM5','AM4','LGA 1851','LGA 1700'],cooler:['Воздушное','СЖО'],
  ram:['DDR5','DDR4','DDR3','DDR2'],ssd:['NVMe','SATA'],disk:['SSD','HDD'],case:['Mid-Tower','Mini-Tower','SFF','Full-Tower']
@@ -24,7 +25,7 @@ export function bySize(a,b){
  let size=s=>parseFloat(s.replace(',','.'))*(s.includes('ТБ')?1000:1)
  return size(a)-size(b)||natural(a,b)
 }
-export const rowOf=a=>({a,m:describe(a),ref:!!reference(a),ready:!!shapeStatus(a),photo:!!measured(a)&&!shapeStatus(a)})
+export const rowOf=a=>({a,m:describe(a),ref:!!reference(a),ready:!!shapeStatus(a),photo:!!(measured(a)||a.type==='gpu'&&measurePart(a)?.marked)&&!shapeStatus(a)})
 export const usable=a=>a.available!==false||!!a.updated
 export function fastQuery(s){
  return s.trim().toLowerCase().replace(/(\d{3,4})\s+(ti|xtx?|super|x3d|gre|kf)\b/g,'$1$2').split(/\s+/).map(norm).filter(Boolean)

@@ -14,7 +14,8 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 class Entry {
- public static bool photos,individual,specifications;
+ public static bool photos,individual,specifications,parts;
+ public static string sectionFilter;
  public static string root=AppDomain.CurrentDomain.BaseDirectory;
  [System.Runtime.InteropServices.DllImport("kernel32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
  static extern bool SetDllDirectory(string folder);
@@ -29,7 +30,9 @@ class Entry {
   ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
   Application.EnableVisualStyles();
   individual=args.Length>0&&args[0]=="--missing-photos";
-  specifications=args.Length>0&&args[0]=="--catalog-specs";
+  parts=args.Length>0&&args[0]=="--parts-specs";
+  sectionFilter=parts&&args.Length>1?args[1]:"";
+  specifications=parts||args.Length>0&&args[0]=="--catalog-specs";
   photos=individual||specifications||args.Length>0&&args[0]=="--catalog-photos";
   Run(photos||args.Length>0&&args[0]=="--check");
  }
@@ -146,16 +149,27 @@ class Lab:Form {
    }
    if(Entry.photos){
     // A bounded, resumable snapshot of public product metadata for offline builds.
-    foreach(var section in new[]{"17a89c5616404e77/korpusa","17a9cc9816404e77/sistemy-zidkostnogo-ohlazdenia"}){
-     int last=section.EndsWith("korpusa")?82:33;
+    var categories=Entry.parts ? new[]{
+     "17a89aab16404e77/videokarty","17a89a0416404e77/materinskie-platy",
+     "17a89c2216404e77/bloki-pitania","dd58148920724e77/ssd-m2-nakopiteli",
+     "17a899cd16404e77/processory","17a9cc2d16404e77/kulery-dla-processorov",
+     "17a89a3916404e77/operativnaa-pamat-dimm","17a9cf0216404e77/ventilatory-dla-korpusa"
+    } : new[]{"17a89c5616404e77/korpusa","17a9cc9816404e77/sistemy-zidkostnogo-ohlazdenia"};
+    foreach(var section in categories){
+     if(Entry.sectionFilter.Length>0&&section.Split('/')[1]!=Entry.sectionFilter)continue;
+     int last=Entry.parts?60:section.EndsWith("korpusa")?82:33;
      string output=Path.Combine(Entry.root,Entry.specifications?"details":"snapshot");
      Directory.CreateDirectory(output);
      for(int i=1;i<=last;i++){
       exportPath=Path.Combine(output,section.Split('/')[1]+"-"+i+".json");
-      if(File.Exists(exportPath))continue;
+      if(File.Exists(exportPath)){
+       if(Entry.parts&&File.Exists(exportPath+".last"))break;
+       continue;
+      }
       await Read("https://www.dns-shop.ru/catalog/"+section+"/?p="+i);
       if(!File.Exists(exportPath)){Close();return;}
       await Task.Delay(2100);
+      if(Entry.parts&&File.Exists(exportPath+".last"))break;
      }
     }
     Close();return;
@@ -209,7 +223,10 @@ class Lab:Form {
     string fields=Entry.specifications?"url,title,photo,desc":"url,title,photo";
     string listing=await shop.ExecuteScriptAsync("JSON.stringify(("+script.Trim().TrimEnd(';')+").items.map(({"+fields+"})=>({"+fields+"})))");
     var rows=serializer.Deserialize<string>(listing);
-    if(rows!=null&&rows.Length>6)File.WriteAllText(exportPath,rows);
+    if(rows!=null&&rows.Length>6){
+     File.WriteAllText(exportPath,rows);
+     if(Entry.parts&&answer.Contains("\"next\":false"))File.WriteAllText(exportPath+".last","");
+    }
    }
    if(test&&url.Contains("/catalog/"))Log(await shop.ExecuteScriptAsync("document.title"));
    if(test)Log("DNS "+status+" "+url+" "+Regex.Matches(answer,"\"price\":[1-9]").Count+" prices, "+answer.Substring(0,Math.Min(answer.Length,170))+" "+answer.Substring(Math.Max(0,answer.Length-110)));

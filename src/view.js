@@ -124,7 +124,7 @@ export function scene(pick){
   if(labelOn&&stage==='normal'&&!spreadOn&&W>570)fit=Math.max(fit,819/aspect)
   if(W<530&&stage==='normal'&&!spreadOn)fit=Math.max(620,570/aspect)
   if(stage==='desk'){
-   fit=Math.max(1090,1450/aspect)
+   fit=Math.max(1095,1470/aspect)
    if(aspect<.94)fit=Math.max(1030,1410/aspect)
    tilt=clamp(tilt,.27,1.39)
    angle=clamp(angle,-1.24,1.24)
@@ -279,16 +279,15 @@ export function scene(pick){
   build(all,{stage:'studio',visible:[],keep:true,preservePanel:keep})
   lastInspect=[a,all,mode,custom];if(!custom)prepare(a)
   const k=a.type
-  let g=custom||(k==='paste'?toolModel(k,all,o):make(k,a,o,mode,k==='case'?5:a.aio?4:false))
+  let g=custom||(k==='paste'?toolModel(k,all,o):make(k,a,o,mode,k==='case'?5:a.aio?4:false,'studio'))
   let obj=new T.Group()
   g.position.set(0,0,0);obj.add(g)
   const box=new T.Box3().setFromObject(obj,true)
   let ctr=box.getCenter(V()),dim=box.getSize(V()),wide=Math.max(dim.x,dim.y,dim.z)
   g.position.sub(ctr)
-  let [a0,t,z]=custom?({gpu:[-.24,.91,-.12],storage:[-.14,.32,.1],ram:[.3,.22,-1.41],motherboard:[.32,.11],cpu:[-.49,.55]}[custom.userData.source]||[.47,.27]):({disk:[.38,.29,-.14],fan:[1.06,.36,-.05],case:o.compact?[.76,.36]:o.plan?.style.xr?[.86,.262]:[.68,.24],board:[.31,.16,-.08],cpu:[-.4,.53,-.24],gpu:[-.3,-1.06,.16],ram:[1.2,.14],ssd:[-.26,.32,.23],cooler:a.aio?[.4,-.66,-.06]:[.98,.35],psu:[-.6,.56],paste:[.03,.08,-.37]})[k]
-  if(k==='ram'&&!custom){obj.rotation.set(.04,-1.27,-1.36,'ZYX');a0=.17;t=.15}
+  let [a0,t,z]=custom?({gpu:[-.24,.91,-.12],storage:[-.14,.32,.1],ram:[.3,.22,-1.41],motherboard:[.32,.11],cpu:[-.49,.55]}[custom.userData.source]||[.47,.27]):({disk:[.38,.29,-.14],fan:[.44,.26,-.05],case:o.compact?[.76,.36]:o.plan?.style.xr?[.86,.262]:[.68,.24],board:[.31,.16,-.08],cpu:[-.4,.53,-.24],gpu:[-.32,-1.05,-.045],ram:[1.2,.14],ssd:[-.26,.32,.23],cooler:a.aio?[.4,-.66,-.06]:[.98,.35],psu:[-.69,-.64,.04],paste:[.03,.08,-.37]})[k]
+  if(k==='ram'&&!custom){a0=.3;t=.21;obj.rotation.set(.04,0,.08)}
   if(z)obj.rotation.z=z
-  if(k==='ssd'&&!custom&&scanOf(a)?.flip)obj.rotation.z+=Math.PI
   let u=wide>0?300/wide:1;obj.scale.setScalar(u)
   let elongated=['gpu','ssd','ram'].includes(k)&&(!custom||!!custom.userData.source)
   studio={span:elongated?300:o.compact&&k==='case'?388:455,width:elongated?436:o.compact&&k==='case'?425:465}
@@ -299,7 +298,7 @@ export function scene(pick){
   if(!opt.preservePanel&&!(ports.active()&&stage==='normal'&&opt.keep&&!opt.spread&&newP.case?.id===p.case?.id&&!opt.stage))ports.leave()
   revision++;lastInspect=null;lastBuild=[newP,opt]
   stopSpin();studio=null
-  p=newP;o=coords(p.case,p.board,p.gpu,p.cooler,p.disk,p.fan,opt.work?.step.layout)
+  p=newP;o=coords(p.case,p.board,p.gpu,p.cooler,p.disk,p.fan,opt.work?.step.layout,p)
   o.lighting3=caseLights.get(p.case?.id)
   stage=opt.stage||'normal';mode=opt.mode??0;spreadOn=stage==='normal'&&!!opt.spread
   $('#stage').classList.toggle('exploded',spreadOn);labelOn=!!opt.labels;spots=opt.spots||[];selected=opt.selected
@@ -307,7 +306,7 @@ export function scene(pick){
   let visible=opt.visible||keys
   home=stage==='board'?{a:.11,t:.13,center:V(...o.board).add(V(0,0,25))}:stage==='rear'?{a:-1.30,t:.07,center:V(-30,-5,0)}:stage==='psu'?{a:.05,t:.14,center:V(0,-20,0)}:stage==='close'?{a:.11,t:.08,center:V(-10,-7,0)}:spreadOn?{a:0,t:0,center:V(0,0,0)}:{}
   if(stage==='normal'&&!spreadOn&&o.compact)home={a:.76,t:.36,center:V(0,-4,0)}
-  if(stage==='desk')home={a:.025,t:.612,center:V(0,95,22)}
+  if(stage==='desk')home={a:.08,t:.81,center:V(-3,73,36)}
   if(opt.customView)home=opt.customView
   if(opt.work){home=frameFor(opt.work.step.focus,o);home.tight=opt.work.step.kind==='screw'}
   if(anim){cancelAnimationFrame(anim);anim=null}
@@ -319,11 +318,11 @@ export function scene(pick){
   for(let k of items){
    let lit=stage==='normal'||opt.on,level=lit?mode:-1
    let skin=scanOf(k.startsWith('ram')?p.ram:k==='radiator'?p.cooler:p[k])
-   let hash=[desk,o.W,o.H,o.D,skin?.stamp,k==='case'&&o.lighting3,k==='case'&&!!opt.openPanel,!!opt.work,k,k.startsWith('ram')?p.ram?.id:p[k]?.id,p.case?.id,p.board?.id,p.gpu?.id,p.cooler?.id,p.cooler?.front,p.fan?.id,p.disk?.id,level,stage==='normal',spreadOn].join(':')
+   let hash=[desk,o.W,o.H,o.D,skin?.stamp,k==='case'&&o.lighting3,k==='case'&&!!opt.openPanel,!!opt.work,k,k.startsWith('ram')?p.ram?.id:p[k]?.id,p.case?.id,p.board?.id,p.gpu?.id,p.cooler?.id,p.cooler?.front,p.fan?.id,p.disk?.id,p.psu?.id,p.ssd?.id,p.ram?.id,level,stage==='normal',spreadOn].join(':')
    let g=old[k]
-   if(g?.userData.key!==hash){g=desk&&k==='paste'?toolModel('paste',p,o):make(k,k.startsWith('ram')?p.ram:p[k],o,level,(desk||spreadOn)&&k==='cooler'&&p.cooler?.aio?4:desk&&k==='case'?5:opt.work?3:stage!=='normal'||(k==='case'&&!!opt.openPanel));g.userData.key=hash;s.add(g)}
+   if(g?.userData.key!==hash){g=desk&&k==='paste'?toolModel('paste',p,o):make(k,k.startsWith('ram')?p.ram:p[k],o,level,(desk||spreadOn)&&k==='cooler'&&p.cooler?.aio?4:desk&&k==='case'?5:opt.work?3:stage!=='normal'||(k==='case'&&!!opt.openPanel),desk?'desk':'mounted');g.userData.key=hash;s.add(g)}
    groups[k]=g;g.visible=!((o.compact||['holes','metal','slots','fabric'].includes(o.plan?.build.side)&&!o.plan.style.xr)&&stage==='normal'&&!spreadOn&&!opt.openPanel&&items.includes('case')&&k!=='case');g.rotation.set(0,0,0);g.scale.setScalar(1);g.position.set(...(o[k]&&(k==='radiator'||keys.includes(k)||k.startsWith('ram')||k==='paste')?o[k]:[0,0,0]))
-   if(desk)room.place(g,k,p[k])
+   if(desk)room.place(g,k,p[k],o)
    if((desk||stage==='normal')&&p[k]?.id&&!g.userData.tried&&(!p[k].aio||spreadOn)){
     g.userData.tried=true
     modelFor(p[k]).then(asset=>fitFile(asset,g,k,p[k])).catch(()=>{})

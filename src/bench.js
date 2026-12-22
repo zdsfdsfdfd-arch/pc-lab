@@ -7,9 +7,9 @@ export function frameFor(f,o){
  const {cx:X,cy:Y,back:Z,top:T,left:L,B,slot,board,psu}=o
  const [x,y,z,span,width,a=.05,t=.04]=({
   bench:[...board,365,319,.105,.09],
-  storage:[X+8,T-133,Z,212,293,.09,.14],
-  ssdZoom:[X+7,T-136,Z,104,171,.05,.08],
-  ramZoom:[L+175,T-91,Z,204,155,0,.03],
+  storage:[o.ssd[0],o.ssd[1],Z,212,293,.09,.14],
+  ssdZoom:[o.ssd[0],o.ssd[1],Z,104,171,.05,.08],
+  ramZoom:[o.ram[0]-12,T-91,Z,204,155,0,.03],
   paste:[X,Y,Z,95,110,.05,.1],
   cool:[X,Y,Z,252,276,.14,.14],
   coolFix:[X,Y,Z,215,240,0,.08],
@@ -25,9 +25,9 @@ export function frameFor(f,o){
   boardFix:[...board,Math.max(o.bh+63,339),322,.035,.049],
   powerZoom:[L+107,T-68,Z,218,295,.035,.06],
   atxZoom:[L+179,T-92,Z,243,239,.02,.04],
-  lowerZoom:[L+120,T-o.bh+49,Z,142,279,.04,.035],
+  lowerZoom:[L+120,T-o.bh+(o.tiny?53:49),Z,142,279,.04,.035],
   sysZoom:[L+83,T-143,Z,174,227,.068,.05],
-  panelZoom:[L+151,T-o.bh+48,Z,157,231,.12,.04],
+  panelZoom:[L+o.bw-93,T-o.bh+(o.tiny?53:48),Z,157,231,.12,.04],
   gpuZoom:o.compact?[o.L+192,-42,-44,329,520,Math.PI,.084]:[L+146,slot-13,Z+60,289,393,.15,.135],
   gpuFix:o.compact?[o.L,63,-45,152,229,-1.53,.02]:[o.L,slot-8,9,138,232,-1.53,.02],
   rear:o.compact?[o.L,-34,0,410,313,-1.5,.024]:[-34,-6,0,539,397,-1.38,.05]

@@ -3,7 +3,7 @@ const root=path.resolve(__dirname,'..'),file=path.join(root,'dist','check.cjs')
 fs.mkdirSync(path.dirname(file),{recursive:true})
 require('esbuild').buildSync({
  stdin:{resolveDir:path.join(root,'src'),contents:[
- "export * from './parts.js'", "export * from './grouping.js'", "export * from './casekit.js'",
+ "export * from './parts.js'", "export * from './grouping.js'", "export * from './hardware.js'", "export * from './casekit.js'",
  "export * from './practice.js'", "export * from './liquid.js'", "export * from './catalogGeometry.js'", "export * from './model.js'", "export * as T from 'three'"
  ].join('\n')},bundle:true,platform:'node',outfile:file
 })
@@ -25,6 +25,46 @@ for(const sort of ['ready','simple']){
 assert(sortProducts(rows,'photo',[]).slice(0,photo.length).every(r=>r.photo))
 const coolers=catalog.cooler.filter(a=>a.aio)
 const desktop=byKey(defaultSet)
+const {measurePart,record}=require(file)
+for(const {a} of rows){
+ if(a.type==='case'||a.aio||a.type==='paste')continue
+ const {dims}=measurePart(a)
+ assert(dims.length>=2&&dims.every(d=>Number.isFinite(d)&&d>0&&d<650),a.name+' '+dims)
+}
+assert.deepEqual(measurePart(desktop.board).dims,[244,305])
+assert.deepEqual(measurePart(desktop.cooler).dims,[125,92,150])
+assert.deepEqual(measurePart(desktop.psu).dims,[140,150,86])
+assert.deepEqual(measurePart(desktop.gpu).dims,[262.1,126.3,40.1])
+assert.deepEqual(measurePart(desktop.ram).dims,[133.35,40,7.86])
+assert.deepEqual(measurePart(desktop.cpu).dims,[40,40])
+assert.deepEqual(measurePart(desktop.ssd).dims,[80,22])
+assert.deepEqual(measurePart({type:'psu',name:'SFX-L'}).dims,[130,125,63.5])
+assert.deepEqual(measurePart({type:'cpu',socket:'LGA 1700',name:'Core i5-12400F'}).dims,[37.5,45])
+assert.equal(measurePart({type:'gpu',name:'silent GT 710'}).fans,0)
+assert(catalog.gpu.filter(a=>record(a).m).length>=540)
+assert(catalog.board.filter(a=>record(a).form).length>850)
+const trial=(board,ssd,disk,psu)=>coords(null,board,null,null,disk,null,null,{ssd,psu})
+const empty=trial(null,null,null,null)
+assert(empty.cpu.every(Number.isFinite))
+for(const a of catalog.board){
+ const o=trial(a)
+ assert(o.seating.every(([x,y])=>x>=0&&x<o.bw&&y>0&&y<o.bh),a.name)
+ assert(o.dimm.every(d=>d>0&&d<o.bw),a.name)
+ assert.equal(o.dimm.length,o.two?2:4)
+}
+for(const length of [30,42,60,80,110]){
+ const ssd={...desktop.ssd,url:'',name:'Test',spec:'M.2 22'+length}
+ const o=trial(desktop.board,ssd)
+ assert.equal(o.ml,length)
+ const screw=practice({...desktop,ssd}).find(a=>a.part==='m2fix')
+ assert.equal(screw.points[0][0],o.ssd[0]-length/2+2.75)
+}
+for(const hdd of [true,false]){
+ const disk={type:'disk',hdd}
+ const o=trial(null,null,disk)
+ assert(o.disk[2]+measurePart(disk).dims[2]/2<o.Z)
+ assert(o.satapwr[0]>o.disk[0]+measurePart(disk).dims[0]/2)
+}
 for(const a of coolers){
  const v=liquidDesign(a),holes=seats(v)
  assert(v.span===a.mm&&v.length>v.span&&v.count>=1&&v.count<=4,a.name)

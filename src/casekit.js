@@ -206,6 +206,7 @@ export function caseTools({group,box,circ,torus,plane,light,mesh,label,tex,vent,
   const {w,mode,num=9,offset=0,rim=false,brand=''}=settings
   const a=group(parent,x,y,z);a.scale.setScalar(diam/120)
   const panel=w?0xdadfe9:0x242836
+  if(!settings.wheel){
   mesh(a,once('rim',fanFrame),panel,0,0,-10)
   torus(a,w?0xb5bdc9:dark,0,0,3.56,56.3,1.15)
   circ(a,w?0x687183:0x0a0e15,0,0,-9.5,55.9,1,Q,0,64)
@@ -216,6 +217,12 @@ export function caseTools({group,box,circ,torus,plane,light,mesh,label,tex,vent,
   for(const i of [-50.8,50.8])for(const j of [-50.8,50.8]){
    circ(a,w?0xb1b8c6:0x11151b,i,j,3.7,5.7,.83)
    screw(a,i,j,4,2.4)
+  }
+  }else{
+   for(let j=0;j<4;j++){
+    const spoke=group(a);spoke.rotation.z=j*Q+.48
+    box(spoke,w?0xbac2c4:0x23252a,0,31,-6,3.4,48,2).rotation.z=.13
+   }
   }
   const blades=mesh(a,once('blades'+[num,mode,w],()=>impeller(num,mode,w)),mode<0?colored:illuminated,0,0,0)
   blades.rotation.z=offset

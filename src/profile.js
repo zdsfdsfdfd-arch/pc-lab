@@ -1,11 +1,12 @@
 import {chassis} from './chassis'
+import {record} from './hardware'
 import pictures from './pictures.json'
 export const storedImage=a=>pictures[a?.url?.split('/')[4]]
 export const validImg=s=>typeof s==='string'&&/^https:\/\/c\.dns-shop\.ru\/thumb\/st\d{1,3}\/(?:fit|crop)\/\d+\/\d+\/[a-f\d]{20,80}\/[a-f\d]{20,90}\.(?:png|jpg|jpeg|webp)(?:\.webp)?$/i.test(s)
 export function pictureUrl(a){
  const fresh=validImg(a?.photo)?a.photo:''
  let pic=storedImage(a)
- let url='https://c.dns-shop.ru/thumb/'+pic?.url
+ let url='https://c.dns-shop.ru/thumb/'+(pic?.url||record(a).img)
  if(!validImg(url))return fresh
  if(!fresh)return url
  const width=s=>Number(s.match(/\/(?:fit|crop)\/(\d+)\//)?.[1]||0)
