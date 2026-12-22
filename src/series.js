@@ -88,7 +88,7 @@ export function describe(a){
   family=brand
   let f=full.match(/\b(Mini|Midi?|Full|Super|Micro)[ -]?Tower\b/i)
   bucket=f?f[1].replace(/Midi/i,'Mid').toLowerCase().replace(/^./,l=>l.toUpperCase())+'-Tower':''
-  if(a.itxOnly&&!a.atxPower)title='LIAN LI A4-H2O'
+  if(a.a4h2o)title='LIAN LI A4-H2O'
   if(a.itxOnly||/\bsff\b|fractal design (?:ridge|terra)|deepcool ch160\b(?! plus)|thermaltake tr100/i.test(full))bucket='SFF'
   facet=bucket;detail=a.itxOnly||bucket==='SFF'&&/mini.itx/i.test(full)&&!/\batx\b/i.test(full)?'SFF · Mini-ITX':bucket||(!a.unknownSize?(a.mini?'Micro-ATX':'ATX'):'')
  }else if(k==='psu'){
@@ -103,7 +103,7 @@ export function describe(a){
  }
  if(!title)title=s
  let id=[k,k==='ram'?mem:k==='cooler'||k==='disk'||k==='ssd'||k==='cpu'?bucket:'',norm(title)].join('/')
- let search=norm([a.name,a.full,a.spec,a.sku,a.url?.split('/')[5],title,brand,family,bucket,facet,value,detail,a.itxOnly&&!a.atxPower?'a4h2o a4 h2o':'',a.aio?'водянка жидкостное':'',k==='disk'?'SATA':''].join(' '))
+ let search=norm([a.name,a.full,a.spec,a.sku,a.url?.split('/')[5],title,brand,family,bucket,facet,value,detail,a.a4h2o?'a4h2o a4 h2o':'',a.aio?'водянка жидкостное':'',k==='disk'?'SATA':''].join(' '))
  const valueMeta={id,title,brand,family,bucket,facet,value,vendor,detail,search}
  metaCache.set(a,{key,value:valueMeta})
  return valueMeta

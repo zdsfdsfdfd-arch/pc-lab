@@ -1,6 +1,6 @@
 {
   "name": "pc-lab",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Тренажёр сборки компьютера с интерактивными комплектующими в 3D",
   "scripts": {
     "build": "node src/build.cjs",

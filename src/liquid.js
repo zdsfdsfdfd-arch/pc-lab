@@ -32,6 +32,6 @@ export function seats(v){
 }
 export function attachmentPoints(o,front,v){
  const [x,y,z]=o.radiator
- return seats(v).map(([u,w])=>front?[o.R+4,y-u,z+w]:[x+u,o.U+2,z+w])
+ return seats(v).map(([u,w])=>front?[o.R+4,y+u,z-w]:[x+u,o.U+2,z+w])
 }
 export function pipeEnd(v){return v.span/2+(v.length-v.span)/4}

@@ -3,7 +3,7 @@ const root=path.resolve(__dirname,'..'),file=path.join(root,'dist','check.cjs')
 fs.mkdirSync(path.dirname(file),{recursive:true})
 require('esbuild').buildSync({
  stdin:{resolveDir:path.join(root,'src'),contents:[
- "export * from './parts.js'", "export * from './grouping.js'", "export * from './hardware.js'", "export * from './casekit.js'",
+ "export * from './parts.js'", "export * from './grouping.js'", "export * from './hardware.js'", "export * from './fit.js'", "export * from './casekit.js'",
  "export * from './practice.js'", "export * from './liquid.js'", "export * from './catalogGeometry.js'", "export * from './model.js'", "export * as T from 'three'"
  ].join('\n')},bundle:true,platform:'node',outfile:file
 })
@@ -93,6 +93,43 @@ const search=filterRows(ready,{...defaults,q:'A4H2O'})
 const groups=modelGroups(search,defaults,[])
 assert.equal(groups.length,1);assert.equal(groups[0].items.length,2)
 const p={...byKey(defaultSet),case:groups[0].sample.a}
+const {positionFor,radiatorFit,candidateFit}=require(file)
+const compactCase=findCase(/CH160 PLUS/i)
+const a3=findCase(/LIAN LI A3.mATX /i)
+const water360=coolers.find(a=>/LE360 V2/i.test(a.name))
+const water240=coolers.find(a=>/LE240 V2/i.test(a.name))
+const thick=coolers.find(a=>/LIQUID FREEZER III/i.test(a.name)&&a.mm===240)
+assert(compactCase&&a3&&water240&&water360&&thick)
+const defaultBoard={...desktop,case:compactCase}
+assert(!candidateFit(defaultBoard,water360).ok)
+assert(candidateFit(defaultBoard,water240).ok)
+assert(!candidateFit({cooler:water360},compactCase).ok)
+assert(candidateFit({cooler:water360},a3).ok)
+assert(candidateFit({case:cc560},water360).front)
+assert(candidateFit({cooler:water360},cc560).front)
+assert(!candidateFit({case:cc560,gpu:{...desktop.gpu,length:315}},water360).ok)
+assert(!candidateFit({case:p.case},water360).ok)
+assert(!candidateFit({case:p.case},thick).ok)
+assert(candidateFit({case:p.case},water240).ok)
+assert(!candidateFit({board:desktop.board},{type:'cpu',socket:'AM4'}).ok)
+assert(!candidateFit({cpu:desktop.cpu},{type:'board',socket:'AM4'}).ok)
+assert(!candidateFit({board:desktop.board},{type:'ram',mem:'DDR4'}).ok)
+assert(!candidateFit({gpu:desktop.gpu},{type:'psu',watt:350}).ok)
+assert(!candidateFit({case:cc560},{type:'gpu',length:500}).ok)
+assert(!candidateFit({case:cc560},{type:'cooler',height:190}).ok)
+const unknown=catalog.case.find(c=>!c.mounts)
+assert(candidateFit({case:unknown},water360).issue.uncertain)
+assert.equal(positionFor({case:cc560,cooler:water360},false).front,true)
+for(const c of catalog.case){
+ for(const h of [water240,water360]){
+  const pos=positionFor({case:c,cooler:h})
+  if(!c.mounts)assert(pos.issue?.uncertain,c.name)
+  if(!pos.issue){
+   assert(c.mounts[pos.front?'front':'top'].includes(h.mm),c.name)
+   assert(!radiatorFit(c,h,null,pos.front))
+  }
+ }
+}
 const errors=check(p)
 for(const part of ['psu','board','cooler'])assert(errors.some(e=>e.a===part))
 const selected=(type,id)=>catalog[type].find(a=>a.id===id)

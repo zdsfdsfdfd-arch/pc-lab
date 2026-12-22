@@ -1,12 +1,22 @@
-import {keys,catalog,titles,parts,info} from './parts'
+import {keys,catalog,titles,parts,info,byKey,candidateFit} from './parts'
 import {pictureUrl} from './profile'
 import {natural,norm,products,models,variants} from './series'
 import {shapeText,filterRows,rowOf,modelGroups,sortProducts,brief,bySize,facets,fieldTitles,presets} from './grouping'
 const $=s=>document.querySelector(s)
-export const newFilters=()=>({q:'',brand:'',bucket:'',facet:'',sort:'ready',quality:'',priced:false,max:'',fit:false,grouped:true,more:false})
-export function picker({k,state,arr,head,tool,icon,thumb,esc,act,link,note,rub,priceInfo,change,showHelp,preview,empty,shopSearch}){
+export const newFilters=()=>({compatible:true,q:'',brand:'',bucket:'',facet:'',sort:'ready',quality:'',priced:false,max:'',fit:false,grouped:true,more:false})
+export function picker({k,state,arr,front=false,onMode,head,tool,icon,thumb,esc,act,link,note,rub,priceInfo,change,showHelp,preview,empty,shopSearch}){
  const side=$('#side'),all=k==='all',index=keys.indexOf(k)
- const allRows=(all?keys.flatMap(type=>catalog[type]):catalog[k]).map(rowOf)
+ const current=byKey(arr)
+ const makeRows=()=> (all?keys.flatMap(type=>catalog[type]):catalog[k]).map(a=>({...rowOf(a),fit:candidateFit(current,a,front)}))
+ let productsList=makeRows()
+ const allowed=()=>state.compatible?productsList.filter(row=>row.fit.ok):productsList
+ let allRows=allowed(),excluded=0
+ const modeSwitch=()=>'<label class="matchSwitch"><input type="checkbox" role="switch" id="compatible" '+(state.compatible?'checked':'')+'><span class="knob"></span>Только совместимые<small id="excluded"></small></label>'
+ function setMode(on){
+  state.compatible=on;onMode?.(on);active=null;allRows=allowed()
+  layout()
+ }
+ const why=fit=>fit?.label?'<span class="matchText '+(fit.ok?'fits':fit.issue.uncertain?'unknown':'mismatch')+'" title="'+esc(fit.issue?.why||fit.label)+'">'+esc(fit.label)+'</span>':''
  const cap=all?'Каталог DNS':titles[k],groupLabel=all?'Все разделы':cap
  const header=()=>head('<label class="categoryName">'+cap+icon('ChevronDown')+'<select id="category" aria-label="Раздел каталога"><option value="all">Все разделы</option>'+keys.map(v=>'<option value="'+v+'" '+(v===k?'selected':'')+'>'+titles[v]+' ('+catalog[v].length+')</option>').join('')+'</select></label>',(all?'':tool('partInfo','CircleHelp','Как выбрать'))+(arr[index]?tool('remove:'+k,'Trash2','Убрать из сборки'):''),true)
  const options=(array,sel)=>array.map(([v,title])=>'<option value="'+esc(v)+'" '+(sel===v?'selected':'')+'>'+esc(title)+'</option>').join('')
@@ -16,7 +26,7 @@ export function picker({k,state,arr,head,tool,icon,thumb,esc,act,link,note,rub,p
  const brandFacet=k!=='cpu',hasAio=k==='cooler'||all
  const ctl=name=>'<button type="button" class="miniAction" id="'+name+'"></button>'
  const ctrl=(id,label,ic)=>'<button id="'+id+'" class="icon" title="'+label+'" aria-label="'+label+'">'+icon(ic)+'</button>'
- const blank=()=>'<div class="blanklist">'+icon('Search')+'<h3>'+(state.quality==='ready'?'Готовых моделей не найдено':'Совпадений нет')+'</h3><p class="intro">'+(state.quality==='ready'?'Выбери «Все» или измени условия поиска.':'Измени запрос или сними часть фильтров.')+'</p><button id="clearBlank" class="secondary">Сбросить фильтры</button></div>'
+ const blank=()=>!active&&excluded&&state.compatible?'<div class="blanklist">'+icon('Search')+'<h3>Подходящих деталей нет</h3><p class="intro">У найденных товаров есть конфликт с текущей сборкой или не хватает данных для проверки.</p><button id="clearBlank" class="secondary">Показать все совпадения</button></div>':'<div class="blanklist">'+icon('Search')+'<h3>'+(state.quality==='ready'?'Готовых моделей не найдено':'Совпадений нет')+'</h3><p class="intro">'+(state.quality==='ready'?'Выбери «Все» или измени условия поиска.':'Измени запрос или сними часть фильтров.')+'</p><button id="clearBlank" class="secondary">Сбросить фильтры</button></div>'
  let selectedId='',groups=[],pageSize=28,backAt=0,active=null,homeY=0,shown=0,detailOpts,sourceRows=[]
  const getScroll=()=>innerWidth<801?window.scrollY:$('#results')?.scrollTop||0
  function savePos(){backAt=getScroll();homeY=shown}
@@ -36,12 +46,12 @@ export function picker({k,state,arr,head,tool,icon,thumb,esc,act,link,note,rub,p
   if(!a){selectedId='';empty();return}
   if(!keep||selectedId!==a.id){selectedId=a.id;preview(a)}
  }
- function productRow({a,ready},position){
+ function productRow({a,ready,fit},position){
   const on=arr.includes(a.id),article=a.sku||a.full?.match(/\[(.+?)\]/)?.[1]
   let name=a.name,spec=a.spec==='Из карты товаров DNS'?'':a.spec
   if(a.type==='case'&&!/белый|ч[её]рный|black|white/i.test(name))name+=a.white?' белый':a.url.includes('cernyj')?' чёрный':''
   if(a.type==='cpu'&&!/(?:OEM|BOX)\b/i.test(name))name+=' '+(a.full?.match(/\b(BOX|OEM)\b/i)?.[0]||'')
-  return '<div data-item="'+a.id+'" class="option '+(on?'chosen':'')+(selectedId===a.id?' examining':'')+'">'+act('peek:'+a.id,thumb(a.id,position<5)+'<div>'+(all&&!active?'<div class="itemclass">'+titles[a.type]+'</div>':'')+'<strong>'+esc(name)+'</strong>'+(spec?'<p title="'+esc(spec)+'">'+esc(spec)+'</p>':'')+'<div class="modelkind '+(ready?'done':'')+'">'+shapeText(a)+'</div>'+(article?'<div class="sku">'+esc(article)+'</div>':'')+'</div>'+icon('Rotate3d'),'row','title="Осмотреть в 3D"')+'<div class="price"><span class="cost">'+rub(a.price)+'</span>'+link(a.url,'DNS')+act('photo:'+a.id,icon('ZoomIn'),'photoLink','aria-label="Фото из DNS" title="Фото из DNS" '+(pictureUrl(a)?'':'hidden'))+act('set:'+a.id,on?icon('Check')+'Выбрано':'Выбрать',on?'chosenmark':'primary')+'</div><div class="sku itemtime">'+esc(priceInfo(a))+'</div></div>'
+  return '<div data-item="'+a.id+'" class="option '+(on?'chosen':'')+(selectedId===a.id?' examining':'')+'">'+act('peek:'+a.id,thumb(a.id,position<5)+'<div>'+(all&&!active?'<div class="itemclass">'+titles[a.type]+'</div>':'')+'<strong>'+esc(name)+'</strong>'+(spec?'<p title="'+esc(spec)+'">'+esc(spec)+'</p>':'')+'<div class="modelkind '+(ready?'done':'')+'">'+shapeText(a)+'</div>'+why(fit)+(article?'<div class="sku">'+esc(article)+'</div>':'')+'</div>'+icon('Rotate3d'),'row','title="Осмотреть в 3D"')+'<div class="price"><span class="cost">'+rub(a.price)+'</span>'+link(a.url,'DNS')+act('photo:'+a.id,icon('ZoomIn'),'photoLink','aria-label="Фото из DNS" title="Фото из DNS" '+(pictureUrl(a)?'':'hidden'))+act('set:'+a.id,on?icon('Check')+'Выбрано':'Выбрать',on?'chosenmark':'primary')+'</div><div class="sku itemtime">'+esc(priceInfo(a))+'</div></div>'
  }
  function price(g){return (g.price&&g.items.length>1?'<small>от </small>':'')+rub(g.price||null)}
  function groupRow(g,i){
@@ -49,11 +59,13 @@ export function picker({k,state,arr,head,tool,icon,thumb,esc,act,link,note,rub,p
   let section=state.sort==='std'&&!state.q&&(!prev||g.series!==prev.series||g.type!==prev.type)
   let tint=g.m.vendor==='AMD'?'amd':g.m.vendor==='Intel'?'intel':g.m.vendor==='NVIDIA'?'nv':''
   let label=brief(g)
+  let good=g.items.filter(r=>r.fit.ok).length
+  const match=good===0?why(g.sample.fit):good<g.items.length?'<span class="matchText unknown">Подходит '+good+' из '+g.items.length+'</span>':why(g.sample.fit)
   let quality=g.ready&&g.ready<g.items.length?'Готовых 3D · '+g.ready:shapeText(g.sample.a)
   if(all&&state.q)label=titles[g.type]+(label?' · '+label:'')
   return (section?'<div class="modelSection '+tint+'"><i></i>'+esc(tag)+'</div>':'')+
   '<button data-group="'+i+'" data-status="'+(g.ready?(g.ready===g.items.length?'ready':'mixed'):g.photo?(g.photo===g.items.length?'photo':'mixed'):'simple')+'" class="modelRow '+(g.has?'assembled ':'')+(selectedId===g.sample.a.id?'viewed':'')+'" aria-label="'+esc(g.name+', '+variants(g.items.length))+'">'+
-    thumb(g.sample.a.id,i<7)+'<span class="mText"><strong>'+esc(g.name)+(g.has?'<em title="Есть в сборке">'+icon('Check')+'</em>':'')+'</strong><span title="'+esc(label)+'"><i class="modelkind '+(g.ready?'done':'')+'">'+quality+'</i>'+(label?' · '+esc(label):'')+'</span></span><span class="mCost '+(g.price?'':'muted')+'">'+price(g)+'</span>'+icon('ChevronRight')+'</button>'
+    thumb(g.sample.a.id,i<7)+'<span class="mText"><strong>'+esc(g.name)+(g.has?'<em title="Есть в сборке">'+icon('Check')+'</em>':'')+'</strong><span title="'+esc(label)+'"><i class="modelkind '+(g.ready?'done':'')+'">'+quality+'</i>'+(label?' · '+esc(label):'')+'</span>'+match+'</span><span class="mCost '+(g.price?'':'muted')+'">'+price(g)+'</span>'+icon('ChevronRight')+'</button>'
  }
  function draw(rows,grouped=false,howMany=pageSize){
   const dest=$('#results')
@@ -68,7 +80,7 @@ export function picker({k,state,arr,head,tool,icon,thumb,esc,act,link,note,rub,p
   }
   more(howMany)
   if(grouped)$('#matches').onclick=e=>{let btn=e.target.closest('[data-group]');if(btn){savePos();openGroup(+btn.dataset.group)}}
-  if(!rows.length){$('#matches').innerHTML=blank();$('#clearBlank').onclick=()=>{if(active)openGroup(groups.indexOf(active));else reset()}}
+  if(!rows.length){$('#matches').innerHTML=blank();$('#clearBlank').onclick=()=>{if(active)openGroup(groups.indexOf(active));else if(excluded&&state.compatible)setMode(false);else reset()}}
   dest.scrollTop=0
  }
  function openGroup(i){
@@ -99,14 +111,14 @@ export function picker({k,state,arr,head,tool,icon,thumb,esc,act,link,note,rub,p
  }
  function reset(){
   let grouped=state.grouped
-  Object.assign(state,newFilters(),{grouped});layout()
+  Object.assign(state,newFilters(),{grouped,compatible:state.compatible});layout()
  }
  function layout(restore=false){
   let buckets=(presets[k]||[]).filter(t=>allRows.some(r=>r.m.bucket===t))
   if(!buckets.includes(state.bucket))state.bucket=''
   const noun=k==='gpu'?'Видеокарты':k==='cpu'?'Процессоры':groupLabel
   side.innerHTML=header()+'<div class="catalogControls browsePanel"><div class="finder"><div class="find">'+icon('Search')+'<input type="search" id="query" placeholder="'+(k==='gpu'?'Модель, например RTX 5060 Ti':k==='cpu'?'Модель, например Ryzen 5 7500F':'Модель, бренд или артикул')+'" aria-label="Поиск по каталогу" value="'+esc(state.q)+'"></div>'+ctrl('extraFilters','Фильтры по цене','SlidersHorizontal')+'</div>'+
-  '<div class="quality" role="group" aria-label="Детализация 3D">'+[['','Все'],['ready','Готовые 3D'],['photo','По фото'],['simple','Упрощённые']].map(([v,t])=>'<button data-quality="'+v+'" aria-pressed="'+(state.quality===v)+'" title="'+(v==='ready'?'Отдельная конструкция для модели или файл GLB':v==='photo'?'Геометрия по снимку DNS с оценкой скрытых деталей':v?'Учебные формы по серии или характеристикам':'Все варианты')+'">'+t+'<small></small></button>').join('')+'</div>'+
+  modeSwitch()+'<div class="quality" role="group" aria-label="Детализация 3D">'+[['','Все'],['ready','Готовые 3D'],['photo','По фото'],['simple','Упрощённые']].map(([v,t])=>'<button data-quality="'+v+'" aria-pressed="'+(state.quality===v)+'" title="'+(v==='ready'?'Отдельная конструкция для модели или файл GLB':v==='photo'?'Геометрия по снимку DNS с оценкой скрытых деталей':v?'Учебные формы по серии или характеристикам':'Все варианты')+'">'+t+'<small></small></button>').join('')+'</div>'+
   (buckets.length?'<div class="buckets" role="group" aria-label="'+esc(noun)+'">'+['',...buckets].map(v=>'<button data-bucket="'+v+'" aria-pressed="'+(state.bucket===v)+'">'+(v||'Все')+'</button>').join('')+'</div>':'')+
   '<div id="familyFilters" class="facets"></div>'+
   '<div id="extras" class="filters" '+(!state.more?'hidden':'')+'><label class="fitchk"><input type="checkbox" id="priced" '+(state.priced?'checked':'')+'> Только с ценой</label><input type="number" id="maxprice" min="1" max="99999999" step="1" placeholder="До … ₽" aria-label="Максимальная цена" value="'+esc(state.max)+'"></div>'+
@@ -123,6 +135,7 @@ export function picker({k,state,arr,head,tool,icon,thumb,esc,act,link,note,rub,p
   }
   $('#extraFilters').onclick=()=>{state.more=!state.more;$('#extras').hidden=!state.more;indicate()}
   $('#clearSearch').onclick=reset
+  $('#compatible').onchange=e=>setMode(e.target.checked)
   $('#query').oninput=e=>{state.q=e.target.value;render()}
   $('#maxprice').oninput=e=>{state.max=e.target.value;render()}
   $('#priced').onchange=e=>{state.priced=e.target.checked;render()}
@@ -156,6 +169,9 @@ export function picker({k,state,arr,head,tool,icon,thumb,esc,act,link,note,rub,p
  function render(restore=false){
   indicate()
   const candidates=filterRows(allRows,{...state,quality:''})
+  const raw=filterRows(productsList,state)
+  excluded=raw.filter(x=>!x.fit.ok).length
+  $('#excluded').textContent=excluded?(state.compatible?'Скрыто ':'С ограничениями ')+excluded.toLocaleString('ru-RU'):''
   const n=candidates.reduce((v,r)=>v+Number(r.ready),0),photo=candidates.reduce((v,r)=>v+Number(r.photo),0)
   for(const el of side.querySelectorAll('[data-quality]')){
    const v=el.dataset.quality
@@ -171,12 +187,12 @@ export function picker({k,state,arr,head,tool,icon,thumb,esc,act,link,note,rub,p
   let first
   if(home){
    let types=keys.map(t=>{
-    let items=groups.filter(g=>g.type===t),id=arr[keys.indexOf(t)]||items[0]?.sample.a.id
-    return '<button data-category="'+t+'" class="modelRow">'+(id?thumb(id):'')+'<span class="mText"><strong>'+titles[t]+'</strong><span>'+models(items.length)+'</span></span><span class="mCost">'+products(catalog[t].length)+'</span>'+icon('ChevronRight')+'</button>'
+    let items=groups.filter(g=>g.type===t),id=items.find(g=>g.has)?.sample.a.id||items[0]?.sample.a.id
+    return '<button data-category="'+t+'" class="modelRow">'+(id?thumb(id):'')+'<span class="mText"><strong>'+titles[t]+'</strong><span>'+models(items.length)+'</span></span><span class="mCost">'+products(items.reduce((n,g)=>n+g.items.length,0))+'</span>'+icon('ChevronRight')+'</button>'
    })
    $('#results').innerHTML='<div class="groups">'+types.join('')+'</div>'
    for(let b of side.querySelectorAll('[data-category]'))b.onclick=()=>change(b.dataset.category)
-   first=parts[arr[0]]||rows[0]?.a
+   first=rows.find(r=>r.a.id===arr[0])?.a||rows[0]?.a
   }else{
    sourceRows=state.grouped?groups:sortProducts(rows,state.sort,arr)
    const count=restore?Math.max(pageSize,homeY):pageSize
@@ -189,7 +205,7 @@ export function picker({k,state,arr,head,tool,icon,thumb,esc,act,link,note,rub,p
  layout()
  if(innerWidth<=800)atTop()
  return {returnToList,refresh(){
-  allRows.splice(0,allRows.length,...(all?keys.flatMap(type=>catalog[type]):catalog[k]).map(rowOf))
+  productsList=makeRows();allRows=allowed()
   const cur=active?.id,scroll=getScroll()
   if(cur)groups=modelGroups(filterRows(allRows,state),state,arr)
   if(cur){

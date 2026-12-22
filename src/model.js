@@ -167,7 +167,7 @@ export function coords(c,b,gpu,h,disk,extraFan,fixed,parts={}){
  }
  if(h?.aio){
   const kit=liquidDesign(h)
-  o.radiator=h.front?[R-kit.depth-11,0,0]:[0,U-kit.depth-10,Math.min(compact?0:13,Z-kit.fan/2-4)]
+  o.radiator=h.front?[R-kit.depth-11,Math.max(0,U-23-kit.length/2),0]:[0,U-kit.depth-10,Math.min(compact?0:13,Z-kit.fan/2-4)]
  }
  return o
 }
@@ -370,9 +370,10 @@ function tower(p,c,o,mode,open){
   circ(p,black,i,y,Z+3,5,3);screw(p,i,y,Z+5,3.5)
  }
  // Нижний отсек с отдельным окном блока питания.
- let right=front-18
+ const intake=o.h?.aio&&o.h.front&&!studio
+ let right=intake?Math.min(front-18,o.radiator[0]-30):front-18
  if(!(dual||compact)){
- const sw=front-L-23, sx=L+sw/2+5
+ const sw=right-L-5, sx=L+sw/2+5
  box(p,frame,sx,B+106,0,sw,6,D-16,2)
  box(p,plate,right-3,B+56,0,5,98,D-17,1)
  const tray=studio?null:o.tray,edgeX=tray?Math.max(L+149,tray[0]-tray[3]/2-6):right
@@ -763,7 +764,7 @@ function hoses(p,c,o,local=false){
  const [x,y,z]=o.cooler,[a,b,d]=local?[x+22,y+153,z+18]:o.radiator
  const front=c.front&&!local,n=pipeEnd(v)
  for(const j of [-1,1]){
-  const X=a+(front?-16:n),Y=b+(front?-n:local?14*j:-16),Z=d+(local?16:14*j)
+  const X=a+(front?-16:n),Y=b+(front?n:local?14*j:-16),Z=d+(local?16:14*j)
   const inlet=[x+v.size[0]/2+11,y+11*j,z+21]
    if(v.dual){
     const x2=x-101-v.size[0]/2-11
@@ -775,8 +776,9 @@ function hoses(p,c,o,local=false){
    }
   const path=v.dual&&j===-1?[inlet,[inlet[0]-20,y+36,z+35],[x-147,y+83,z+94],[X-26,Y-40,Z+78],[X,Y,Z+(local?24:0)],[X,Y,Z]].filter((_,i)=>local||i!==4):
     local?[inlet,[inlet[0]+39,y+17*j,z+42],[X-28,y+29*j-4,z+99],[X+16,Y-42,Z+60],[X,Y,Z+21],[X,Y,Z]]:
-   o.compact&&!front?[inlet,[inlet[0]+30,y+j*16,z+36],[x+110,23+j*15,76],[x+143,65+j*12,69],[X-33,84+j*10,43+j*14],[X,Y-22,Z],[X,Y,Z]]:
-    [inlet,[inlet[0]+27,y+13*j,z+32],[inlet[0]+57,y-27+j*14,z+92],[X-48,Y-(front?-46:59)+j*9,Z+44],[X-(front?26:2),Y-(front?2:24),Z],[X,Y,Z]]
+   front?[inlet,[inlet[0]+26,y+14*j,z+35],[inlet[0]+52,y-15+j*13,z+102],[X-80,Y-60+j*8,Z+76],[X-46,Y-18+j*6,Z+25],[X-22,Y,Z],[X,Y,Z]]:
+   o.compact?[inlet,[inlet[0]+30,y+j*16,z+36],[x+110,23+j*15,76],[x+143,65+j*12,69],[X-33,84+j*10,43+j*14],[X,Y-22,Z],[X,Y,Z]]:
+    [inlet,[inlet[0]+27,y+13*j,z+32],[inlet[0]+57,y-27+j*14,z+92],[X-48,Y-59+j*9,Z+44],[X-2,Y-24,Z],[X,Y,Z]]
   wire(p,c.white?0xcbd1e0:0x12161d,path,5.6)
   for(const k of [-1,1])wire(p,c.white?0xf3f6fa:0x3a414c,path.map(([x,y,z])=>[x,y+k*2.2,z+4.95]),.54)
  }
@@ -989,7 +991,7 @@ export function make(k,a,o,mode=0,open=false,placement='mounted'){
    let tubes=group(g,...o.cooler.map(v=>-v));hoses(tubes,a,o,true)
   }
  }
- else if(k==='radiator'){let mount=group(g);if(o.h.front)mount.rotation.z=-Q;radiator(mount,o.h,mode)}
+ else if(k==='radiator'){let mount=group(g);if(o.h.front)mount.rotation.set(0,PI,-Q,'ZYX');radiator(mount,o.h,mode)}
  else if(k==='hoses'){g.position.set(0,0,0);hoses(g,o.h,o)}
  else if(k==='cooler'){
   const stack=group(g);cooler(stack,a,mode)
