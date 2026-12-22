@@ -725,17 +725,37 @@ function radiator(p,c,mode){
   }
  }
 }
-function pump(p,c,mode,up=false){
+function pump(p,c,mode,up=false,service=false){
  const v=liquidDesign(c),[W,H,D]=v.size,{block,round,brand}=v
  const w=c.white,col=w?0xe1e4ea:0x242735,edge=w?0xb4bdc8:0x474d56
  const on=mode>=0,ink=w?'#191f25':'#ebf2fb',glow=on?light(palettes[mode][1]):edge
  const cover=(material,z,width,height,depth,r=6)=>round?circ(p,material,0,0,z,Math.min(width,height)/2,depth,Q,0,56):box(p,material,0,0,z,width,height,depth,r)
- box(p,0xbb774d,0,0,2.2,54,54,4.4,4)
- cover(col,13,58,55,18)
+ if(!service){
+  box(p,0xbb774d,0,0,2.2,54,54,4.4,4)
+  cover(col,13,58,55,18)
+ }
  for(const j of [-1,1]){
   const tip=W/2+9
   for(const [x,l,r,mat] of [[W/2-4,22,7.5,edge],[tip-3,9,6.7,col],[tip+2,2,6.5,silver]])
    if(up)circ(p,mat,11*j,x,21,r,l,0);else circ(p,mat,x,11*j,21,r,l,Q,Q)
+ }
+ if(service){
+  // Keep the hydraulic connections intact while the screw heads are accessible.
+  const shell=cached(materials,'pumpCutaway',()=>new T.MeshPhongMaterial({
+   color:0x89bddc,specular:0x466e91,transparent:true,opacity:.24,depthWrite:false
+  }))
+  cover(shell,(D+4)/2,W,H,D-4,8)
+  const rim=cached(materials,'pumpRim',()=>new T.MeshPhongMaterial({
+   color:0xc5e3ed,transparent:true,opacity:.42,depthWrite:false
+  }))
+  if(round)torus(p,rim,0,0,D-.6,Math.min(W,H)/2-1,1)
+  else{
+   for(const j of [-1,1]){
+    box(p,rim,0,j*(H/2-2),D-.6,W-8,1,1)
+    box(p,rim,j*(W/2-2),0,D-.6,1,H-8,1)
+   }
+  }
+  return
  }
  cover(col,D/2+9,W-6,H-6,D-23,9)
  cover(edge,D-10,W,H,9,5)
@@ -1102,6 +1122,7 @@ export function make(k,a,o,mode=0,open=false,placement='mounted'){
   // Remove the housing for access to the spring screws and retention bridge.
   box(g,0xc28452,0,0,1,43,43,2,3)
   box(g,0x636d79,0,0,3,39,39,3,3)
+  if(a.aio&&o.installed)pump(g,a,mode,o.compact,true)
   fixture.clamp(g,o.mount,!!a.aio,false)
  }
  else if(k==='cooler'&&a.aio){
