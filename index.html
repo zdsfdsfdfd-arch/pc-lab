@@ -398,6 +398,17 @@ header{background:#191b1d;padding-inline:26px;border-color:#37383b}
 @media(min-width:801px) and (max-width:1240px){#stage #toolbar button[data-act^="place:"] span{display:none}#stage #toolbar button{padding-inline:7px;font-size:12px}}
 @media(max-width:390px){#stage #toolbar button{padding-inline:4px;font-size:11px}.viewTabs button{font-size:11px;padding-inline:7px}}
 @media(max-width:345px){#stage #toolbar button[data-act=labels] svg{width:14px}#stage #toolbar button{padding-inline:3px;font-size:10px}#stage #toolbar .sep{margin:0}#stage #toolbar{gap:0}#side .modelStatus .sortFace{width:123px}}
+#side .quality{grid-template-columns: .7fr 1.35fr 1fr 1.42fr}
+#side .quality button{flex-direction:column;gap:1px;min-width:0;padding:6px 2px;white-space:nowrap}
+#side .quality button small{font-size:11px}
+.quality [data-quality=photo][aria-pressed=true]{background:#23453d;color:#adf0da}
+@media(max-width:435px){#side .quality button{font-size:clamp(9px,2.85vw,12px)}}
+.bolt.paired{width:27px;height:27px;box-shadow:0 0 0 2px #070e1940}
+.bolt.paired span{font-size:11px;width:21px;height:21px}
+.bolt.tight.paired{opacity:.53}
+
+.quality button:disabled{opacity:.48;cursor:default}
+.bolt.paired.offset::after{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) translate(var(--dx),var(--dy));border-radius:50%;background:#ffb565;width:4px;height:4px;pointer-events:none}.bolt.paired.tight::after{display:none}
 </style></head><body><header>
  <button class="brand" data-act="design" aria-label="PC Lab. Мастерская">
  <svg viewBox="0 0 36 38" width="36" height="38" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linejoin="round"><path d="M18 2 33 10.5 18 19 3 10.5Z M3 10.5V27L18 36 33 27V10.5M18 19V36"/><path d="m10.5 15v7.6l7.5 4.5 7.5-4.5V15" stroke-width="2.8"/></svg>
@@ -430,7 +441,7 @@ header{background:#191b1d;padding-inline:26px;border-color:#37383b}
 </main>
 <input id="modelInput" type="file" accept=".glb" hidden><dialog id="modal"></dialog>
 <div id="toast" role="status"></div>
-<div id="siteStart" style="position:fixed;inset:0;background:#191b1c;display:grid;place-content:center;text-align:center;z-index:5000"><strong style="font-size:30px;color:white">PC <span style="color:#ffa75e">Lab</span></strong><p id="siteHint" style="color:#c3c9cb;max-width:360px;padding:14px">Открываем мастерскую…</p><noscript>Для работы нужен JavaScript.</noscript></div><script defer src="./lab.js?v=2116064ae858" onerror="document.getElementById('siteHint').textContent='Не удалось загрузить мастерскую. Проверь соединение и обнови страницу.'"></script><!--The MIT License
+<div id="siteStart" style="position:fixed;inset:0;background:#191b1c;display:grid;place-content:center;text-align:center;z-index:5000"><strong style="font-size:30px;color:white">PC <span style="color:#ffa75e">Lab</span></strong><p id="siteHint" style="color:#c3c9cb;max-width:360px;padding:14px">Открываем мастерскую…</p><noscript>Для работы нужен JavaScript.</noscript></div><script defer src="./lab.js?v=897f5ed7dd12" onerror="document.getElementById('siteHint').textContent='Не удалось загрузить мастерскую. Проверь соединение и обнови страницу.'"></script><!--The MIT License
 
 Copyright © 2010-2025 three.js authors
 
