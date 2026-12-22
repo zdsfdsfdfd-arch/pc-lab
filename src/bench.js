@@ -28,8 +28,8 @@ export function frameFor(f,o){
   lowerZoom:[L+120,T-o.bh+(o.tiny?53:49),Z,142,279,.04,.035],
   sysZoom:[L+83,T-143,Z,174,227,.068,.05],
   panelZoom:[L+o.bw-93,T-o.bh+(o.tiny?53:48),Z,157,231,.12,.04],
-  gpuZoom:o.compact?[o.L+192,-42,-44,329,520,Math.PI,.084]:[L+146,slot-13,Z+60,289,393,.15,.135],
-  gpuFix:o.compact?[o.L,63,-45,152,229,-1.53,.02]:[o.L,slot-8,9,138,232,-1.53,.02],
+  gpuZoom:o.compact?[o.L+164,-28,-35,275,405,Math.PI,.084]:[L+146,slot-13,Z+60,289,393,.15,.135],
+  gpuFix:o.compact?[o.L,48,-45,152,229,-1.53,.02]:[o.L,slot-8,9,138,232,-1.53,.02],
   rear:o.compact?[o.L,-34,0,410,313,-1.5,.024]:[-34,-6,0,539,397,-1.38,.05]
  })[f]||[0,0,0,650,630,.64,.24]
  return {a,t,center:vec(x,y,z),span,width}
@@ -195,7 +195,7 @@ export function workbench({canvas,cam,ren,scene,project,draw,queue}){
    if(!step.cable&&step.kind!=='paste'){
     obj.children[0].quaternion.copy(cam.quaternion).invert()
     shift=vec()
-    if(k==='gpu')shift=(step.compact?vec(pLen()/2-90,90,-2):vec(pLen()/2-105,-14,62)).applyQuaternion(obj.children[0].quaternion)
+    if(k==='gpu')shift=(step.compact?vec(pLen()/2-90,90,-2):vec(pLen()/2-85.5,-12,62)).applyQuaternion(obj.children[0].quaternion)
     if(k==='ssd')shift=vec(-25,0,0).applyQuaternion(obj.children[0].quaternion)
     ratio=Math.min(1/unit,Math.max(.01,Math.min(w*.57,h*.73)/radius))
     if(k==='cpu')ratio=Math.max(ratio,36/radius)
@@ -219,12 +219,12 @@ export function workbench({canvas,cam,ren,scene,project,draw,queue}){
    const plug=obj.children[0],start=plug.localToWorld(vec(0,-19,-19))
    const tangent=plug.localToWorld(vec(0,-30,-18)).sub(start).normalize()
    const reach=clamp(h*.2,55,158)*unit
-   const startAt=step.route?project(vec(...state.trunk)):(k==='atx'||k==='sata')?[w+25,h*.32]:k==='eps'?[w*.36,-12]:['cpufan','pump'].includes(k)?[w*.53,h+10]:k==='sysfan'?[w*.23,-8]:k==='gpupwr'?[w*.77,h+12]:['usb','usb2','typec','audio','panel','satapwr'].includes(k)?[w*.66,h+14]:[-20,h*.89]
+   const startAt=step.route?project(vec(...state.trunk)):(k==='atx'||k==='sata')?[w+25,h*.32]:k==='eps'?[w*.36,-12]:['cpufan','pump'].includes(k)?[w*.53,h+10]:k==='sysfan'?[w*.23,-8]:k.startsWith('gpupwr')?[w*.77,h+12]:['usb','usb2','typec','audio','panel','satapwr'].includes(k)?[w*.66,h+14]:[-20,h*.89]
    const end=screen(...startAt,1060)
    const wirePath=new T.CubicBezierCurve3(start,start.clone().addScaledVector(tangent,reach*.65),
     screen((pt[0]+startAt[0])*.5+8,(pt[1]+startAt[1])*.5+Math.min(h*.19,85),1040),end)
    line.geometry.dispose()
-   line.geometry=new T.TubeGeometry(wirePath,34,unit*({atx:7,usb:6,eps:5,gpupwr:6,mains:5,video:4}[k]||3.4),10,false)
+   line.geometry=new T.TubeGeometry(wirePath,34,unit*({atx:7,usb:6,eps:5,gpupwr:6,gpupwr2:6,gpupwr3:6,mains:5,video:4}[k]||3.4),10,false)
   }
   if(paste){
    paste.visible=!!input?.since
@@ -349,7 +349,7 @@ export function workbench({canvas,cam,ren,scene,project,draw,queue}){
   }else{
    let a=assess(pt);input.good=a.good
    if(step.kind==='paste'){
-    if(a.good&&!input.since){input.since=performance.now();tick()}
+    if(a.good&&!input.since){input.since=e.timeStamp||performance.now();tick()}
     if(!a.good&&input.since){input.since=0;input.dose=0}
    }
   }
@@ -364,8 +364,8 @@ export function workbench({canvas,cam,ren,scene,project,draw,queue}){
   }else{
    let result=assess(xy)
    if(!result.good)fail(result.why)
-   else if(step.kind==='paste'&&(!input.since||performance.now()-input.since<855))fail('Слишком мало пасты. Остановись в центре и удерживай кнопку до зелёной зоны.')
-   else if(step.kind==='paste'&&performance.now()-input.since>2337)fail('Пасты вышло слишком много. Поверхность очищена. Отпусти кнопку раньше.')
+   else if(step.kind==='paste'&&(!input.since||(e.timeStamp||performance.now())-input.since<855))fail('Слишком мало пасты. Остановись в центре и удерживай кнопку до зелёной зоны.')
+   else if(step.kind==='paste'&&(e.timeStamp||performance.now())-input.since>2337)fail('Пасты вышло слишком много. Поверхность очищена. Отпусти кнопку раньше.')
    else{stop();state.success()}
   }
   return true

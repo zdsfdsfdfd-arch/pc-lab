@@ -1,0 +1,71 @@
+[
+  {
+    "title": "Игровой старт",
+    "tag": "Micro-ATX",
+    "ids": [
+      "46_0",
+      "7_0",
+      "15_0",
+      "26_0",
+      "27_0",
+      "rtxrtx3060tiventus2x8gocv1lhr",
+      "34_0",
+      "30_0",
+      null,
+      null,
+      null
+    ]
+  },
+  {
+    "title": "Белая сборка",
+    "tag": "ATX · СЖО 360",
+    "ids": [
+      "d5e8a2705e4dced20",
+      "dafd5377da6df3332",
+      "28_0",
+      "dd93f75601bffd582",
+      "45_0",
+      "d198854d2d4b8d582",
+      "d242b2ce5038ed582",
+      "de206acdf10dfd582",
+      null,
+      "d007e9935306e3332",
+      null
+    ]
+  },
+  {
+    "title": "Компактный ПК",
+    "tag": "Mini-ITX · СЖО 240",
+    "ids": [
+      "d2dceea161c5cd582",
+      "d17897afd15d3d9cb",
+      "23_0",
+      "d259e3edff8c9d582",
+      "47_0",
+      "rtxrtx4060ventus2xblack8goc",
+      "34_0",
+      "d07ca613393da2ff4",
+      null,
+      null,
+      null
+    ]
+  },
+  {
+    "title": "Игровой AM5",
+    "tag": "ATX · СЖО спереди",
+    "front": true,
+    "ids": [
+      "46_0",
+      "14_0",
+      "23_0",
+      "dad181643f8c8d582",
+      "47_2",
+      "rtxrtx4070ventus2x12goc",
+      "34_0",
+      "36_0",
+      null,
+      null,
+      null
+    ]
+  }
+]

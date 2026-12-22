@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {roomKit} from './room'
-import {modelFor} from './mesh'
+
 import {caseViewer} from './caseview'
 import {colors3,effects3} from './lancool'
 import {onScan,prepare,scanOf} from './scan'
@@ -123,6 +123,7 @@ export function scene(pick){
   let aspect=W/H,fit=stage==='board'?Math.max(378,330/aspect):stage==='rear'?Math.max(547,454/aspect):stage==='psu'?Math.max(537,517/aspect):stage==='close'?Math.max(539,515/aspect):spreadOn?(compact?Math.max(713,588/aspect):Math.max(611,1130/aspect)):Math.max(650,640/aspect)
   if(labelOn&&stage==='normal'&&!spreadOn&&W>570)fit=Math.max(fit,819/aspect)
   if(W<530&&stage==='normal'&&!spreadOn)fit=Math.max(620,570/aspect)
+  if(o?.compact&&stage==='normal'&&!spreadOn)fit=Math.max(432,(labelOn?535:452)/aspect)
   if(stage==='desk'){
    fit=Math.max(1095,1470/aspect)
    if(aspect<.94)fit=Math.max(1030,1410/aspect)
@@ -238,32 +239,8 @@ export function scene(pick){
   ports.leave()
   angle=home.a??.64;tilt=home.t??.24;center=home.center?.clone()||V(0,-9,0);zoom=1;if(!skip)draw()
  }
- function fitFile(asset,g,k,a){
-  if(groups[k]!==g||!asset||g.userData.fitted)return
-  const target=new T.Box3()
-  for(const child of g.children){
-   if(child.material?.transparent)continue
-   child.geometry.computeBoundingBox()
-   target.union(child.geometry.boundingBox)
-  }
-  if(target.isEmpty())return
-  const t=target.getSize(V()),mid=target.getCenter(V()),root=new T.Group()
-  root.add(asset)
-  const bounds=new T.Box3().setFromObject(root,true)
-  const size=bounds.getSize(V())
-  if(Math.min(...size.toArray())<=0)return
-  let scale=0,angles
-  for(let xyz of [[0,0,0],[1,0,0],[0,1,0],[0,0,1],[1,1,0],[0,1,1]]){
-   let e=new T.Euler(...xyz.map(v=>v*Math.PI/2))
-   let q=size.clone().applyEuler(e)
-   let factor=Math.min(Math.abs(t.x/q.x),Math.abs(t.y/q.y),Math.abs(t.z/q.z))
-   if(factor>scale){scale=factor;angles=e}
-  }
-  asset.position.sub(bounds.getCenter(V()))
-  root.rotation.copy(angles);root.scale.setScalar(scale);root.position.copy(mid)
-  g.children.forEach(m=>{m.visible=false})
-  g.add(root);g.userData.fitted=true;draw()
- }
+ // The assembly always uses the mesh built from the mounting points.
+ // Standalone GLBs are inspected separately and lack calibrated connectors.
  function stopSpin(){
   if(spin!==null){cancelAnimationFrame(spin);queue()}
   spin=null
@@ -323,10 +300,6 @@ export function scene(pick){
    if(g?.userData.key!==hash){g=desk&&k==='paste'?toolModel('paste',p,o):make(k,k.startsWith('ram')?p.ram:p[k],o,level,(desk||spreadOn)&&k==='cooler'&&p.cooler?.aio?4:desk&&k==='case'?5:opt.work?3:stage!=='normal'||(k==='case'&&!!opt.openPanel),desk?'desk':'mounted');g.userData.key=hash;s.add(g)}
    groups[k]=g;g.visible=!((o.compact||['holes','metal','slots','fabric'].includes(o.plan?.build.side)&&!o.plan.style.xr)&&stage==='normal'&&!spreadOn&&!opt.openPanel&&items.includes('case')&&k!=='case');g.rotation.set(0,0,0);g.scale.setScalar(1);g.position.set(...(o[k]&&(k==='radiator'||keys.includes(k)||k.startsWith('ram')||k==='paste')?o[k]:[0,0,0]))
    if(desk)room.place(g,k,p[k],o)
-   if((desk||stage==='normal')&&p[k]?.id&&!g.userData.tried&&(!p[k].aio||spreadOn)){
-    g.userData.tried=true
-    modelFor(p[k]).then(asset=>fitFile(asset,g,k,p[k])).catch(()=>{})
-   }
    if(spreadOn){arrange(k,g);if(k==='cooler'&&p.cooler?.aio){g.rotation.set(.08,-.18,0);g.scale.multiplyScalar(.61);g.position.y-=26}}
   }
   Object.entries(old).forEach(([k,g])=>{if(groups[k]!==g)dispose(g)})

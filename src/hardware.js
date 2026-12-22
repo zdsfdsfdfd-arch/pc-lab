@@ -17,19 +17,24 @@ const cards=[
  [/powercolor.*9060\s*xt.*reaper|powercolor.*reaper.*9060\s*xt/,200,100,39,2],
  [/palit.*5070\s+infinity 3/,291.9,116.6,41.3,3]
 ]
+export function gpuPorts(a){
+ if(!a||a.pins==='нет')return []
+ const plugs=a.plugs||[/16/.test(a.pins||'')||!a.pins&&a.power>=750?16:8]
+ return plugs.map((pins,i)=>({id:i?'gpupwr'+(i+1):'gpupwr',pins,dx:(i-(plugs.length-1)/2)*22}))
+}
 export function graphics(a={}){
- const t=name(a), row=cards.find(([r])=>r.test(t)), {m='',ratio,io}=record(a),finish=m.toLowerCase()
+ const t=name(a), row=cards.find(([r])=>r.test(t)), {m='',ratio,io}=record(a),finish=a.dim3?(a.white?'w':/suprim/.test(t)?'s':/gaming/.test(t)?'i':'v'):m.toLowerCase()
  const low=/low profile|\blp\b|gt ?(?:710|730)|geforce 210|gt ?1030/.test(t)
  const blower=m==='b'||/turbo|blower|a[2456]000\b/.test(t)
  const hi=/[345]0[89]0|7900|9070|xtx/.test(t)
- const fans=row?.[4]??(m&&m!=='z'?('0123'.includes(m)?+m:blower?1:m===finish?2:3):/silent|passive/.test(t)?0:blower||low||/single fan|aero itx/.test(t)?1:/trio|infinity 3|3x|x3|triple|suprim|gaming pro|tuf|aorus|prime|astral|gamerock|nitro/.test(t)?3:/dual|2x|x2/.test(t)?2:hi?3:a.fans||2)
+ const fans=(a.dim3?a.fans:null)??row?.[4]??(m&&m!=='z'?('0123'.includes(m)?+m:blower?1:m===finish?2:3):/silent|passive/.test(t)?0:blower||low||/single fan|aero itx/.test(t)?1:/trio|infinity 3|3x|x3|triple|suprim|gaming pro|tuf|aorus|prime|astral|gamerock|nitro/.test(t)?3:/dual|2x|x2/.test(t)?2:hi?3:a.fans||2)
  const slim=low||fans===0, h=row?.[2]||(slim?72:fans===1?111:hi?137:121)
  const typical=slim?155:fans===1?177:fans===2?235:hi?332:299
  const l=row?.[1]||a.length||(ratio?Math.round(typical*.44+clamp(ratio/100*h,typical*.81,typical*1.15)*.56):typical)
  const d=row?.[3]||(slim?21:blower?40:hi?64:fans>=3?51:41)
- return {dims:[l,h,d],fans,low:slim,finish,blower,io,white:!!a.white||finish==='w'||/white|white edition|белая|snow/.test(t),
+ return {dims:a.dim3||[l,h,d],fans,low:slim,finish,blower,io,white:!!a.white||finish==='w'||/white|white edition|белая|snow/.test(t),
   brand:(a.brand||a.name?.split(' ')[0]||'GPU').toUpperCase(),label:/radeon|\brx/.test(t)?'RADEON':/arc/.test(t)?'intel ARC':/rtx/.test(t)?'GEFORCE RTX':'GEFORCE',
-  exact:!!row,marked:!!m}
+  exact:!!a.dim3||!!row,marked:!!m}
 }
 export function motherboard(a={}){
  const t=name(a),r=record(a)

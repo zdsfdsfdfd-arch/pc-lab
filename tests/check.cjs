@@ -51,6 +51,11 @@ for(const a of catalog.board){
  assert(o.seating.every(([x,y])=>x>=0&&x<o.bw&&y>0&&y<o.bh),a.name)
  assert(o.dimm.every(d=>d>0&&d<o.bw),a.name)
  assert.equal(o.dimm.length,o.two?2:4)
+ assert.equal(o.seating.length,o.itx?4:o.mb.atx?9:6)
+ for(const k of ['cpu','ramA','ramB','ssd','atx','eps','usb','usb2','typec','panel','sata','audio','cpufan','sysfan','pump']){
+  const [x,y]=o[k]
+  assert(x>=o.left&&x<=o.left+o.bw&&y>=o.top-o.bh&&y<=o.top,a.name+' '+k)
+ }
 }
 for(const length of [30,42,60,80,110]){
  const ssd={...desktop.ssd,url:'',name:'Test',spec:'M.2 22'+length}
@@ -130,6 +135,60 @@ for(const c of catalog.case){
   }
  }
 }
+// Cross-check both directions of selection against the actual mounted envelope.
+const rtxRows=rows.filter(v=>v.a.rtx)
+assert.equal(rtxRows.length,95)
+assert.equal(new Set(rtxRows.map(r=>r.m.title)).size,32)
+for(const gen of [20,30,40,50])for(const n of [2,3]){
+ const list=filterRows(rtxRows,{...defaults,facet:'GeForce RTX '+gen,rotors:String(n)})
+ assert(list.length&&list.every(r=>r.a.fans===n&&r.a.rtx.startsWith(String(gen))))
+}
+for(const {a,m,ready} of rtxRows){
+ assert.equal(m.title,'RTX '+a.rtx)
+ assert(ready&&a.price>0&&a.power>=300&&/^https:\/\//.test(a.makerUrl))
+ if(a.estimate)assert(/^https:\/\//.test(a.priceURL))
+ const g=measurePart(a)
+ assert.deepEqual(g.dims,a.dim3)
+ assert.equal(g.fans,a.fans)
+ assert.equal(g.dims[0],a.length)
+ assert.equal(a.plugs.length===0,a.pins==='нет')
+ const s=practice({...desktop,gpu:a})
+ const connections=s.filter(t=>t.part.startsWith('gpupwr'))
+ assert.equal(connections.length,a.plugs.length)
+ assert.equal(new Set(connections.map(t=>t.point[0])).size,a.plugs.length)
+ for(const [i,t] of connections.entries()){
+  assert(t.cable&&t.after.includes(t.part)&&!t.before.includes(t.part))
+  if(i)assert(t.before.includes(connections[i-1].part))
+ }
+ for(const k of ['feedGPU','gpupwr'])assert.equal(s.some(t=>t.part===k),!!a.plugs.length)
+ for(const c of catalog.case){
+  const ok=!(c.limit&&g.dims[0]>c.limit)&&!(c.a4h2o&&(g.dims[2]>60||g.dims[1]>150))
+  assert.equal(candidateFit({case:c},a).ok,ok,c.name+' / '+a.name)
+  assert.equal(candidateFit({gpu:a},c).ok,ok,c.name+' / '+a.name)
+ }
+}
+const rigs=require('../src/rigs.json')
+for(const {ids,front} of rigs){
+ const preset=byKey(ids)
+ if(preset.cooler.aio)preset.cooler={...preset.cooler,front:!!front}
+ assert(Object.keys(desktop).slice(0,8).every(k=>preset[k]))
+ assert.deepEqual(check(preset),[])
+ const o=coords(preset.case,preset.board,preset.gpu,preset.cooler,preset.disk,null,null,preset)
+ const steps=practice(preset)
+ assert.equal(steps.find(t=>t.part==='mbfix').points.length,o.seating.length)
+ assert.deepEqual([o.bw,o.bh],measurePart(preset.board).dims)
+ assert(Math.abs(o.gpu[0]+o.len*.328-o.gpupwr[0])<1e-6)
+ assert(o.gpu[0]+o.len/2<=o.R)
+ if(o.compact){
+  assert.deepEqual([o.bw,o.bh],[170,170])
+  assert.deepEqual([o.W,o.H,o.D],[326,239,140])
+ }else{
+  assert.equal(o.feedCPU[0],o.eps[0])
+  assert.equal(o.feedATX[1],o.atx[1])
+  assert(o.feedATX[0]>o.left+o.bw)
+  assert(o.baseExit<o.top-o.bh)
+ }
+}
 const errors=check(p)
 for(const part of ['psu','board','cooler'])assert(errors.some(e=>e.a===part))
 const selected=(type,id)=>catalog[type].find(a=>a.id===id)
@@ -163,4 +222,4 @@ for(const a of catalog.case){
  }
  count+=ports.filter(p=>p.key==='power').length
 }
-console.log({items:rows.length,ready:ready.length,fromPhoto:photo.length,schematic:simple.length,cases:catalog.case.length,aio:coolers.length,powerButtons:count})
+console.log({items:rows.length,ready:ready.length,fromPhoto:photo.length,schematic:simple.length,cases:catalog.case.length,aio:coolers.length,powerButtons:count,boards:catalog.board.length,rtx:rtxRows.length,pairs:catalog.case.length*rtxRows.length,presets:rigs.length})

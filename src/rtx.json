@@ -1,0 +1,229 @@
+{
+ "cards": [
+  {"name":"2060 VENTUS XS 6G OC","slug":"2060","dims":[205,128,41],"watt":500,"ram":6,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-2060-VENTUS-XS-6G-OC/Specification","brand":"MSI","fans":2,"sku":"RTX 2060 VENTUS XS 6G OC","plugs":[8]},
+  {"name":"2060 GAMING Z 6G","slug":"2060","dims":[247,129,52],"watt":500,"ram":6,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-2060-GAMING-Z-6G/Specification","brand":"MSI","fans":2,"sku":"RTX 2060 GAMING Z 6G","plugs":[8]},
+  {"name":"2060 SUPER VENTUS OC","slug":"2060 SUPER","dims":[231,128,42],"watt":550,"ram":8,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-2060-SUPER-VENTUS-OC/Specification","brand":"MSI","fans":2,"sku":"RTX 2060 SUPER VENTUS OC","plugs":[8]},
+  {"name":"2060 SUPER GAMING X","slug":"2060 SUPER","dims":[248,128,52],"watt":550,"ram":8,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-2060-SUPER-GAMING-X/Specification","brand":"MSI","fans":2,"sku":"RTX 2060 SUPER GAMING X","plugs":[8]},
+  {"name":"2070 VENTUS 8G","slug":"2070","dims":[226,128,41],"watt":550,"ram":8,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-2070-VENTUS-8G/Specification","brand":"MSI","fans":2,"sku":"RTX 2070 VENTUS 8G","plugs":[8]},
+  {"name":"2070 GAMING Z 8G","slug":"2070","dims":[295,140,56],"watt":550,"ram":8,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-2070-GAMING-Z-8G/Specification","brand":"MSI","fans":2,"sku":"RTX 2070 GAMING Z 8G","plugs":[8,6]},
+  {"name":"2070 SUPER VENTUS OC","slug":"2070 SUPER","dims":[257,127,41],"watt":650,"ram":8,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-2070-SUPER-VENTUS-OC/Specification","brand":"MSI","fans":2,"sku":"RTX 2070 SUPER VENTUS OC","plugs":[6,8]},
+  {"name":"2070 SUPER GAMING X TRIO","slug":"2070 SUPER","dims":[328,140,56.5],"watt":650,"ram":8,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-2070-SUPER-GAMING-X-TRIO/Specification","brand":"MSI","fans":3,"sku":"RTX 2070 SUPER GAMING X TRIO","plugs":[8,8]},
+  {"name":"2080 VENTUS 8G OC","slug":"2080","dims":[268,114,50],"watt":650,"ram":8,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-2080-VENTUS-8G-OC/Specification","brand":"MSI","fans":2,"sku":"RTX 2080 VENTUS 8G OC","plugs":[8,6]},
+  {"name":"2080 GAMING X TRIO","slug":"2080","dims":[327,140,55.6],"watt":650,"ram":8,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-2080-GAMING-X-TRIO/Specification","brand":"MSI","fans":3,"sku":"RTX 2080 GAMING X TRIO","plugs":[8,8]},
+  {"name":"2080 SUPER VENTUS XS OC","slug":"2080 SUPER","dims":[257,127,51],"watt":650,"ram":8,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-2080-SUPER-VENTUS-XS-OC/Specification","brand":"MSI","fans":2,"sku":"RTX 2080 SUPER VENTUS XS OC","plugs":[6,8]},
+  {"name":"2080 SUPER GAMING X TRIO","slug":"2080 SUPER","dims":[328,140,56.5],"watt":650,"ram":8,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-2080-SUPER-GAMING-X-TRIO/Specification","brand":"MSI","fans":3,"sku":"RTX 2080 SUPER GAMING X TRIO","plugs":[8,8]},
+  {"name":"2080 Ti VENTUS 11G OC","slug":"2080 Ti","dims":[268,112,50],"watt":650,"ram":11,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-2080-Ti-VENTUS-11G-OC/Specification","brand":"MSI","fans":2,"sku":"RTX 2080 Ti VENTUS 11G OC","plugs":[8,8]},
+  {"name":"2080 Ti GAMING X TRIO","slug":"2080 Ti","dims":[327,140,55.6],"watt":650,"ram":11,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-2080-Ti-GAMING-X-TRIO/Specification","brand":"MSI","fans":3,"sku":"RTX 2080 Ti GAMING X TRIO","plugs":[8,8,6]},
+  {"name":"3050 VENTUS 2X 8G OC","slug":"3050","dims":[235,124,42],"watt":550,"ram":8,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-3050-VENTUS-2X-8G-OC/Specification","brand":"MSI","fans":2,"sku":"RTX 3050 VENTUS 2X 8G OC","plugs":[8]},
+  {"name":"3050 VENTUS 2X 6G OC","slug":"3050","dims":[189,109,42],"watt":300,"ram":6,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-3050-VENTUS-2X-6G-OC/Specification","brand":"MSI","fans":2,"sku":"RTX 3050 VENTUS 2X 6G OC","plugs":[]},
+  {"name":"3060 VENTUS 2X 12G OC","slug":"3060","dims":[235,124,42],"watt":550,"ram":12,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-3060-VENTUS-2X-12G-OC/Specification","brand":"MSI","fans":2,"sku":"RTX 3060 VENTUS 2X 12G OC","plugs":[8]},
+  {"name":"3060 VENTUS 3X 12G OC","slug":"3060","dims":[305,120,42],"watt":550,"ram":12,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-3060-VENTUS-3X-12G-OC/Specification","brand":"MSI","fans":3,"sku":"RTX 3060 VENTUS 3X 12G OC","plugs":[8]},
+  {"name":"3060 GAMING X 12G","slug":"3060","dims":[276,131,51],"watt":550,"ram":12,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-3060-GAMING-X-12G/Specification","brand":"MSI","fans":2,"sku":"RTX 3060 GAMING X 12G","plugs":[8,6]},
+  {"name":"3060 GAMING X TRIO 12G","slug":"3060","dims":[323,140,56],"watt":550,"ram":12,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-3060-GAMING-X-TRIO-12G/Specification","brand":"MSI","fans":3,"sku":"RTX 3060 GAMING X TRIO 12G","plugs":[8,8]},
+  {"name":"3060 Ti GAMING X TRIO","slug":"3060 Ti","dims":[323,140,56],"watt":600,"ram":8,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-3060-Ti-GAMING-X-TRIO/Specification","brand":"MSI","fans":3,"sku":"RTX 3060 Ti GAMING X TRIO","plugs":[8,8]},
+  {"name":"3070 VENTUS 2X OC","slug":"3070","dims":[232,124,52],"watt":650,"ram":8,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-3070-VENTUS-2X-OC/Specification","brand":"MSI","fans":2,"sku":"RTX 3070 VENTUS 2X OC","plugs":[8,8]},
+  {"name":"3070 VENTUS 3X OC","slug":"3070","dims":[305,121,52],"watt":650,"ram":8,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-3070-VENTUS-3X-OC/Specification","brand":"MSI","fans":3,"sku":"RTX 3070 VENTUS 3X OC","plugs":[8,8]},
+  {"name":"3070 GAMING X TRIO","slug":"3070","dims":[323,140,56],"watt":650,"ram":8,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-3070-GAMING-X-TRIO/Specification","brand":"MSI","fans":3,"sku":"RTX 3070 GAMING X TRIO","plugs":[8,8]},
+  {"name":"3070 Ti VENTUS 3X 8G OC","slug":"3070 Ti","dims":[305,120,57],"watt":750,"ram":8,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-3070-Ti-VENTUS-3X-8G-OC/Specification","brand":"MSI","fans":3,"sku":"RTX 3070 Ti VENTUS 3X 8G OC","plugs":[8,8]},
+  {"name":"3070 Ti GAMING X TRIO 8G","slug":"3070 Ti","dims":[323,140,56],"watt":750,"ram":8,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-3070-Ti-GAMING-X-TRIO-8G/Specification","brand":"MSI","fans":3,"sku":"RTX 3070 Ti GAMING X TRIO 8G","plugs":[8,8]},
+  {"name":"3080 VENTUS 3X 10G OC","slug":"3080","dims":[305,120,57],"watt":750,"ram":10,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-3080-VENTUS-3X-10G-OC/Specification","brand":"MSI","fans":3,"sku":"RTX 3080 VENTUS 3X 10G OC","plugs":[8,8]},
+  {"name":"3080 GAMING X TRIO 10G","slug":"3080","dims":[323,140,56],"watt":750,"ram":10,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-3080-GAMING-X-TRIO-10G/Specification","brand":"MSI","fans":3,"sku":"RTX 3080 GAMING X TRIO 10G","plugs":[8,8,8]},
+  {"name":"3080 Ti VENTUS 3X 12G OC","slug":"3080 Ti","dims":[305,120,57],"watt":750,"ram":12,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-3080-Ti-VENTUS-3X-12G-OC/Specification","brand":"MSI","fans":3,"sku":"RTX 3080 Ti VENTUS 3X 12G OC","plugs":[8,8]},
+  {"name":"3080 Ti SUPRIM X 12G","slug":"3080 Ti","dims":[336,140,61],"watt":850,"ram":12,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-3080-Ti-SUPRIM-X-12G/Specification","brand":"MSI","fans":3,"sku":"RTX 3080 Ti SUPRIM X 12G","plugs":[8,8,8]},
+  {"name":"3090 VENTUS 3X 24G OC","slug":"3090","dims":[305,120,57],"watt":750,"ram":24,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-3090-VENTUS-3X-24G-OC/Specification","brand":"MSI","fans":3,"sku":"RTX 3090 VENTUS 3X 24G OC","plugs":[8,8]},
+  {"name":"3090 GAMING X TRIO 24G","slug":"3090","dims":[323,140,56],"watt":750,"ram":24,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-3090-GAMING-X-TRIO-24G/Specification","brand":"MSI","fans":3,"sku":"RTX 3090 GAMING X TRIO 24G","plugs":[8,8,8]},
+  {"name":"3090 Ti SUPRIM X 24G","slug":"3090 Ti","dims":[338,140,71],"watt":850,"ram":24,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-3090-Ti-SUPRIM-X-24G/Specification","brand":"MSI","fans":3,"sku":"RTX 3090 Ti SUPRIM X 24G","plugs":[16]},
+  {"name":"4060 VENTUS 2X BLACK 8G OC","slug":"4060","dims":[199,120,41],"watt":550,"ram":8,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-4060-VENTUS-2X-BLACK-8G-OC/Specification","brand":"MSI","fans":2,"sku":"RTX 4060 VENTUS 2X BLACK 8G OC","plugs":[8]},
+  {"name":"4060 GAMING X 8G","slug":"4060","dims":[247,130,41],"watt":550,"ram":8,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-4060-GAMING-X-8G/Specification","brand":"MSI","fans":2,"sku":"RTX 4060 GAMING X 8G","plugs":[8]},
+  {"name":"4060 Ti VENTUS 2X BLACK 8G OC","slug":"4060 Ti","dims":[199,120,42],"watt":550,"ram":8,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-4060-Ti-VENTUS-2X-BLACK-8G-OC/Specification","brand":"MSI","fans":2,"sku":"RTX 4060 Ti VENTUS 2X BLACK 8G OC","plugs":[8]},
+  {"name":"4060 Ti GAMING X TRIO 8G","slug":"4060 Ti","dims":[338,141,52],"watt":550,"ram":8,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-4060-Ti-GAMING-X-TRIO-8G/Specification","brand":"MSI","fans":3,"sku":"RTX 4060 Ti GAMING X TRIO 8G","plugs":[8]},
+  {"name":"4060 Ti VENTUS 2X BLACK 16G OC","slug":"4060 Ti","dims":[199,120,42],"watt":550,"ram":16,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-4060-Ti-VENTUS-2X-BLACK-16G-OC/Specification","brand":"MSI","fans":2,"sku":"RTX 4060 Ti VENTUS 2X BLACK 16G OC","plugs":[8]},
+  {"name":"4060 Ti GAMING X SLIM 16G","slug":"4060 Ti","dims":[307,125,46],"watt":550,"ram":16,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-4060-Ti-GAMING-X-SLIM-16G/Specification","brand":"MSI","fans":3,"sku":"RTX 4060 Ti GAMING X SLIM 16G","plugs":[8]},
+  {"name":"4070 VENTUS 2X 12G OC","slug":"4070","dims":[242,125,43],"watt":650,"ram":12,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-4070-VENTUS-2X-12G-OC/Specification","brand":"MSI","fans":2,"sku":"RTX 4070 VENTUS 2X 12G OC","plugs":[8]},
+  {"name":"4070 VENTUS 3X 12G OC","slug":"4070","dims":[308,120,43],"watt":650,"ram":12,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-4070-VENTUS-3X-12G-OC/Specification","brand":"MSI","fans":3,"sku":"RTX 4070 VENTUS 3X 12G OC","plugs":[8]},
+  {"name":"4070 GAMING X TRIO 12G","slug":"4070","dims":[338,141,52],"watt":650,"ram":12,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-4070-GAMING-X-TRIO-12G/Specification","brand":"MSI","fans":3,"sku":"RTX 4070 GAMING X TRIO 12G","plugs":[16]},
+  {"name":"4070 SUPER 12G VENTUS 2X OC","slug":"4070 SUPER","dims":[242,125,43],"watt":650,"ram":12,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-4070-SUPER-12G-VENTUS-2X-OC/Specification","brand":"MSI","fans":2,"sku":"RTX 4070 SUPER 12G VENTUS 2X OC","plugs":[16]},
+  {"name":"4070 SUPER 12G VENTUS 3X OC","slug":"4070 SUPER","dims":[308,120,43],"watt":650,"ram":12,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-4070-SUPER-12G-VENTUS-3X-OC/Specification","brand":"MSI","fans":3,"sku":"RTX 4070 SUPER 12G VENTUS 3X OC","plugs":[16]},
+  {"name":"4070 SUPER 12G GAMING X SLIM","slug":"4070 SUPER","dims":[307,125,46],"watt":650,"ram":12,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-4070-SUPER-12G-GAMING-X-SLIM/Specification","brand":"MSI","fans":3,"sku":"RTX 4070 SUPER 12G GAMING X SLIM","plugs":[16]},
+  {"name":"4070 Ti VENTUS 3X 12G OC","slug":"4070 Ti","dims":[308,123,51],"watt":700,"ram":12,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-4070-Ti-VENTUS-3X-12G-OC/Specification","brand":"MSI","fans":3,"sku":"RTX 4070 Ti VENTUS 3X 12G OC","plugs":[16]},
+  {"name":"4070 Ti GAMING X TRIO 12G","slug":"4070 Ti","dims":[337,140,62],"watt":700,"ram":12,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-4070-Ti-GAMING-X-TRIO-12G/Specification","brand":"MSI","fans":3,"sku":"RTX 4070 Ti GAMING X TRIO 12G","plugs":[16]},
+  {"name":"4070 Ti SUPER 16G VENTUS 3X OC","slug":"4070 Ti SUPER","dims":[308,120,50],"watt":700,"ram":16,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-4070-Ti-SUPER-16G-VENTUS-3X-OC/Specification","brand":"MSI","fans":3,"sku":"RTX 4070 Ti SUPER 16G VENTUS 3X OC","plugs":[16]},
+  {"name":"4070 Ti SUPER 16G GAMING X SLIM","slug":"4070 Ti SUPER","dims":[307,125,51],"watt":700,"ram":16,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-4070-Ti-SUPER-16G-GAMING-X-SLIM/Specification","brand":"MSI","fans":3,"sku":"RTX 4070 Ti SUPER 16G GAMING X SLIM","plugs":[16]},
+  {"name":"4080 16GB VENTUS 3X OC","slug":"4080","dims":[322,136,63],"watt":750,"ram":16,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-4080-16GB-VENTUS-3X-OC/Specification","brand":"MSI","fans":3,"sku":"RTX 4080 16GB VENTUS 3X OC","plugs":[16]},
+  {"name":"4080 16GB GAMING X TRIO","slug":"4080","dims":[337,140,67],"watt":850,"ram":16,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-4080-16GB-GAMING-X-TRIO/Specification","brand":"MSI","fans":3,"sku":"RTX 4080 16GB GAMING X TRIO","plugs":[16]},
+  {"name":"4080 SUPER 16G VENTUS 3X OC","slug":"4080 SUPER","dims":[322,136,62],"watt":750,"ram":16,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-4080-SUPER-16G-VENTUS-3X-OC/Specification","brand":"MSI","fans":3,"sku":"RTX 4080 SUPER 16G VENTUS 3X OC","plugs":[16]},
+  {"name":"4080 SUPER 16G SUPRIM X","slug":"4080 SUPER","dims":[336,142,78],"watt":850,"ram":16,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-4080-SUPER-16G-SUPRIM-X/Specification","brand":"MSI","fans":3,"sku":"RTX 4080 SUPER 16G SUPRIM X","plugs":[16]},
+  {"name":"4090 VENTUS 3X 24G OC","slug":"4090","dims":[322,136,62],"watt":850,"ram":24,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-4090-VENTUS-3X-24G-OC/Specification","brand":"MSI","fans":3,"sku":"RTX 4090 VENTUS 3X 24G OC","plugs":[16]},
+  {"name":"4090 GAMING X TRIO 24G","slug":"4090","dims":[337,140,77],"watt":850,"ram":24,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-4090-GAMING-X-TRIO-24G/Specification","brand":"MSI","fans":3,"sku":"RTX 4090 GAMING X TRIO 24G","plugs":[16]},
+  {"name":"4090 SUPRIM X 24G","slug":"4090","dims":[336,142,78],"watt":1000,"ram":24,"type":"GDDR6X","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-4090-SUPRIM-X-24G/Specification","brand":"MSI","fans":3,"sku":"RTX 4090 SUPRIM X 24G","plugs":[16]},
+  {"name":"5050 8G VENTUS 2X OC","slug":"5050","dims":[197,120,41],"watt":550,"ram":8,"type":"GDDR6","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-5050-8G-VENTUS-2X-OC/Specification","brand":"MSI","fans":2,"sku":"RTX 5050 8G VENTUS 2X OC","plugs":[8]},
+  {"name":"5060 8G VENTUS 2X OC","slug":"5060","dims":[197,120,41],"watt":550,"ram":8,"type":"GDDR7","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-5060-8G-VENTUS-2X-OC/Specification","brand":"MSI","fans":2,"sku":"RTX 5060 8G VENTUS 2X OC","plugs":[8]},
+  {"name":"5060 8G GAMING TRIO OC","slug":"5060","dims":[300,125,44],"watt":550,"ram":8,"type":"GDDR7","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-5060-8G-GAMING-TRIO-OC/Specification","brand":"MSI","fans":3,"sku":"RTX 5060 8G GAMING TRIO OC","plugs":[8]},
+  {"name":"5060 Ti 16G VENTUS 2X OC PLUS","slug":"5060 Ti","dims":[227,126,41],"watt":600,"ram":16,"type":"GDDR7","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-5060-Ti-16G-VENTUS-2X-OC-PLUS/Specification","brand":"MSI","fans":2,"sku":"RTX 5060 Ti 16G VENTUS 2X OC PLUS","plugs":[8]},
+  {"name":"5060 Ti 16G GAMING TRIO OC","slug":"5060 Ti","dims":[300,125,44],"watt":600,"ram":16,"type":"GDDR7","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-5060-Ti-16G-GAMING-TRIO-OC/Specification","brand":"MSI","fans":3,"sku":"RTX 5060 Ti 16G GAMING TRIO OC","plugs":[16]},
+  {"name":"5060 Ti 8G VENTUS 2X OC PLUS","slug":"5060 Ti","dims":[227,126,41],"watt":600,"ram":8,"type":"GDDR7","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-5060-Ti-8G-VENTUS-2X-OC-PLUS/Specification","brand":"MSI","fans":2,"sku":"RTX 5060 Ti 8G VENTUS 2X OC PLUS","plugs":[8]},
+  {"name":"5060 Ti 8G GAMING TRIO OC","slug":"5060 Ti","dims":[300,125,44],"watt":600,"ram":8,"type":"GDDR7","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-5060-Ti-8G-GAMING-TRIO-OC/Specification","brand":"MSI","fans":3,"sku":"RTX 5060 Ti 8G GAMING TRIO OC","plugs":[16]},
+  {"name":"5070 12G VENTUS 2X OC","slug":"5070","dims":[236,126,50],"watt":650,"ram":12,"type":"GDDR7","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-5070-12G-VENTUS-2X-OC/Specification","brand":"MSI","fans":2,"sku":"RTX 5070 12G VENTUS 2X OC","plugs":[16]},
+  {"name":"5070 12G VENTUS 3X OC","slug":"5070","dims":[302,121,49],"watt":650,"ram":12,"type":"GDDR7","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-5070-12G-VENTUS-3X-OC/Specification","brand":"MSI","fans":3,"sku":"RTX 5070 12G VENTUS 3X OC","plugs":[16]},
+  {"name":"5070 12G GAMING TRIO OC","slug":"5070","dims":[338,140,50],"watt":650,"ram":12,"type":"GDDR7","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-5070-12G-GAMING-TRIO-OC/Specification","brand":"MSI","fans":3,"sku":"RTX 5070 12G GAMING TRIO OC","plugs":[16]},
+  {"name":"5070 Ti 16G VENTUS 3X OC","slug":"5070 Ti","dims":[303,121,49],"watt":750,"ram":16,"type":"GDDR7","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-5070-Ti-16G-VENTUS-3X-OC/Specification","brand":"MSI","fans":3,"sku":"RTX 5070 Ti 16G VENTUS 3X OC","plugs":[16]},
+  {"name":"5070 Ti 16G GAMING TRIO OC","slug":"5070 Ti","dims":[338,140,50],"watt":750,"ram":16,"type":"GDDR7","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-5070-Ti-16G-GAMING-TRIO-OC/Specification","brand":"MSI","fans":3,"sku":"RTX 5070 Ti 16G GAMING TRIO OC","plugs":[16]},
+  {"name":"5080 16G VENTUS 3X OC","slug":"5080","dims":[303,121,49],"watt":850,"ram":16,"type":"GDDR7","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-5080-16G-VENTUS-3X-OC/Specification","brand":"MSI","fans":3,"sku":"RTX 5080 16G VENTUS 3X OC","plugs":[16]},
+  {"name":"5080 16G GAMING TRIO OC","slug":"5080","dims":[338,140,50],"watt":850,"ram":16,"type":"GDDR7","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-5080-16G-GAMING-TRIO-OC/Specification","brand":"MSI","fans":3,"sku":"RTX 5080 16G GAMING TRIO OC","plugs":[16]},
+  {"name":"5080 16G SUPRIM SOC","slug":"5080","dims":[359,150,76],"watt":850,"ram":16,"type":"GDDR7","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-5080-16G-SUPRIM-SOC/Specification","brand":"MSI","fans":3,"sku":"RTX 5080 16G SUPRIM SOC","plugs":[16]},
+  {"name":"5090 32G GAMING TRIO OC","slug":"5090","dims":[359,149,70],"watt":1000,"ram":32,"type":"GDDR7","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-5090-32G-GAMING-TRIO-OC/Specification","brand":"MSI","fans":3,"sku":"RTX 5090 32G GAMING TRIO OC","plugs":[16]},
+  {"name":"5090 32G SUPRIM SOC","slug":"5090","dims":[359,150,76],"watt":1000,"ram":32,"type":"GDDR7","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-5090-32G-SUPRIM-SOC/Specification","brand":"MSI","fans":3,"sku":"RTX 5090 32G SUPRIM SOC","plugs":[16]},
+  {"name":"3060 Ti VENTUS 2X 8G OCV1 LHR","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-3060-Ti-VENTUS-2X-8G-OCV1-LHR/Specification","slug":"3060 Ti","dims":[235,124,42],"watt":600,"ram":8,"type":"GDDR6","brand":"MSI","fans":2,"sku":"RTX 3060 Ti VENTUS 2X 8G OCV1 LHR","plugs":[8]},
+  {"name":"3060 Ti GAMING X 8G LHR","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-3060-Ti-GAMING-X-8G-LHR/Specification","slug":"3060 Ti","dims":[278,131,51],"watt":600,"ram":8,"type":"GDDR6","brand":"MSI","fans":2,"sku":"RTX 3060 Ti GAMING X 8G LHR","plugs":[8,6]},
+  {"name":"4070 Ti SUPER 16G VENTUS 2X OC","url":"https://www.msi.com/Graphics-Card/GeForce-RTX-4070-Ti-SUPER-16G-VENTUS-2X-OC/Specification","slug":"4070 Ti SUPER","dims":[242,125,51],"watt":700,"ram":16,"type":"GDDR6X","brand":"MSI","fans":2,"sku":"RTX 4070 Ti SUPER 16G VENTUS 2X OC","plugs":[16]},
+  {"brand":"Gigabyte","name":"2060 GAMING OC 6G","slug":"2060","sku":"GV-N2060GAMING-OC-6GD","fans":3,"dims":[280,116.7,40.4],"watt":500,"ram":6,"type":"GDDR6","url":"https://www.gigabyte.com/Graphics-Card/GV-N2060GAMING-OC-6GD/sp","plugs":[8]},
+  {"brand":"Gigabyte","name":"2060 SUPER GAMING OC 8G","slug":"2060 SUPER","sku":"GV-N206SGAMING-OC-8GC","fans":3,"dims":[280.35,116.45,40.24],"watt":550,"ram":8,"type":"GDDR6","url":"https://www.gigabyte.com/Graphics-Card/GV-N206SGAMING-OC-8GC/sp","plugs":[8,6]},
+  {"brand":"Gigabyte","name":"2070 SUPER GAMING OC 8G","slug":"2070 SUPER","sku":"GV-N207SGAMING-OC-8GC","fans":3,"dims":[286.5,114.5,50.2],"watt":650,"ram":8,"type":"GDDR6","url":"https://www.gigabyte.com/Graphics-Card/GV-N207SGAMING-OC-8GC/sp","plugs":[8,6]},
+  {"brand":"Gigabyte","name":"2080 Ti GAMING OC 11G","slug":"2080 Ti","sku":"GV-N208TGAMING-OC-11GC","fans":3,"dims":[286.5,114.5,50.2],"watt":750,"ram":11,"type":"GDDR6","url":"https://www.gigabyte.com/Graphics-Card/GV-N208TGAMING-OC-11GC/sp","plugs":[8,8]},
+  {"brand":"Gigabyte","name":"3050 GAMING OC 8G","slug":"3050","sku":"GV-N3050GAMING-OC-8GD","fans":3,"dims":[282,117,41],"watt":450,"ram":8,"type":"GDDR6","url":"https://www.gigabyte.com/Graphics-Card/GV-N3050GAMING-OC-8GD/sp","plugs":[8]},
+  {"brand":"Gigabyte","name":"4060 GAMING OC 8G","slug":"4060","sku":"GV-N4060GAMING-OC-8GD","fans":3,"dims":[281,114,40],"watt":450,"ram":8,"type":"GDDR6","url":"https://www.gigabyte.com/Graphics-Card/GV-N4060GAMING-OC-8GD/sp","plugs":[8]},
+  {"brand":"Gigabyte","name":"4060 AERO OC 8G","slug":"4060","sku":"GV-N4060AERO-OC-8GD","fans":3,"dims":[281,114,38],"watt":450,"ram":8,"type":"GDDR6","url":"https://www.gigabyte.com/Graphics-Card/GV-N4060AERO-OC-8GD/sp","plugs":[8]},
+  {"brand":"Gigabyte","name":"4060 Ti AERO OC 8G","slug":"4060 Ti","sku":"GV-N406TAERO-OC-8GD","fans":3,"dims":[281,117,50],"watt":500,"ram":8,"type":"GDDR6","url":"https://www.gigabyte.com/Graphics-Card/GV-N406TAERO-OC-8GD/sp","plugs":[8]},
+  {"brand":"Gigabyte","name":"4070 AERO OC 12G","slug":"4070","sku":"GV-N4070AERO-OC-12GD","fans":3,"dims":[300,130,57.6],"watt":700,"ram":12,"type":"GDDR6X","url":"https://www.gigabyte.com/Graphics-Card/GV-N4070AERO-OC-12GD/sp","plugs":[16]},
+  {"brand":"Gigabyte","name":"4070 Ti SUPER AERO OC 16G","slug":"4070 Ti SUPER","sku":"GV-N407TSAERO-OC-16GD","fans":3,"dims":[300,130,57.6],"watt":750,"ram":16,"type":"GDDR6X","url":"https://www.gigabyte.com/Graphics-Card/GV-N407TSAERO-OC-16GD/sp","plugs":[16]},
+  {"brand":"Gigabyte","name":"4080 SUPER AERO OC 16G","slug":"4080 SUPER","sku":"GV-N408SAERO-OC-16GD","fans":3,"dims":[342,150,75],"watt":850,"ram":16,"type":"GDDR6X","url":"https://www.gigabyte.com/Graphics-Card/GV-N408SAERO-OC-16GD/sp","plugs":[16]},
+  {"brand":"Gigabyte","name":"4090 AERO OC 24G","slug":"4090","sku":"GV-N4090AERO-OC-24GD","fans":3,"dims":[342,150,75],"watt":1000,"ram":24,"type":"GDDR6X","url":"https://www.gigabyte.com/Graphics-Card/GV-N4090AERO-OC-24GD/sp","plugs":[16]},
+  {"brand":"Gigabyte","name":"5060 GAMING OC 8G","slug":"5060","sku":"GV-N5060GAMING-OC-8GD","fans":3,"dims":[281,119,40],"watt":550,"ram":8,"type":"GDDR7","url":"https://www.gigabyte.com/Graphics-Card/GV-N5060GAMING-OC-8GD/sp","plugs":[8]},
+  {"brand":"Gigabyte","name":"5060 Ti AERO OC 16G","slug":"5060 Ti","sku":"GV-N506TAERO-OC-16GD","fans":3,"dims":[281,117,40],"watt":650,"ram":16,"type":"GDDR7","url":"https://www.gigabyte.com/Graphics-Card/GV-N506TAERO-OC-16GD/sp","plugs":[8]},
+  {"brand":"Gigabyte","name":"5070 AERO OC 12G","slug":"5070","sku":"GV-N5070AERO-OC-12GD","fans":3,"dims":[324,130,56],"watt":750,"ram":12,"type":"GDDR7","url":"https://www.gigabyte.com/Graphics-Card/GV-N5070AERO-OC-12GD/sp","plugs":[16]},
+  {"brand":"Gigabyte","name":"5070 Ti AERO OC 16G","slug":"5070 Ti","sku":"GV-N507TAERO-OC-16GD","fans":3,"dims":[342,140,70],"watt":750,"ram":16,"type":"GDDR7","url":"https://www.gigabyte.com/Graphics-Card/GV-N507TAERO-OC-16GD/sp","plugs":[16]},
+  {"brand":"Gigabyte","name":"5080 AERO OC SFF 16G","slug":"5080","sku":"GV-N5080AERO-OC-16GD","fans":3,"dims":[304,126,50],"watt":850,"ram":16,"type":"GDDR7","url":"https://www.gigabyte.com/Graphics-Card/GV-N5080AERO-OC-16GD/sp","plugs":[16]},
+  {"brand":"Gigabyte","name":"5090 GAMING OC 32G","slug":"5090","sku":"GV-N5090GAMING-OC-32GD","fans":3,"dims":[342,152,70],"watt":1000,"ram":32,"type":"GDDR7","url":"https://www.gigabyte.com/Graphics-Card/GV-N5090GAMING-OC-32GD/sp","plugs":[16]},
+  {"brand":"Gigabyte","name":"2070 GAMING OC 8G","slug":"2070","sku":"GV-N2070GAMING-OC-8GC","fans":3,"dims":[280.35,116.45,40.24],"watt":550,"ram":8,"type":"GDDR6","url":"https://www.gigabyte.com/eu/Graphics-Card/GV-N2070GAMING-OC-8GC-rev-10/sp","plugs":[8,6]}
+ ],
+ "prices": {
+  "2060": {
+    "price": 16850,
+    "source": "https://mixpcshop.ru/catalog/videokartyive/nvidia-geforce/26590/"
+  },
+  "2070": {
+    "price": 15000,
+    "source": "https://festima.ru/docs/moscow/electronics/ComputerPart?Query=%D0%B2%D0%B8%D0%B4%D0%B5%D0%BE%D0%BA%D0%B0%D1%80%D1%82%D1%8B+rtx+2070"
+  },
+  "2080": {
+    "price": 29990,
+    "source": "https://mixpcshop.ru/catalog/videokartyive/nvidia-geforce/26619/"
+  },
+  "3050": {
+    "price": 24450,
+    "source": "https://mixpcshop.ru/catalog/videokartyive/nvidia-geforce/24045/"
+  },
+  "3060": {
+    "price": 37500,
+    "source": "https://techno-line.store/product/b-u-videokarta-geforce-rtx-3060-12gb-asus-dual-v2-oc-edition-dual-rtx3060-o12g-v2"
+  },
+  "3070": {
+    "price": 38500,
+    "source": "https://mixpcshop.ru/catalog/videokartyive/nvidia-geforce/30357/"
+  },
+  "3080": {
+    "price": 46990,
+    "source": "https://www.zet-shop.ru/catalog/komplektuyushchie_dlya_kompyutera/videokarty/videokarty_nvidia/43581/"
+  },
+  "3090": {
+    "price": 130000,
+    "source": "https://www.farpost.ru/tech/computers/components/video/?condition%5B%5D=used&query=GeForce%2BRTX%2B3090"
+  },
+  "4060": {
+    "price": 27990,
+    "source": "https://market-bite.com/p/msi-ventus-geforce-rtx-4060-2x-black-8g-oc-videokarta-nvidia-8-gb-gddr6-112953615"
+  },
+  "4070": {
+    "price": 62960,
+    "source": "https://market-bite.com/p/msi-ventus-geforce-rtx-4070-3x-12g-oc-videokarta-nvidia-12-gb-gddr6x-109631562"
+  },
+  "4080": {
+    "price": 112995,
+    "source": "https://abc.ru/catalog/videokarta-msi-geforce-rtx-4080-ventus-3x-oc-16gb-413388.html"
+  },
+  "4090": {
+    "price": 191000,
+    "source": "https://corepc.ru/product/videokarta-msi-rtx-4090-ventus-3x-24g-oc-geforce-rtx-4090-24gb-ventus-3x-oc/"
+  },
+  "5050": {
+    "price": 36990,
+    "source": "https://www.gbstore.ru/products/msi-nvidia-geforce-rtx-5050-ventus-2x-oc-8192mb-gddr6-rtx-5050-8g-ventus-2x-oc"
+  },
+  "5060": {
+    "price": 68999,
+    "source": "https://www.dns-shop.ru/product/1ae78cdd169ed9cb/videokarta-msi-geforce-rtx-5060-ventus-2x-oc-rtx-5060-8g-ventus-2x-oc/"
+  },
+  "5070": {
+    "price": 109000,
+    "source": "https://evens-pc.ru/catalog/komplektuyushhie-dlya-pk/videokartyi/videokartyi-nvidia/videokarta-rtx-5070-12gb-msi-ventus-2x-oc"
+  },
+  "5080": {
+    "price": 239990,
+    "source": "https://r-seven.ru/catalog/video/videokarta_msi_g5080_16v3c_geforce_rtx_5080_16g_ventus_3x_oc/"
+  },
+  "5090": {
+    "price": 257290,
+    "source": "https://market-bite.com/p/msi-ventus-geforce-rtx-5090-32g-3x-oc-videokarta-nvidia-32-gb-gddr7-125218214"
+  },
+  "2060 SUPER": {
+    "price": 17590,
+    "source": "https://kskshop.ru/catalog/b_u_tovary/videokarty_b_u/213835/"
+  },
+  "2070 SUPER": {
+    "price": 17500,
+    "source": "https://evens-pc.ru/catalog/komplektuyushhie-dlya-pk/komplektuyushhie-bu/bu-videokartyi/bu-videokarta-rtx-2070-super-8gb-gigabyte-gaming-oc-3x-gv-n207sgaming-oc-8gd"
+  },
+  "2080 SUPER": {
+    "price": 23000,
+    "source": "https://tehnosell.ru/pc_parts/videocrads/videokarta-msi-geforce-rtx-2080-super-8gb/"
+  },
+  "2080 Ti": {
+    "price": 34500,
+    "source": "https://mixpcshop.ru/catalog/videokartyive/nvidia-geforce/30473/"
+  },
+  "3060 Ti": {
+    "price": 24990,
+    "source": "https://techno-like.ru/videokarta-gigabyte-aorus-geforce-rtx-3060ti-8gb-gddr6-256bit..html"
+  },
+  "3070 Ti": {
+    "price": 32925,
+    "source": "https://thing-price.ru/m/nvidia-geforce-rtx-3070-ti"
+  },
+  "3080 Ti": {
+    "price": 51000,
+    "source": "https://evens-pc.ru/catalog/komplektuyushhie-dlya-pk/komplektuyushhie-bu/bu-videokartyi/bu-videokarta-geforce-rtx-3080-ti-12gb-palit-gamingpro-lhr-ned308t019kb-132aa"
+  },
+  "3090 Ti": {
+    "price": 145000,
+    "source": "https://thing-price.ru/m/nvidia-geforce-rtx-3090-ti"
+  },
+  "4060 Ti": {
+    "price": 48990,
+    "source": "https://mixpcshop.ru/catalog/videokartyive/nvidia-geforce/27091/"
+  },
+  "4070 SUPER": {
+    "price": 69090,
+    "source": "https://market-bite.com/p/msi-ventus-geforce-rtx-4070-super-12g-2x-oc-nvidia-12-gb-gddr6x-118083544"
+  },
+  "4070 Ti": {
+    "price": 63790,
+    "source": "https://market-bite.com/p/msi-ventus-geforce-rtx-4070-ti-3x-12g-videokarta-nvidia-12-gb-gddr6x-107517392"
+  },
+  "4070 Ti SUPER": {
+    "price": 76890,
+    "source": "https://market-bite.com/p/msi-ventus-geforce-rtx-4070-ti-super-16g-3x-videokarta-nvidia-16-gb-gddr6x-118386546"
+  },
+  "4080 SUPER": {
+    "price": 134990,
+    "source": "https://hoolly.ru/videokarty-ventus/msi?page=2"
+  },
+  "5060 Ti": {
+    "price": 64680,
+    "source": "https://www.regard.ru/product/492857/videokarta-nvidia-geforce-rtx-5060-ti-msi-oc-8gb-rtx-5060-ti-8g-ventus-3x-oc"
+  },
+  "5070 Ti": {
+    "price": 129500,
+    "source": "https://evens-pc.ru/catalog/komplektuyushhie-dlya-pk/videokartyi/videokartyi-nvidia/videokarta-geforce-rtx-5070-ti-16gb-msi-ventus-3x-pz-oc-black-g507t-16v3zcb"
+  }
+}
+}

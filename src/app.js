@@ -1,8 +1,10 @@
-import {graphics,measurePart} from './hardware'
+import rigs from './rigs.json'
+import rigPhotos from './rigthumbs.json'
+import {graphics,measurePart,gpuPorts} from './hardware'
 import {measured} from './catalogGeometry'
 import {liquidDesign} from './liquid'
 import {positionFor,radiatorFit,fitText,clearanceWarnings} from './fit'
-import {keys,titles,catalog,parts,byKey,candidateFit,amount,check,fix,defaultSet,info,storeExtra,uncertain} from './parts'
+import {keys,titles,catalog,parts,byKey,candidateFit,amount,check,fix,defaultSet,info,storeExtra,uncertain,gpuClearance} from './parts'
 import {picker,newFilters} from './picker'
 import {miniature,listenPhotos,updatePictures,pictureUrl} from './visuals'
 import {practice,toolNames} from './practice'
@@ -39,7 +41,8 @@ let build=valid(disk.current)?disk.current:fresh(),saved=Array.isArray(disk.save
 let desk=!build.assembled
 let lesson=null,progress=disk.progress||{},chosen='',spread=false,labels=false,palette=false,undo=[],lastChoice='',toastTimer
 const sig=()=>build.ids.join('|')+(build.front?'|front':'')
-const persist=()=>{try{localStorage.setItem(key,JSON.stringify({current:build,saved,progress,custom,onlyMatches}));persisted=true}catch{persisted=false}}
+let restore=valid(disk.restore)?disk.restore:null
+const persist=()=>{try{localStorage.setItem(key,JSON.stringify({current:build,restore,saved,progress,custom,onlyMatches}));persisted=true}catch{persisted=false}}
 const copy=x=>JSON.parse(JSON.stringify(x))
 const data=()=>{let p=byKey(build.ids);if(p.cooler?.aio)p.cooler={...p.cooler,front:!!build.front};return p},missing=()=>keys.slice(0,8).filter((k,i)=>!build.ids[i]),errors=()=>check(data())
 function toast(text){clearTimeout(toastTimer);$('#toast').textContent=text;$('#toast').classList.add('show');toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),3000)}
@@ -64,13 +67,14 @@ function status(){
  return bootReady()?['Power','Пробный запуск','neutral']:['Wrench','Примерка · '+(missing().length?'Выбрать детали':progress['hands:'+sig()]?.part?'Продолжить сборку':'Начать сборку'),'neutral']
 }
 const quantity=n=>n===1?'деталь':n>=2&&n<=4?'детали':'деталей'
+const backToBuild=()=>restore?act('restoreRig',icon('ArrowLeft')+'К своей сборке','backToBuild'):''
 function overview(){
  if(desk){
-  hud.innerHTML='<div class="rowname"><h1>'+esc(build.name)+'</h1>'+tool('rename','Pencil','Изменить название')+'</div><div class="deskSummary">На столе '+build.ids.filter(Boolean).length+' '+quantity(build.ids.filter(Boolean).length)+'</div>'
+  hud.innerHTML='<div class="rowname"><h1>'+esc(build.name)+'</h1>'+tool('rename','Pencil','Изменить название')+'</div><div class="deskSummary">На столе '+build.ids.filter(Boolean).length+' '+quantity(build.ids.filter(Boolean).length)+'</div>'+backToBuild()
   return
  }
  let [ic,msg,cls]=status()
- hud.innerHTML='<div class="rowname"><h1>'+esc(build.name)+'</h1>'+tool('rename','Pencil','Изменить название')+'</div>'+act(bootReady()?'check':'manual',icon(ic)+msg+icon('ChevronRight'),'health '+cls)
+ hud.innerHTML='<div class="rowname"><h1>'+esc(build.name)+'</h1>'+tool('rename','Pencil','Изменить название')+'</div>'+act(bootReady()?'check':'manual',icon(ic)+msg+icon('ChevronRight'),'health '+cls)+backToBuild()
 }
 let openPanel=false,previewPanel=false
 function lidButton(preview=false){
@@ -87,13 +91,13 @@ function controls(){
 function head(title,actions='',back=false){return '<div class="sidehead"><div class="inline">'+(back?tool('back','ArrowLeft','Назад к сборке'):'')+'<h2>'+title+'</h2></div><div class="inline">'+actions+'</div></div>'}
 function panel(){
  const p=data(),conf=[...errors(),...clearanceWarnings(p)],miss=missing(),count=8-miss.length
- let top=head('Комплектующие',act('choose:all',icon('Search')+'Каталог','findall','title="Поиск по всему каталогу" aria-label="Каталог DNS"')+(undo.length?tool('undo','Undo2','Отменить последнее изменение'):'')+tool('reset','RotateCcw','Сбросить сборку'))
+ let top=head('Комплектующие',act('choose:all',icon('Search')+'Каталог','findall','title="Поиск по всему каталогу" aria-label="Каталог комплектующих"')+(undo.length?tool('undo','Undo2','Отменить последнее изменение'):'')+tool('reset','RotateCcw','Сбросить сборку'))
  let rows=keys.map(k=>{
   let a=p[k],err=conf.some(e=>[e.a,e.b].includes(k))
-  return act('choose:'+k,(a?thumb(a.id):'<span class="thumb-empty">'+icon(({case:'PcCase',board:'CircuitBoard',cpu:'Cpu',cooler:'Fan',ram:'MemoryStick',ssd:'HardDrive',gpu:'CircuitBoard',psu:'PlugZap',paste:'Syringe',fan:'Fan',disk:'HardDrive'})[k])+'</span>')+'<div><p>'+titles[k]+'</p><strong>'+(a?esc(a.name):k==='paste'?'Своя паста':'Выбрать')+'</strong></div><span class="cost">'+(a?rub(a.price):k==='paste'?'Добавить':'')+'</span>'+icon(err?'TriangleAlert':'ChevronRight'),'part'+(err?' bad':''),'title="'+esc(a?.full||titles[k])+'"')
+  return act('choose:'+k,(a?thumb(a.id):'<span class="thumb-empty">'+icon(({case:'PcCase',board:'CircuitBoard',cpu:'Cpu',cooler:'Fan',ram:'MemoryStick',ssd:'HardDrive',gpu:'CircuitBoard',psu:'PlugZap',paste:'Syringe',fan:'Fan',disk:'HardDrive'})[k])+'</span>')+'<div><p>'+titles[k]+'</p><strong>'+(a?esc(a.name):k==='paste'?'Своя паста':'Выбрать')+'</strong></div><span class="cost">'+(a?(a.estimate?'≈ ':'')+rub(a.price):k==='paste'?'Добавить':'')+'</span>'+icon(err?'TriangleAlert':'ChevronRight'),'part'+(err?' bad':''),'title="'+esc(a?.full||titles[k])+'"')
  }).join('')
  let label=physicalProblem(p)?'Разобрать конфликт':bootReady()?'Пробный запуск':miss.length?'Выбрать детали':progress['hands:'+sig()]?.part?'Продолжить сборку':'Начать сборку'
- let footer='<div class="foot"><div class="footline"><div><div class="sumlabel">'+sumLabel(build.ids)+'</div>'+act('prices','<b>DNS</b> · '+(feed.available?(feed.stale?'кэш · '+feed.text:feed.text):'Источники цен')+icon('Info'),'source')+'</div><div class="total">'+totalPrice(build.ids)+'</div></div>'+act(bootReady()?'boot':'manual',label+icon(bootReady()?'Power':'ArrowRight'),'primary')+'</div>'
+ let footer='<div class="foot"><div class="footline"><div><div class="sumlabel">'+sumLabel(build.ids)+'</div>'+act('prices',(feed.available?(feed.stale?'кэш · '+feed.text:feed.text):'Источники цен')+icon('Info'),'source')+'</div><div class="total">'+totalPrice(build.ids)+'</div></div>'+act(bootReady()?'boot':'manual',label+icon(bootReady()?'Power':'ArrowRight'),'primary')+'</div>'
  const hard=conf.filter(e=>!e.uncertain).length
  const status=hard?'Конфликтов в сборке · '+hard:conf.length?'Проверь размеры':p.cooler?.aio&&p.case?'СЖО '+p.cooler.mm+' мм · '+(p.cooler.front?'спереди':'сверху'):count>1?'Проверка совместимости':'Подбор по совместимости'
  const badge=act('fitReport',icon(conf.length?'TriangleAlert':'Check')+'<span>'+status+'</span>'+icon('ChevronRight'),'fitReport '+(conf.length?'needsCheck':''))
@@ -206,7 +210,7 @@ function show(opt={}){
   if(p.board&&p.psu&&p.case)visible.push('atx','eps')
   if(p.disk){visible.push('sata','satapwr')}
   if(p.board&&p.case){const ports=design(p.case,scanOf(p.case)).switches;visible.push('panel',...['audio','usb2','usb','typec'].filter(key=>ports.includes(key)));if(p.fan||p.case.total!==null&&p.case.total!==0)visible.push('sysfan')}
-  if(p.gpu&&p.gpu.pins!=='нет'&&p.psu&&p.case)visible.push('gpupwr')
+  if(p.gpu&&p.gpu.pins!=='нет'&&p.psu&&p.case)visible.push(...gpuPorts(p.gpu).map(t=>t.id))
  }
  app.build(p,{stage:desk?'desk':'normal',mode:build.mode,spread,labels,openPanel:openPanel&&!spread,visible:visible.filter(k=>!(build.omitted||[]).includes(k)),...opt})
  $('#empty')?.remove()
@@ -215,12 +219,13 @@ function show(opt={}){
    $('#stage').insertAdjacentHTML('beforeend','<div id="empty">'+icon('Box')+'<h2>С чего начнём?</h2><p>Выбери корпус или любую деталь из списка</p>'+act('choose:case','Выбрать корпус'+icon('ArrowRight'),'primary')+'</div>')
  }
 }
-function change(x,{animate,reset=false,autoscroll=true}={}){
+function change(x,{animate,reset=false,autoscroll=true,inspect=false}={}){
  undo.push(copy(build));if(undo.length>36)undo.shift()
  const altered=build.ids.join('|')!==x.ids.join('|')||!!build.front!==!!x.front
  if(altered&&!reset){x.assembled=false;delete x.mountedSet;delete x.omitted;delete x.applied}
  build=x
  if(reset||altered){desk=!x.assembled;spread=false;labels=false;openPanel=false;lastChoice=''}
+ if(inspect){desk=spread=false;openPanel=true}
  persist();sync('changed');show({keep:!reset&&!altered&&!chosen,animate:spread?null:animate})
  if(autoscroll&&matchMedia('(max-width:800px)').matches)window.scrollTo(0,0)
 }
@@ -237,12 +242,29 @@ function mountMessage(p,issue,remove='',id=''){
  const more=remove&&id?act('replaceConflict:'+id,remove==='case'?'Убрать корпус и выбрать СЖО':'Убрать СЖО и выбрать деталь','secondary'):''
  dialog(title,'<h3>'+c+'</h3><p>'+h+'</p><p>'+esc(issue.why)+'</p><div class="fitActions">'+more+act('dismiss','Вернуться','primary')+'</div>')
 }
+function fitDimensions(p){
+ const rows=[],b=p.board&&measurePart(p.board),limit=gpuClearance(p),len=p.gpu?.length
+ if(b)rows.push(['Плата',b.form+' · '+b.dims.join(' × ')+' мм'])
+ if(len){
+  rows.push(['Видеокарта',len+(limit?' из '+limit:'')+' мм'])
+  if(limit){
+   const delta=+(limit-len).toFixed(1)
+   rows.push([delta>=0?'Запас длины':'Не хватает',Math.abs(delta)+' мм',delta<0?'fail':'pass'])
+  }
+ }
+ if(p.gpu?.power&&p.psu?.watt)rows.push(['Блок питания',p.psu.watt+' Вт · рекомендовано '+p.gpu.power+' Вт',p.psu.watt<p.gpu.power?'fail':''])
+ const sizes=rows.length?'<div class="dimensions">'+rows.map(([k,v,t])=>'<div><span>'+k+'</span><b class="'+(t||'')+'">'+esc(v)+'</b></div>').join('')+'</div>':''
+ let noteText=''
+ if(/cc560 argb v2/i.test(p.case?.name))noteText=note('Для CC560 ARGB V2 на страницах DeepCool указаны разные пределы длины карты, '+link('https://www.deepcool.com/products/Cases/fulltowercases/CC560-ARGB-V2-Mid-Tower-Airflow-Case/2023/17786.shtml','320 мм')+' и '+link('https://www.deepcool.com/products/Cases/CC560-ARGB-V2-Mid-Tower-Airflow-Case/2023/17786.shtml','370 мм')+'. В подборе используется меньший предел. Уточни ревизию корпуса.')
+ if(p.cooler?.aio&&p.cooler.front&&limit&&!p.case?.gpuWithRadiator)noteText+=note('Запас оценён с учётом толщины переднего радиатора. Проверь расположение вентиляторов и длину кабеля питания.')
+ return sizes+noteText
+}
 function fitReport(){
  const p=data(),conf=[...errors(),...clearanceWarnings(p)]
  const describe=e=>'<div class="fitIssue"><h3>'+titles[e.a]+' · '+titles[e.b]+'</h3><p>'+esc(e.why)+'</p><div class="cols">'+[e.a,e.b].map(k=>act('findFit:'+k,titles[k],'secondary')).join('')+'</div></div>'
  const seat=positionFor(p,!!build.front)
  const alt=p.case&&p.cooler?.aio&&!radiatorFit(p.case,p.cooler,p.gpu,!build.front)
- const layout=p.case?'<h3>'+esc(p.case.name)+'</h3><p>'+esc(fitText(p.case))+'</p>'+ (p.cooler?.aio&&!seat.issue?'<p>СЖО '+p.cooler.mm+' мм · '+(seat.front?'спереди':'сверху')+'</p>':'')+(alt?act('switchFace',build.front?'Перенести радиатор наверх':'Перенести радиатор вперёд','secondary'):''):''
+ const layout=p.case?'<h3>'+esc(p.case.name)+'</h3><p>'+esc(fitText(p.case))+'</p>'+ (p.cooler?.aio&&!seat.issue?'<p>СЖО '+p.cooler.mm+' мм · '+(seat.front?'спереди':'сверху')+'</p>':'')+fitDimensions(p)+(alt?act('switchFace',build.front?'Перенести радиатор наверх':'Перенести радиатор вперёд','secondary'):''):''
  const notes=uncertain(p)
  dialog('Совместимость', (conf.length?conf.map(describe).join(''):'<p>По известным параметрам конфликтов нет.</p>')+layout+(notes.length?'<h3>Что ещё проверить</h3><ul>'+notes.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>':'')+note('Фильтр учитывает выбранные детали. Если выключить его, можно посмотреть все модели и собрать учебный комплект с несовместимой электроникой. Без подходящего крепления радиатор установить нельзя.'))
 }
@@ -409,7 +431,7 @@ function mountItem(draft,kind,oneStep=''){
  if(issue&&[issue.a,issue.b].includes(kind)){
   dialog('Проверь размеры','<p>'+esc(issue.why)+'</p>'+act('dismiss','Вернуться','primary'));return
  }
- const jobs={fan:['fan','fanfix','sysfan'],disk:['disk','diskfix','sata','satapwr'],case:['case'],board:['board','mbfix','panel','audio','usb','usb2','typec','sysfan'],cpu:['cpu'],ram:['ramA','ramB'],ssd:['ssd','m2fix'],cooler:['radiator','radfix',...((draft.applied&&!(build.omitted||[]).includes('paste'))?[]:['paste']),'cooler','coolfix','pump','cpufan'],gpu:['feedGPU','gpu','gpufix','gpupwr','video'],psu:['psu','psufix','feedCPU','feedATX','eps','atx'],paste:['paste']}
+ const jobs={fan:['fan','fanfix','sysfan'],disk:['disk','diskfix','sata','satapwr'],case:['case'],board:['board','mbfix','panel','audio','usb','usb2','typec','sysfan'],cpu:['cpu'],ram:['ramA','ramB'],ssd:['ssd','m2fix'],cooler:['radiator','radfix',...((draft.applied&&!(build.omitted||[]).includes('paste'))?[]:['paste']),'cooler','coolfix','pump','cpufan'],gpu:['feedGPU','gpu','gpufix',...gpuPorts(p.gpu).map(t=>t.id),'video'],psu:['psu','psufix','feedCPU','feedATX','eps','atx'],paste:['paste']}
  const targets=oneStep?[oneStep]:jobs[kind]
  const list=practice(p).filter(s=>targets.includes(s.part))
  if(!list.length){toast('Шаг не требуется для этой конфигурации');return}
@@ -445,7 +467,7 @@ function finishMount(){
  const {draft,kind}=session.trial
  let covered=new Set(session.list.map(x=>x.part))
  if(kind==='cooler'&&covered.has('cooler')){covered.add('pump');covered.add('cpufan')}
- if(kind==='gpu'&&covered.has('gpu'))covered.add('gpupwr')
+ if(kind==='gpu'&&covered.has('gpu'))for(const id of ['gpupwr','gpupwr2','gpupwr3'])covered.add(id)
  draft.omitted=[...(draft.omitted||[]).filter(k=>!covered.has(k)),...session.skipped]
  if(covered.has('paste'))draft.applied=!session.skipped.includes('paste')
  if(kind==='cpu')draft.applied=false
@@ -521,6 +543,9 @@ function boot(stats=null){
   sysfan:['FAN','Вентилятор корпуса отключён','Проверь обдув и подключение к SYS_FAN.',true],
   gpupwr:['VGA','Видеокарте не хватает питания','Без кабеля дополнительного питания карта может не вывести изображение. Подключи нужный разъём БП.']
  }
+ for(const [i,{id}] of gpuPorts(data().gpu).entries())if(id!=='gpupwr'){
+  skippedInfo[id]=['VGA','Пропущен разъём питания №'+(i+1),'Подключи все входы питания на внешней кромке видеокарты.']
+ }
  for(let k of skips)if(skippedInfo[k]){
   let [id,title,msg,w]=skippedInfo[k];push(id,title,msg,'@'+k,w)
  }
@@ -543,7 +568,7 @@ function boot(stats=null){
 function repair(k){
  if(k==='paste'||!keys.includes(k)){
   if(!session&&build.omitted?.includes(k)){
-   const type=({sata:'disk',satapwr:'disk',paste:'paste',cpufan:'cooler',pump:'cooler',video:'gpu',gpupwr:'gpu',mains:'psu',atx:'psu',eps:'psu'})[k]||'board'
+   const type=({sata:'disk',satapwr:'disk',paste:'paste',cpufan:'cooler',pump:'cooler',video:'gpu',gpupwr:'gpu',gpupwr2:'gpu',gpupwr3:'gpu',mains:'psu',atx:'psu',eps:'psu'})[k]||'board'
    mountItem(copy(build),type,k);return
   }
   if(!session)manual()
@@ -567,43 +592,60 @@ function naming(save=false){
   modal.close();if(!lesson&&!session)overview()
  }
 }
+function rigGallery(){
+ const rows=rigs.map(({title,tag,ids},i)=>{
+  const p=byKey(ids),cpu=p.cpu.name.replace(/^(AMD|Intel) /,'')
+  const desc=cpu+' · RTX '+p.gpu.rtx
+  return act('rig:'+i,(rigPhotos[i]?'<img alt="" src="'+rigPhotos[i]+'">':'')+
+   '<span class="rigText"><small>'+esc(tag)+'</small><strong>'+esc(title)+'</strong><span>'+esc(desc)+'</span>'+
+   '<span class="rigBottom"><b>'+totalPrice(ids)+'</b><span>Осмотреть '+icon('ArrowRight')+'</span></span></span>','rigTile')
+ }).join('')
+ dialog('Готовые сборки','<p class="rigIntro">Выбери ПК для осмотра в 3D. Можно снять крышку, заменить детали или собрать его самому.</p><div class="rigs">'+rows+'</div>'+
+  note('Свою конфигурацию можно вернуть кнопкой «К своей сборке». Пробный запуск откроется после ручной сборки.')+backToBuild())
+}
+function viewRig(n){
+ const rig=rigs[n]
+ if(!rig)return
+ if(!restore)restore=copy(build)
+ change({name:rig.title,ids:rig.ids.slice(),mode:0,front:!!rig.front},{reset:true,inspect:true})
+}
 function library(){
- dialog('Мои сборки','<p>Текущая сборка сохраняется автоматически в этом браузере. Создай копию, чтобы вернуться к ней после экспериментов.</p><div class="cols">'+act('save',icon('Bookmark')+'Сохранить','primary')+act('download',icon('Download')+'Список','secondary')+'</div><div class="cols">'+act('new',icon('Plus')+'С нуля','secondary')+act('example',icon('Box')+'Пример','secondary')+'</div>'+(!persisted?'<div class="err">Хранилище недоступно. Записи останутся только до закрытия страницы.</div>':'')+'<h3>Сохранённые копии</h3>'+(saved.length?saved.map((b,i)=>'<div class="saved"><strong>'+esc(b.name)+'</strong><p>'+totalPrice(b.ids)+' · '+(b.ids.slice(0,8).filter(Boolean).length)+' из 8</p><p>'+b.ids.filter(id=>parts[id]&&['cpu','gpu'].includes(parts[id].type)).map(id=>parts[id].name).join(' + ')+'</p><div class="cols">'+act('load:'+i,'Открыть','secondary')+tool('delete:'+i,'Trash2','Удалить копию')+'</div></div>').join(''):'<p>Здесь появятся твои сборки.</p>'))
+ dialog('Мои сборки',backToBuild()+'<p>Текущая сборка сохраняется автоматически в этом браузере. Создай копию, чтобы вернуться к ней после экспериментов.</p><div class="cols">'+act('save',icon('Bookmark')+'Сохранить','primary')+act('download',icon('Download')+'Список','secondary')+'</div><div class="cols">'+act('new',icon('Plus')+'С нуля','secondary')+act('rigs',icon('PcCase')+'Готовые сборки','secondary')+'</div>'+(!persisted?'<div class="err">Хранилище недоступно. Записи останутся только до закрытия страницы.</div>':'')+'<h3>Сохранённые копии</h3>'+(saved.length?saved.map((b,i)=>'<div class="saved"><strong>'+esc(b.name)+'</strong><p>'+totalPrice(b.ids)+' · '+(b.ids.slice(0,8).filter(Boolean).length)+' из 8</p><p>'+b.ids.filter(id=>parts[id]&&['cpu','gpu'].includes(parts[id].type)).map(id=>parts[id].name).join(' + ')+'</p><div class="cols">'+act('load:'+i,'Открыть','secondary')+tool('delete:'+i,'Trash2','Удалить копию')+'</div></div>').join(''):'<p>Здесь появятся твои сборки.</p>'))
 }
 function download(){
- const content=['PC Lab — '+build.name,'Цены DNS по указанным датам. Наличие и цена зависят от города.','',...keys.map((k,i)=>{let a=parts[build.ids[i]];return a?(a.custom?'[Вручную] ':'')+a.full+'  —  '+rub(a.price)+' · '+priceInfo(a)+'\r\n'+a.spec+'\r\n'+a.url+'\r\n':k==='paste'?'Термопаста — своя':titles[k]+' — не выбрано'}),'Итого  '+totalPrice(build.ids),...errors().map(e=>e.why)].join('\r\n')
+ const content=['PC Lab — '+build.name,'Цены с пометкой «Ориентир» указаны для серии, включая б/у. Наличие и цена зависят от города.','',...keys.map((k,i)=>{let a=parts[build.ids[i]];return a?(a.custom?'[Вручную] ':'')+a.full+'  —  '+rub(a.price)+' · '+priceInfo(a)+'\r\n'+a.spec+'\r\n'+a.url+(a.estimate?'\r\n'+a.priceURL:'')+'\r\n':k==='paste'?'Термопаста — своя':titles[k]+' — не выбрано'}),'Итого  '+totalPrice(build.ids),...errors().map(e=>e.why)].join('\r\n')
  let anchor=document.createElement('a')
  anchor.href=URL.createObjectURL(new Blob(['\ufeff',content],{type:'text/plain;charset=utf-8'}))
  anchor.download='PC-Lab — '+build.name.replace(/[\\/:*?"<>|]/g,'')+'.txt';anchor.click();setTimeout(()=>URL.revokeObjectURL(anchor.href),2000)
 }
 const fmt=t=>new Date(t).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})
-function priceInfo(a){return a.updated?[a.city,fmt(a.updated)].filter(Boolean).join(' · '):a.custom?'Вручную':a.tracker?'DNS через PCstonks · '+a.asof+(a.available?'':' · нет в наличии'):a.price?'Снимок DNS · 21.12.2026':'Цена не получена'}
+function priceInfo(a){return a.estimate?'Ориентир по RTX '+a.rtx+' · возможны б/у':a.updated?[a.city,fmt(a.updated)].filter(Boolean).join(' · '):a.custom?'Вручную':a.tracker?'DNS через PCstonks · '+a.asof+(a.available?'':' · нет в наличии'):a.price?'Снимок DNS · 21.12.2026':'Цена не получена'}
 function sumLabel(ids){
  let m=ids.filter(id=>id&&!parts[id]?.price).length
  return m?'Без цены · '+m:'Итого'
 }
 function totalPrice(ids){
  let count=ids.filter(id=>id&&!parts[id]?.price).length
- return count?(amount(ids)?rub(amount(ids))+' + ?':'Цена неизвестна'):rub(amount(ids))
+ return (ids.some(id=>parts[id]?.estimate)?'≈ ':'')+(count?(amount(ids)?rub(amount(ids))+' + ?':'Цена неизвестна'):rub(amount(ids)))
 }
 function sources(){
  let known=Object.values(parts).filter(x=>x.price).length
  let tools=feed.available?'<p>Windows-версия раз в сутки проверяет карты товаров DNS. Для цен выбранной сборки сначала запрашиваются карточки DNS. Если магазин недоступен, приложение ищет публичные названия или артикулы на PCstonks. Повторная проверка через два часа. Если в списках DNS нет цен, в фоне проверяется история PCstonks по страницам. Прямые цены DNS за тот же день имеют приоритет.</p><div class="cols">'+act('sync:city','Открыть DNS','secondary')+act('sync:'+(feed.running||feed.tableActive?'pause':'now'),feed.running||feed.tableActive?'Пауза':'Обновить','primary')+'</div>':'<p>Открыт автономный каталог. Автоматические обновления доступны в PC-Lab.exe.</p>'
- dialog('Каталог и цены DNS','<div id="feedtext" class="ok">'+esc(feed.text)+(feed.city?' · '+esc(feed.city):'')+'</div>'+note('В каталоге '+Object.keys(parts).length+' позиций. Известны цены для '+known+'. '+(feed.tblCount?'Цены через PCstonks · '+(feed.tblPage||0)+' из '+feed.tblCount+' стр. · обновлено '+(feed.tblMatches||0)+'. ':'')+(feed.tblError?'Проверка истории приостановлена до следующей попытки. ':'')+(feed.gaps?'Не получилось дочитать разделы DNS ('+feed.gaps+'). ':'')+(feed.mapsPage?'Карты DNS загружены · '+feed.mapsPage+' из '+feed.mapsCount+'. ':'')+(feed.mapsError?'Обновить список DNS не удалось. ':'')+(feed.direct?'Карточки DNS недоступны ('+feed.direct+'). ':'')+(feed.priceChecked?'Цена по совпадению проверена '+fmt(feed.priceChecked)+'.':''))+tools+'<p>Данные '+link('https://pcstonks.com/catalog/','PCstonks')+' отражают наблюдения за ценами DNS на указанную дату. Товар может быть архивным, цена в твоём городе может отличаться. Без совпадения цена останется неизвестной.</p>'+build.ids.filter(Boolean).map(id=>'<div class="listrow"><div>'+link(parts[id].url,esc(parts[id].name))+note(esc(priceInfo(parts[id])))+(parts[id].refLink?link('https://pcstonks.com'+parts[id].refLink,'История цены'):'')+'</div><span class="cost">'+rub(parts[id].price)+'</span></div>').join('')+'<div class="listrow"><strong>'+sumLabel(build.ids)+'</strong><strong>'+totalPrice(build.ids)+'</strong></div><div class="cols">'+act('download',icon('Download')+'Скачать список со ссылками','secondary')+'</div>')
+ dialog('Каталог и цены','<p>Знак ≈ означает ориентир по модели графического процессора. Это цена одного из исполнений, в том числе б/у. В карточке «Сайт» ведёт к спецификации производителя, «Цена» — к источнику оценки. Такие цены не обновляются автоматически.</p><div id="feedtext" class="ok">'+esc(feed.text)+(feed.city?' · '+esc(feed.city):'')+'</div>'+note('В каталоге '+Object.keys(parts).length+' позиций. Известны цены для '+known+'. '+(feed.tblCount?'Цены через PCstonks · '+(feed.tblPage||0)+' из '+feed.tblCount+' стр. · обновлено '+(feed.tblMatches||0)+'. ':'')+(feed.tblError?'Проверка истории приостановлена до следующей попытки. ':'')+(feed.gaps?'Не получилось дочитать разделы DNS ('+feed.gaps+'). ':'')+(feed.mapsPage?'Карты DNS загружены · '+feed.mapsPage+' из '+feed.mapsCount+'. ':'')+(feed.mapsError?'Обновить список DNS не удалось. ':'')+(feed.direct?'Карточки DNS недоступны ('+feed.direct+'). ':'')+(feed.priceChecked?'Цена по совпадению проверена '+fmt(feed.priceChecked)+'.':''))+tools+'<p>Данные '+link('https://pcstonks.com/catalog/','PCstonks')+' отражают наблюдения за ценами DNS на указанную дату. Товар может быть архивным, цена в твоём городе может отличаться. Без совпадения цена останется неизвестной.</p>'+build.ids.filter(Boolean).map(id=>'<div class="listrow"><div>'+link(parts[id].url,esc(parts[id].name))+note(esc(priceInfo(parts[id])))+(parts[id].refLink?link('https://pcstonks.com'+parts[id].refLink,'История цены'):'')+'</div><span class="cost">'+rub(parts[id].price)+'</span></div>').join('')+'<div class="listrow"><strong>'+sumLabel(build.ids)+'</strong><strong>'+totalPrice(build.ids)+'</strong></div><div class="cols">'+act('download',icon('Download')+'Скачать список со ссылками','secondary')+'</div>')
 }
 function refreshPrices(updated){
  if(updated){app.refreshScans?.(parts);updateScanUI()}
  if($('#feedtext')&&modal.open){let pos=modal.scrollTop;sources();modal.scrollTop=pos}
  if(!chosen&&!session){let pos=$('.partlist')?.scrollTop||0;panel();$('.partlist').scrollTop=pos}
  else if(chosen&&updated){
-  document.querySelectorAll('.option').forEach(el=>{let a=parts[el.dataset.item];if(a){el.querySelector('.cost').textContent=rub(a.price);el.querySelector('.itemtime').textContent=priceInfo(a)}})
+  document.querySelectorAll('.option').forEach(el=>{let a=parts[el.dataset.item];if(a){el.querySelector('.cost').textContent=(a.estimate?'≈ ':'')+rub(a.price);el.querySelector('.itemtime').textContent=priceInfo(a)}})
   browserList?.update();updatePictures(parts)
   const slot=$('#productPhoto')
   if(slot&&selectedItem&&pictureUrl(selectedItem)&&slot.querySelector('img')?.getAttribute('src')!==pictureUrl(selectedItem))slot.innerHTML=photoPanel(selectedItem)
  }
 }
 function help(){
- dialog('Как пользоваться','<h3>Выбор и примерка</h3><p>«Только совместимые» подбирает детали под текущий комплект. Сними переключатель, чтобы сравнить все товары. Открой «Проверка совместимости» над списком сборки для разбора ограничений. Выбери товар и нажми «На стол». Для тренировки с отдельной деталью выбери «Монтаж». «Примерка» показывает будущий ПК. Нажми «Начать сборку», чтобы установить детали вручную. Пробный запуск откроется после последнего этапа. Замена детали потребует повторной сборки.</p><h3>Поиск деталей</h3><p>«Готовые 3D» оставляет товары с индивидуальной геометрией или файлом GLB. «По фото» показывает геометрию по снимкам DNS. «Упрощённые» оставляет учебные модели по серии и характеристикам. Переключатель «По моделям» объединяет варианты одного изделия. Нажми на модель, чтобы сравнить варианты. Стрелки переключают модели, а «К списку моделей» возвращает к фильтрам. Вкладка «Все товары» показывает все позиции отдельно. При наличии фото DNS его можно увеличить кнопкой с лупой. Отметка над названием показывает, как построена модель. Нажми на неё для настройки 3D по фото. Для корпуса нажми «Кнопки и порты». Нажми «Примерка», затем значок питания рядом с масштабом. Значок ярлыка скроет подписи. Если есть вторая панель, нажми «Другая панель». У LANCOOL III RGB кнопка C меняет цвет, M переключает режимы. Для выключения подсветки вентиляторов удерживай M три секунды. Кнопка питания на модели переключает подсветку при осмотре и запускает проверку в мастерской. Значок глаза в мастерской и при примерке снимает боковину корпуса. Без фотографии отображается схематичная иконка. Вращай деталь в 3D, чтобы осмотреть её со всех сторон. Левой кнопкой вращай модель, правой перемещай, колесом меняй масштаб. «В корпусе» покажет примерку. «Образец» открывает отдельную модель такого же типа. Значок загрузки позволяет сохранить свою модель GLB для осмотра.</p><h3>Сборка</h3><p>«Выбрать» меняет проект. «Монтаж» запускает монтаж только этой детали и её подключений. Пока комплект неполный, недостающее оборудование временно даёт стенд. В проект оно не попадёт. Пока держишь деталь, колесо поворачивает её на 90°. Отпусти в исходной ориентации, совместив ключи. Чтобы пройти всё по порядку, открой «Сборка» с первого шага. В процессе можно заменить деталь и пропускать кабели или термопасту.</p><h3>Пробный запуск</h3><p>Мастерская допускает любые сочетания. В режиме сборки учитываются пройденные шаги. В мастерской запуск проверяет весь выбранный проект. В реальном ПК не пытайся вставить несовместимую деталь или включать непроверенную сборку.</p><p>Размеры, расположение портов и проводов в учебных моделях упрощены. Для реальной сборки проверь инструкции именно своих компонентов. Импорт GLB привязан к конкретному товару. Модель подгоняется по размерам схемы и может требовать другой ориентации. В упражнениях, а также для помпы и шлангов СЖО в корпусе остаётся учебная геометрия.</p>'+act('gallery','Библиотека 3D','secondary')+act('prices','Каталог и цены DNS','secondary'))
+ dialog('Как пользоваться','<p>В разделе «Готовые сборки» можно рассмотреть четыре ПК и менять любые детали. Кнопка «К своей сборке» вернёт сохранённую конфигурацию.</p><h3>Выбор и примерка</h3><p>«Только совместимые» подбирает детали под текущий комплект. Сними переключатель, чтобы сравнить все товары. Открой «Проверка совместимости» над списком сборки для разбора ограничений. Выбери товар и нажми «На стол». Для тренировки с отдельной деталью выбери «Монтаж». «Примерка» показывает будущий ПК. Нажми «Начать сборку», чтобы установить детали вручную. Пробный запуск откроется после последнего этапа. Замена детали потребует повторной сборки.</p><h3>Поиск деталей</h3><p>«Готовые 3D» оставляет товары с индивидуальной геометрией или файлом GLB. «По фото» показывает геометрию по снимкам DNS. «Упрощённые» оставляет учебные модели по серии и характеристикам. Переключатель «По моделям» объединяет варианты одного изделия. Нажми на модель, чтобы сравнить варианты. Стрелки переключают модели, а «К списку моделей» возвращает к фильтрам. Вкладка «Все товары» показывает все позиции отдельно. При наличии фото DNS его можно увеличить кнопкой с лупой. Отметка над названием показывает, как построена модель. Нажми на неё для настройки 3D по фото. Для корпуса нажми «Кнопки и порты». Нажми «Примерка», затем значок питания рядом с масштабом. Значок ярлыка скроет подписи. Если есть вторая панель, нажми «Другая панель». У LANCOOL III RGB кнопка C меняет цвет, M переключает режимы. Для выключения подсветки вентиляторов удерживай M три секунды. Кнопка питания на модели переключает подсветку при осмотре и запускает проверку в мастерской. Значок глаза в мастерской и при примерке снимает боковину корпуса. Без фотографии отображается схематичная иконка. Вращай деталь в 3D, чтобы осмотреть её со всех сторон. Левой кнопкой вращай модель, правой перемещай, колесом меняй масштаб. «В корпусе» покажет примерку. «Образец» открывает отдельную модель такого же типа. Значок загрузки позволяет сохранить свою модель GLB для осмотра.</p><h3>Сборка</h3><p>«Выбрать» меняет проект. «Монтаж» запускает монтаж только этой детали и её подключений. Пока комплект неполный, недостающее оборудование временно даёт стенд. В проект оно не попадёт. Пока держишь деталь, колесо поворачивает её на 90°. Отпусти в исходной ориентации, совместив ключи. Чтобы пройти всё по порядку, открой «Сборка» с первого шага. В процессе можно заменить деталь и пропускать кабели или термопасту.</p><h3>Пробный запуск</h3><p>Мастерская допускает любые сочетания. В режиме сборки учитываются пройденные шаги. В мастерской запуск проверяет весь выбранный проект. В реальном ПК не пытайся вставить несовместимую деталь или включать непроверенную сборку.</p><p>Размеры, расположение портов и проводов в учебных моделях упрощены. Для реальной сборки проверь инструкции именно своих компонентов. Импорт GLB привязан к конкретному товару. Модель подгоняется по размерам схемы и может требовать другой ориентации. В упражнениях, а также для помпы и шлангов СЖО в корпусе остаётся учебная геометрия.</p>'+act('gallery','Библиотека 3D','secondary')+act('prices','Каталог и цены DNS','secondary'))
 }
 function expand(){
  let full=$('#stage').classList.toggle('expanded')
@@ -666,7 +708,7 @@ function manualView(keep=false){
  updateStart()
  let {n,list,hint,ok,order,err}=session
  const step=list[n],p=session.trial?.p||data(),k=step.part,part=p[k.startsWith('ram')?'ram':k==='radiator'?'cooler':k],isScrew=step.kind==='screw',isPaste=step.kind==='paste',isCable=step.cable
- let title=part?.name||toolNames[k]||'Крестовая отвёртка'
+ let title=part?.name||step.cableName||toolNames[k]||'Крестовая отвёртка'
  let count=isScrew?step.points.length*(step.stagger?2:1):1,progressN=ok?1:order.length/count
  let action=step.route?'Проведи штекер через окно':isScrew?'Зажми винт или крути по часовой стрелке':isPaste?'Перетащи шприц и удерживай в центре':isCable?'Перетащи штекер в разъём':'Перетащи деталь на место'
  let index=String(n+1).padStart(2,'0')
@@ -752,6 +794,9 @@ document.addEventListener('click',e=>{
  case 'place':installFromCatalog(v,true);break
  case 'sync':sync(v);sources();break
  case 'refreshList':choose(chosen,true);break
+ case 'rigs':rigGallery();break
+ case 'rig':viewRig(+v);break
+ case 'restoreRig':if(restore){const mine=restore;restore=null;change(mine,{reset:true})}break
  case 'library':library();break
  case 'save':naming(true);break
  case 'rename':naming();break

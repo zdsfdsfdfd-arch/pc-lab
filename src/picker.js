@@ -3,7 +3,7 @@ import {pictureUrl} from './profile'
 import {natural,norm,products,models,variants} from './series'
 import {shapeText,filterRows,rowOf,modelGroups,sortProducts,brief,bySize,facets,fieldTitles,presets} from './grouping'
 const $=s=>document.querySelector(s)
-export const newFilters=()=>({compatible:true,q:'',brand:'',bucket:'',facet:'',sort:'ready',quality:'',priced:false,max:'',fit:false,grouped:true,more:false})
+export const newFilters=()=>({compatible:true,q:'',rotors:'',brand:'',bucket:'',facet:'',sort:'ready',quality:'',priced:false,max:'',fit:false,grouped:true,more:false})
 export function picker({k,state,arr,front=false,onMode,head,tool,icon,thumb,esc,act,link,note,rub,priceInfo,change,showHelp,preview,empty,shopSearch}){
  const side=$('#side'),all=k==='all',index=keys.indexOf(k)
  const current=byKey(arr)
@@ -51,9 +51,9 @@ export function picker({k,state,arr,front=false,onMode,head,tool,icon,thumb,esc,
   let name=a.name,spec=a.spec==='Из карты товаров DNS'?'':a.spec
   if(a.type==='case'&&!/белый|ч[её]рный|black|white/i.test(name))name+=a.white?' белый':a.url.includes('cernyj')?' чёрный':''
   if(a.type==='cpu'&&!/(?:OEM|BOX)\b/i.test(name))name+=' '+(a.full?.match(/\b(BOX|OEM)\b/i)?.[0]||'')
-  return '<div data-item="'+a.id+'" class="option '+(on?'chosen':'')+(selectedId===a.id?' examining':'')+'">'+act('peek:'+a.id,thumb(a.id,position<5)+'<div>'+(all&&!active?'<div class="itemclass">'+titles[a.type]+'</div>':'')+'<strong>'+esc(name)+'</strong>'+(spec?'<p title="'+esc(spec)+'">'+esc(spec)+'</p>':'')+'<div class="modelkind '+(ready?'done':'')+'">'+shapeText(a)+'</div>'+why(fit)+(article?'<div class="sku">'+esc(article)+'</div>':'')+'</div>'+icon('Rotate3d'),'row','title="Осмотреть в 3D"')+'<div class="price"><span class="cost">'+rub(a.price)+'</span>'+link(a.url,'DNS')+act('photo:'+a.id,icon('ZoomIn'),'photoLink','aria-label="Фото из DNS" title="Фото из DNS" '+(pictureUrl(a)?'':'hidden'))+act('set:'+a.id,on?icon('Check')+'Выбрано':'Выбрать',on?'chosenmark':'primary')+'</div><div class="sku itemtime">'+esc(priceInfo(a))+'</div></div>'
+  return '<div data-item="'+a.id+'" class="option '+(on?'chosen':'')+(selectedId===a.id?' examining':'')+'">'+act('peek:'+a.id,thumb(a.id,position<5)+'<div>'+(all&&!active?'<div class="itemclass">'+titles[a.type]+'</div>':'')+'<strong>'+esc(name)+'</strong>'+(spec?'<p title="'+esc(spec)+'">'+esc(spec)+'</p>':'')+'<div class="modelkind '+(ready?'done':'')+'">'+shapeText(a)+'</div>'+why(fit)+(article?'<div class="sku">'+esc(article)+'</div>':'')+'</div>'+icon('Rotate3d'),'row','title="Осмотреть в 3D"')+'<div class="price"><span class="cost">'+(a.estimate?'≈ ':'')+rub(a.price)+'</span>'+(a.makerUrl?link(a.makerUrl,'Сайт')+link(a.estimate?a.priceURL:a.url,a.estimate?'Цена':'DNS'):link(a.url,'DNS'))+act('photo:'+a.id,icon('ZoomIn'),'photoLink','aria-label="Фото из DNS" title="Фото из DNS" '+(pictureUrl(a)?'':'hidden'))+act('set:'+a.id,on?icon('Check')+'Выбрано':'Выбрать',on?'chosenmark':'primary')+'</div><div class="sku itemtime">'+esc(priceInfo(a))+'</div></div>'
  }
- function price(g){return (g.price&&g.items.length>1?'<small>от </small>':'')+rub(g.price||null)}
+ function price(g){return (g.price&&g.items.length>1?'<small>от </small>':'')+((g.items.some(x=>x.a.estimate&&x.a.price===g.price))?'≈ ':'')+rub(g.price||null)}
  function groupRow(g,i){
   let prev=groups[i-1],tag=(all?titles[g.type]+' · ':'')+g.series
   let section=state.sort==='std'&&!state.q&&(!prev||g.series!==prev.series||g.type!==prev.type)
@@ -121,6 +121,7 @@ export function picker({k,state,arr,front=false,onMode,head,tool,icon,thumb,esc,
   modeSwitch()+'<div class="quality" role="group" aria-label="Детализация 3D">'+[['','Все'],['ready','Готовые 3D'],['photo','По фото'],['simple','Упрощённые']].map(([v,t])=>'<button data-quality="'+v+'" aria-pressed="'+(state.quality===v)+'" title="'+(v==='ready'?'Отдельная конструкция для модели или файл GLB':v==='photo'?'Геометрия по снимку DNS с оценкой скрытых деталей':v?'Учебные формы по серии или характеристикам':'Все варианты')+'">'+t+'<small></small></button>').join('')+'</div>'+
   (buckets.length?'<div class="buckets" role="group" aria-label="'+esc(noun)+'">'+['',...buckets].map(v=>'<button data-bucket="'+v+'" aria-pressed="'+(state.bucket===v)+'">'+(v||'Все')+'</button>').join('')+'</div>':'')+
   '<div id="familyFilters" class="facets"></div>'+
+  (k==='gpu'?'<div id="rotors" class="buckets" aria-label="Вентиляторы видеокарты">'+[['','Любые'],['2','2 вентилятора'],['3','3 вентилятора']].map(([n,v])=>'<button data-fans="'+n+'" aria-pressed="'+(state.rotors===n)+'" class="'+(state.rotors===n?'active':'')+'">'+v+'</button>').join('')+'</div>':'')+
   '<div id="extras" class="filters" '+(!state.more?'hidden':'')+'><label class="fitchk"><input type="checkbox" id="priced" '+(state.priced?'checked':'')+'> Только с ценой</label><input type="number" id="maxprice" min="1" max="99999999" step="1" placeholder="До … ₽" aria-label="Максимальная цена" value="'+esc(state.max)+'"></div>'+
   (hasAio?'<label class="fitchk onlyAio" '+(all?'':'hidden')+'><input type="checkbox" id="fit" '+(state.fit?'checked':'')+'> Только СЖО</label>':'')+
   '<div class="modelStatus"><div class="viewTabs"><button id="groupMode" aria-pressed="'+state.grouped+'">'+icon('Layers')+'По моделям</button><button id="flatMode" aria-pressed="'+!state.grouped+'">Все товары</button></div>'+order(state.sort)+'</div>'+
@@ -131,6 +132,12 @@ export function picker({k,state,arr,front=false,onMode,head,tool,icon,thumb,esc,
   for(const el of side.querySelectorAll('[data-quality]'))el.onclick=()=>{
    state.quality=el.dataset.quality
    if(['ready','photo','simple'].includes(state.sort)&&state.quality){state.sort='std';$('#order').value='std'}
+   filters();render()
+  }
+  if($('#rotors'))$('#rotors').onclick=e=>{
+   const btn=e.target.closest('button');if(!btn)return
+   state.rotors=btn.dataset.fans
+   for(const b of $('#rotors').children){b.classList.toggle('active',b===btn);b.setAttribute('aria-pressed',String(b===btn))}
    filters();render()
   }
   $('#extraFilters').onclick=()=>{state.more=!state.more;$('#extras').hidden=!state.more;indicate()}
@@ -164,7 +171,7 @@ export function picker({k,state,arr,front=false,onMode,head,tool,icon,thumb,esc,
   $('#extraFilters').setAttribute('aria-expanded',String(state.more))
   $('#groupMode').setAttribute('aria-pressed',state.grouped);$('#flatMode').setAttribute('aria-pressed',!state.grouped)
   for(let b of side.querySelectorAll('[data-bucket]'))b.setAttribute('aria-pressed',String(b.dataset.bucket===state.bucket))
-  $('#clearSearch').hidden=!(state.max||state.priced||state.q||state.brand||state.facet||state.bucket||state.fit||state.quality||state.sort!=='ready')
+  $('#clearSearch').hidden=!(state.max||state.priced||state.q||state.rotors||state.brand||state.facet||state.bucket||state.fit||state.quality||state.sort!=='ready')
  }
  function render(restore=false){
   indicate()

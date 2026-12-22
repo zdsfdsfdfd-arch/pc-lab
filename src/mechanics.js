@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {graphics,supply,record,storage,processorSize,memorySize,measurePart} from './hardware'
+import {graphics,gpuPorts,supply,record,storage,processorSize,memorySize,measurePart} from './hardware'
 const PI=Math.PI,Q=PI/2,tau=2*PI
 const dark=0x14171c,black=0x080a0e,al=0xb5bbc3,gun=0x3e444b,gold=0xd3a154
 export function machine({group,box,plane,circ,torus,wire,label,mesh,screw,vent,rotor,light,rgbLine}){
@@ -25,7 +25,7 @@ export function machine({group,box,plane,circ,torus,wire,label,mesh,screw,vent,r
   const {dims:[L,H,D],fans,white:w,brand,label:title,finish:m,io,blower,low}=graphics(a)
   const top=16,base=top-D,mid=top-D/2
   const off=L/2,high=H/2
-  const steel=m==='s'||m==='g',accent=m==='r'?0xb53026:m==='o'?0xbd8f50:m==='i'||m==='v'?0x846bbd:steel?0x8a939e:w?0xced5dd:0x414853
+  const steel=m==='s'||m==='g',accent=m==='r'?0xb53026:m==='o'?0xbd8f50:m==='v'?0x909597:m==='i'?0x846bbd:steel?0x8a939e:w?0xced5dd:0x414853
   const col=w?0xe7e8ec:m==='s'?0x9ea3ac:m==='g'?0x434952:0x22252b
   const trim=w?0xbfc8cf:steel?0x363b45:0x333943
   const cover=group(p,0,base,0);cover.rotation.x=Q
@@ -51,9 +51,9 @@ export function machine({group,box,plane,circ,torus,wire,label,mesh,screw,vent,r
    const rim=group(cover,x,y,-5.3)
    torus(rim,black,0,0,-2,r-.5,1.55)
    torus(rim,trim,0,0,0,r+.65,1)
-   wheel(rim,0,0,-1.6,dia-2,{num:blower?21:/GIGABYTE/.test(brand)?11:9,offset:i*.36,mode:m==='i'?mode:-1,w,brand})
+   wheel(rim,0,0,-1.6,dia-2,{num:blower?21:/GIGABYTE/.test(brand)?11:9,offset:i*.36,mode:m==='i'&&!a.rtx?mode:-1,w,brand})
    torus(rim,w?0xc5c6c7:0x515861,0,0,3.35,dia*.116,.52)
-   if(m==='v'||m==='o'||m==='i')torus(rim,mode>=0&&m!=='o'?light(0x8fbcfc):accent,0,0,.5,r+1.25,.71)
+   if(!a.rtx&&(m==='o'||m==='i'||m==='v'))torus(rim,mode>=0&&m!=='o'?light(0x8fbcfc):accent,0,0,.5,r+1.25,.71)
   }
   if(!qty){
    for(let i=0;i<L-11;i+=4)box(cover,gun,i-off+6,0,-3.2,1.7,H-10,6)
@@ -100,11 +100,17 @@ export function machine({group,box,plane,circ,torus,wire,label,mesh,screw,vent,r
   box(side,col,-L*.12,0,0,L*.7,D*.54,2,1.1)
   label(side,brand,-L*.342,0,1.1,L*.166,Math.min(10,D*.26),w?'#1d1f21':'#e3e8e9')
   label(side,title,-L*.03,0,1.2,L*.33,Math.min(12,D*.28),w?'#111719':'#f1f6fb')
-  box(side,accent,-L*.23,-D*.21,1.3,L*.41,1.15,.9)
+  box(side,m==='i'&&mode>=0?light(0x9bbdfc):accent,-L*.23,-D*.21,1.3,L*.41,1.15,.9)
+  if(a.rtx&&m==='i')for(let i=-1;i<=1;i++){
+   for(const s of [-1,1])box(cover,mode>=0?light(0x9ebcfc):trim,i*5,s*(high-9),-4.6,2.1,9,1.5).rotation.z=-.5
+  }
   if(a.pins!=='нет'&&!low){
-   const count=/16/.test(a.pins||'')?6:4
-   box(side,black,L*.328,3,0,count*4.1+3,11,3,1.5)
-   for(let i=0;i<count;i++)for(let j=0;j<2;j++)box(side,gun,L*.328+(i-(count-1)/2)*4,1+4*j,1.8,2.9,2.9,1)
+   for(const {pins,dx} of gpuPorts(a)){
+    const count=pins===16?6:pins/2,xx=L*.328+dx
+    box(side,black,xx,3,0,count*4.1+3,11,3,1.5)
+    for(let i=0;i<count;i++)for(let j=0;j<2;j++)box(side,gun,xx+(i-(count-1)/2)*4,1+4*j,1.8,2.9,2.9,1)
+    if(pins===16)box(side,gun,xx,9,0,12,2,3)
+   }
   }
   const rail=group(p,-off,mid,0);rail.rotation.y=-Q
   box(rail,0x959ba1,0,0,0,H-4,D+2,2,1)

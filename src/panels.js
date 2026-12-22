@@ -145,7 +145,7 @@ export function panelKit({group,box,circ,torus,mesh,plane,label,light,screw}){
   for(const x of [-57,57])for(const y of [-111,111])screw(rear,x,y,2,2.9)
   // Central divider, riser and front SFX carrier remain when covers are off.
   box(p,inner,-57,-22,0,196,178,5,.62)
-  for(let x of [-147,10])for(let y of [52,-104])circ(p,0xb59b61,x,y,4.1,2.46,3.6,Q,0,6)
+  for(const [dx,dy] of o.seating)circ(p,0xb59b61,o.left+dx,o.top-dy,5.7,2.46,6.4,Q,0,6)
   for(const x of [28,134])box(p,inner,x,-18,8,7,167,7,.72)
   for(const y of [63,-99])box(p,inner,81,y,27,106,5.5,45,.7)
   box(p,0x212127,-82,-106,-27,128,9,14,1.5)

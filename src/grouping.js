@@ -35,6 +35,7 @@ export function filterRows(rows,state){
  const terms=fastQuery(q)
  return rows.filter(({a,m,ready,photo})=>{
   if(state.quality==='ready'&&!ready||state.quality==='photo'&&!photo||state.quality==='simple'&&(ready||photo))return false
+  if(state.rotors&&a.fans!==+state.rotors)return false
   if(fit&&!a.aio||max&&(!a.price||a.price>+max)||priced&&!a.price)return false
   if(brand&&brand!==m.brand||facet&&facet!==m.facet||bucket&&m.bucket!==bucket)return false
   return !terms.length||terms.every(t=>m.search.includes(t)||norm(titles[a.type]).includes(t))

@@ -126,6 +126,6 @@ export function chassis(a,pic,r){
 export function envelope(shape){
  const v=shape.style.build
  const [width,height,depth]=v.dims
- const unit=v.family==='a4'?244/170:Math.max(1,356/width,(v.mini?356:411)/height,178/depth)
+ const unit=v.family==='a4'?1:Math.max(1,356/width,(v.mini?356:411)/height,178/depth)
  return [width,height,depth].map(n=>Math.round(n*unit*10)/10)
 }

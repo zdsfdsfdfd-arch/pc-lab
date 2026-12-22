@@ -6,6 +6,7 @@ import more from './more.json'
 import {applyClearances} from './catalogGeometry'
 import additional from './additional.json'
 import liquid from './aio.json'
+import rtx from './rtx.json'
 export const titles={case:'Корпус',board:'Материнская плата',cpu:'Процессор',cooler:'Охлаждение',ram:'Оперативная память',gpu:'Видеокарта',ssd:'SSD-накопитель',psu:'Блок питания',paste:'Термопаста',disk:'Диск SATA',fan:'Вентилятор корпуса'}
 export const keys=Object.keys(titles)
 export const info={
@@ -62,9 +63,10 @@ card('35_0','Sapphire RX 9060 XT Pulse OC','RADEON','16 ГБ GDDR6',240,450,'SAP
 card('42_0','Gigabyte RTX 5070 Windforce OC','GEFORCE RTX','12 ГБ GDDR7',282,750,'GIGABYTE')
 for(const [id,gb] of [['34_0',1000],['38_0',500],['31_0',2000]]) item('ssd',id,'Kingston NV3 '+(gb===500?'500 ГБ':gb/1000+' ТБ'),'M.2 2280 · PCIe 4.0 ×4 · NVMe',{gb})
 for(const [id,name,watt,cert] of [['30_0','MSI MAG A650BN',650,'Bronze'],['32_0','DeepCool PK550D',550,'Bronze'],['36_0','MSI MAG A750GL PCIe5',750,'Gold'],['37_0','DeepCool PF450',450,'Standard']]) item('psu',id,name+' '+watt+' Вт',watt+' Вт · ATX · 80 PLUS '+cert,{watt,cert})
-import {updateHardware,record,motherboard} from './hardware'
+import {graphics,updateHardware,record,motherboard} from './hardware'
 import {setFitProfile,positionFor,radiatorFit,clearanceWarnings} from './fit'
 import {isA4} from './chassis'
+import {liquidDesign} from './liquid'
 export function dimensions(a){
  updateHardware(a)
  if(a.type==='case'){applyClearances(a);setFitProfile(a)}
@@ -104,6 +106,20 @@ for(let a of Object.values(parts)){
   a.unknownSize=false
  }
 }
+// Keep the original IDs for exact SKU matches so saved machines still load.
+const skuKey=s=>s?.toUpperCase().replace(/[^A-Z0-9]/g,'')
+const stock=new Map(catalog.gpu.filter(a=>a.sku).map(a=>[skuKey(a.sku),a]))
+for(const v of rtx.cards){
+ const old=stock.get(skuKey(v.sku)),ref=rtx.prices[v.slug]
+ const a=old||{type:'gpu',id:'rtx'+skuKey(v.sku).toLowerCase(),name:v.brand+' GeForce RTX '+v.name,sku:v.sku,url:v.url}
+ const pins=v.plugs.map(n=>n+' pin').join(' + ')||'нет'
+ Object.assign(a,{brand:v.brand,rtx:v.slug,makerUrl:v.url,white:/AERO|WHITE/.test(v.name),label:'GEFORCE RTX',
+  dim3:v.dims,length:v.dims[0],power:v.watt,fans:v.fans,plugs:v.plugs,pins,ref:false,
+  spec:v.ram+' ГБ '+v.type+' · '+v.fans+' вентилятора · '+v.dims.join(' × ')+' мм · БП от '+v.watt+' Вт · '+(v.plugs.length?pins:'без доп. питания')})
+ if(!a.full)a.full='Видеокарта '+a.name
+ if(!a.price)Object.assign(a,{price:ref.price,estimate:true,priceURL:ref.source})
+ if(!old)storeExtra(a)
+}
 for(let a of [...catalog.board,...catalog.gpu,...catalog.ssd,...catalog.psu,...catalog.fan,...catalog.cooler,...catalog.cpu])dimensions(a)
 for(let a of catalog.case)dimensions(a)
 for(const a of catalog.cooler)if(a.aio){
@@ -129,6 +145,11 @@ for(const a of catalog.cooler)if(a.aio){
 }
 for(let a of catalog.cooler)if(!a.sockets)a.sockets=a.old?['AM4','LGA 1700','LGA 1851']:['AM4','AM5','LGA 1700','LGA 1851']
 export const defaultSet=keys.map((k,i)=>i>=8?null:catalog[k][0].id)
+export function gpuClearance({case:c,psu:s,cooler:h}){
+ if(c?.atxPower&&form(s)==='ATX')return 230
+ if(h?.aio&&h.front&&c?.limit)return c.gpuWithRadiator||c.limit-liquidDesign(h).depth
+ return c?.limit
+}
 export function uncertain(p){
  const list=[]
  if(p.case?.itxOnly&&p.board&&!form(p.board))list.push('формат платы — требуется Mini-ITX')
@@ -170,8 +191,12 @@ export function check(p){
   errors.push({...issue,a:issue.gpu?'gpu':'cooler',b:'case',mount:true,why:issue.why+(alt?' Перенеси радиатор '+(h.front?'наверх.':'на переднюю панель.'):'')})
  }
  if(h&&!h.aio&&c?.high&&h.height>c.high)err('cooler','case','Высота кулера '+h.height+' мм, до крышки только '+c.high+' мм. Боковина не закроется.')
- const gpuLimit=c?.atxPower&&form(s)==='ATX'?230:h?.aio&&h.front&&c?.gpuWithRadiator?c.gpuWithRadiator:c?.limit
+ const gpuLimit=gpuClearance(p)
  if(!issue?.gpu&&g&&gpuLimit&&g.length>gpuLimit)err('gpu','case','Длина видеокарты '+g.length+' мм, в этой конфигурации доступно '+gpuLimit+' мм. '+(h?.aio&&h.front&&c.gpuWithRadiator?'Место занял передний радиатор. Примерь верхнее крепление или выбери более короткую карту.':c.atxPower&&form(s)==='ATX'?'Место занимает блок ATX. С блоком SFX доступно до 305 мм.':'Карта упрётся в переднюю панель.'))
+ if(c?.a4h2o&&g&&graphics(g).exact){
+  const [,height,depth]=graphics(g).dims
+  if(depth>60||height>150)err('gpu','case','Для A4-H2O отведено три слота под карту. Размер по высоте и толщине '+height+' × '+depth+' мм превышает расчётный предел 150 × 60 мм.')
+ }
  if(g&&s?.watt&&g.power>s.watt)err('psu','gpu','Ориентир для этой видеокарты — от '+g.power+' Вт. Сейчас выбран блок на '+s.watt+' Вт.')
  return errors
 }
@@ -199,7 +224,7 @@ export function fix(arr,keep){
  const candidates={}
  for(let k of keys){
   if(!old[k]||keep===k||k==='ssd'||k==='paste'){candidates[k]=[old[k]];continue}
-  const sig=a=>JSON.stringify([a.socket,a.mem,a.atx,a.mini,a.high,a.limit,a.height,a.sockets,a.power,a.length,a.watt,a.itxOnly,a.atxPower,a.gpuWithRadiator,a.mm,a.front,a.mounts,a.count,form(a)])
+  const sig=a=>JSON.stringify([a.socket,a.mem,a.atx,a.mini,a.high,a.limit,a.height,a.sockets,a.power,a.length,a.type==='gpu'&&graphics(a).exact?graphics(a).dims.slice(1):null,a.watt,a.itxOnly,a.atxPower,a.gpuWithRadiator,a.mm,a.front,a.mounts,a.count,form(a)])
   let seen=new Set()
   candidates[k]=catalog[k].slice().sort((a,b)=>cost(a)-cost(b)).filter(a=>{let id=sig(a);if(seen.has(id))return false;seen.add(id);return true})
  }
@@ -208,6 +233,7 @@ export function fix(arr,keep){
   if(cost(c)>=best)continue
   let graphics,scoreG=Infinity
   for(let g of candidates.gpu){
+   if(c?.a4h2o&&g&&graphics(g).exact&&(graphics(g).dims[1]>150||graphics(g).dims[2]>60))continue
    if(cost(g)>=scoreG)continue
    if(g&&c?.limit&&g.length>c.limit)continue
    let ps=candidates.psu.find(s=>(!s||!c?.itxOnly||form(s)==='SFX'||c.atxPower&&form(s)==='ATX'&&!(g?.length>230))&&(!g||!s||s.watt>=g.power))
