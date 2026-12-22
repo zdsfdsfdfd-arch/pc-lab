@@ -556,12 +556,41 @@ body.showAir #controls,body.showAir #tip,body.showAir #hud .airButton,body.showA
  #modal.airReport .body{padding:8px 16px 20px}
  #modal.airReport .readouts{margin-top:10px}.graphBox svg{max-height:97px}
 }
+.moneyPick{display:flex;flex-shrink:0;position:relative}
+.moneyPick select{font:600 12px/1 "Onest Variable",system-ui;color:#ffe1bd;background:#2d2d2c;border:1px solid #54493d;border-radius:9px;padding:8px 23px 8px 10px;appearance:none;cursor:pointer;min-width:0;height:38px}
+.moneyPick:after{content:"";position:absolute;right:10px;top:44%;border:solid #f8b275;border-width:0 1.5px 1.5px 0;width:5px;height:5px;transform:translateY(-50%) rotate(45deg);pointer-events:none}
+.moneyPick select:is(:hover,:focus-visible){border-color:#ffb36c}
+body[data-money=UZS] :is(.cost,.mCost,.total,.rigBottom b){font-variant-numeric:tabular-nums;letter-spacing:-.4px;white-space:nowrap}
+body[data-money=UZS] :is(.part .cost,.mCost){font-size:12px}
+body[data-money=UZS] .footline .total{font-size:clamp(15px,1.4vw,22px)}
+body[data-money=UZS] .rigBottom{flex-wrap:wrap}
+.mountCheck{font-size:12px;font-weight:500;display:flex;align-items:center;gap:6px;color:#a8dfbb;line-height:1.45;margin-top:8px}
+.mountCheck.problem,.geometryDetails p{color:#ffc58a}
+.mountCheck .ico{flex:none;width:15px;height:15px}
+.geometryDetails{padding:12px 15px;border:1px solid #43474a;background:#24282a;border-radius:11px;margin-block:12px}
+.geometryDetails h3{margin-top:0}
+.geometryDetails p.small{font-size:12px;color:#c7cacc;margin-bottom:0}
+@media(max-width:1400px){header .actions .actionRef span{display:none}header .actions .actionRef{padding-inline:9px}}
+@media(max-width:1230px){header .actions .rigButton span{display:none}header .actions .rigButton{padding-inline:9px}}
+@media(max-width:1080px){header .actions .outline span{display:none}header .actions .outline{padding-inline:8px}header .actions{gap:6px}}
+@media(max-width:890px){header{display:flex;justify-content:space-between;gap:8px}header .actions{gap:4px}}
+@media(max-width:750px){header .brand{display:none}header .actions .outline{padding-inline:6px}}
+@media(max-width:520px){
+ .moneyPick select{font-size:11px;height:31px;padding:4px 15px 4px 5px}
+ .moneyPick:after{right:6px;width:4px;height:4px}
+ header .actions .outline{padding-inline:3px}
+ header .actions{gap:2px}
+ header .actions [data-act=help]{display:none}
+ body[data-money=UZS] :is(.part .cost,.mCost){font-size:11px}
+ body[data-money=UZS] :is(.part,.modelRow){gap:6px}
+}
+@media(max-width:365px){header{padding-inline:6px;gap:2px}header .actions{gap:0}header nav{gap:6px}header nav button{font-size:11px}}
 </style></head><body><header>
  <button class="brand" data-act="design" aria-label="PC Lab. Мастерская">
  <svg viewBox="0 0 36 38" width="36" height="38" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linejoin="round"><path d="M18 2 33 10.5 18 19 3 10.5Z M3 10.5V27L18 36 33 27V10.5M18 19V36"/><path d="m10.5 15v7.6l7.5 4.5 7.5-4.5V15" stroke-width="2.8"/></svg>
  <span>PC<span>Lab</span></span></button>
  <nav><button data-act="design" id="design" class="active"><i data-i="Box"></i>Мастерская</button><button data-act="manual" id="manual"><i data-i="Wrench"></i>Сборка</button><button data-act="boot" id="boot"><i data-i="Power"></i><span>Пробный запуск</span></button></nav>
- <div class="actions"><button data-act="rigs" class="outline rigButton" title="Готовые сборки" aria-label="Готовые сборки"><i data-i="PcCase"></i><span>Готовые сборки</span></button><button class="outline actionRef" data-act="gallery" aria-label="Библиотека 3D" title="Библиотека 3D"><i data-i="Boxes"></i><span>3D-модели</span></button><button data-act="library" class="outline"><i data-i="FolderOpen"></i><span>Мои сборки</span></button><button data-act="help" class="icon" aria-label="Помощь" title="Как пользоваться"><i data-i="CircleHelp"></i></button></div>
+ <div class="actions"><label class="moneyPick"><select id="currency" aria-label="Валюта цен"><option value="RUB">RUB</option><option value="USD">USD</option><option value="UZS">UZS</option></select></label><button data-act="rigs" class="outline rigButton" title="Готовые сборки" aria-label="Готовые сборки"><i data-i="PcCase"></i><span>Готовые сборки</span></button><button class="outline actionRef" data-act="gallery" aria-label="Библиотека 3D" title="Библиотека 3D"><i data-i="Boxes"></i><span>3D-модели</span></button><button data-act="library" class="outline"><i data-i="FolderOpen"></i><span>Мои сборки</span></button><button data-act="help" class="icon" aria-label="Помощь" title="Как пользоваться"><i data-i="CircleHelp"></i></button></div>
 </header>
 <main>
  <section id="stage" aria-label="Модель компьютера">
@@ -588,7 +617,7 @@ body.showAir #controls,body.showAir #tip,body.showAir #hud .airButton,body.showA
 </main>
 <input id="modelInput" type="file" accept=".glb" hidden><dialog id="modal"></dialog>
 <div id="toast" role="status"></div>
-<div id="siteStart" style="position:fixed;inset:0;background:#191b1c;display:grid;place-content:center;text-align:center;z-index:5000"><strong style="font-size:30px;color:white">PC <span style="color:#ffa75e">Lab</span></strong><p id="siteHint" style="color:#c3c9cb;max-width:360px;padding:14px">Открываем мастерскую…</p><noscript>Для работы нужен JavaScript.</noscript></div><script defer src="./lab.js?v=c155c471853d" onerror="document.getElementById('siteHint').textContent='Не удалось загрузить мастерскую. Проверь соединение и обнови страницу.'"></script><!--The MIT License
+<div id="siteStart" style="position:fixed;inset:0;background:#191b1c;display:grid;place-content:center;text-align:center;z-index:5000"><strong style="font-size:30px;color:white">PC <span style="color:#ffa75e">Lab</span></strong><p id="siteHint" style="color:#c3c9cb;max-width:360px;padding:14px">Открываем мастерскую…</p><noscript>Для работы нужен JavaScript.</noscript></div><script defer src="./lab.js?v=b444d7a8583b" onerror="document.getElementById('siteHint').textContent='Не удалось загрузить мастерскую. Проверь соединение и обнови страницу.'"></script><!--The MIT License
 
 Copyright © 2010-2025 three.js authors
 
