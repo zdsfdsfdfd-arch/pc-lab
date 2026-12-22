@@ -1,3 +1,4 @@
+import {punch,rearHoles} from './rear'
 import * as T from 'three'
 const Q=Math.PI/2
 function bevel(points,depth,edge=.18){
@@ -132,10 +133,12 @@ export function panelKit({group,box,circ,torus,mesh,plane,label,light,screw}){
    }
   }
   const rear=group(p,-162,0,0);rear.rotation.y=-Q
-  box(rear,inner,0,0,0,136,235,2,1)
+  punch(box,rear,inner,136,235,0,2,rearHoles(o))
   grill(rear,0,89,1.43,121,36,'holes',tone,4.4)
-  box(rear,cavity,29.2,-20,1.3,46,161,1.24,1)
+  if(!o.hasBoard)box(rear,cavity,29.2,-20,1.3,46,161,1.24,1)
+  if(o.hasGPU)for(const [,y,z] of o.gpuBolts){box(rear,inner,z,y,1,16,10,2);screw(rear,z,y,2,2.8)}
   for(const v of [-1,0,1]){
+   if(o.hasGPU&&1-v<o.rear.count)continue
    box(rear,shadow,-35+v*19,-27,1.46,17.7,137,2,.67)
    skin(rear,-35+v*19,-27,2.56,16.4,133,'slots',tone,4)
    screw(rear,-35+v*19,48,2,2.76)
@@ -145,7 +148,7 @@ export function panelKit({group,box,circ,torus,mesh,plane,label,light,screw}){
   for(const x of [-57,57])for(const y of [-111,111])screw(rear,x,y,2,2.9)
   // Central divider, riser and front SFX carrier remain when covers are off.
   box(p,inner,-57,-22,0,196,178,5,.62)
-  for(const [dx,dy] of o.seating)circ(p,0xb59b61,o.left+dx,o.top-dy,5.7,2.46,6.4,Q,0,6)
+  for(const [dx,dy] of o.seating)circ(p,0xb59b61,o.left+dx,o.top-dy,3.68,2.46,2.5,Q,0,6)
   for(const x of [28,134])box(p,inner,x,-18,8,7,167,7,.72)
   for(const y of [63,-99])box(p,inner,81,y,27,106,5.5,45,.7)
   box(p,0x212127,-82,-106,-27,128,9,14,1.5)

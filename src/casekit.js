@@ -225,7 +225,7 @@ export function caseTools({group,box,circ,torus,plane,light,mesh,label,tex,vent,
    }
   }
   const blades=mesh(a,once('blades'+[num,mode,w],()=>impeller(num,mode,w)),mode<0?colored:illuminated,0,0,0)
-  blades.rotation.z=offset
+  blades.userData.rotor=true;blades.rotation.z=offset
   if(mode>=0){
    for(const rad of rim?[54.6,14.8]:[14.8]){
     const ring=mesh(a,once('neon'+[mode,rad<20],()=>lightRing(mode,rad<20)),illuminated,0,0,rad<20?6.8:4)

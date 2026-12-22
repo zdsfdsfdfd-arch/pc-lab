@@ -1,11 +1,12 @@
 {
   "name": "pc-lab",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Тренажёр сборки компьютера с интерактивными комплектующими в 3D",
   "scripts": {
     "build": "node src/build.cjs",
     "test": "node tests/check.cjs",
-    "test:ui": "node tests/browser.cjs"
+    "test:ui": "node tests/browser.cjs",
+    "test:3d": "node tests/orbit.cjs rig && node tests/orbit.cjs ready all"
   },
   "type": "commonjs",
   "dependencies": {

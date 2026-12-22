@@ -112,10 +112,10 @@ export function machine({group,box,plane,circ,torus,wire,label,mesh,screw,vent,r
     if(pins===16)box(side,gun,xx,9,0,12,2,3)
    }
   }
-  const rail=group(p,-off,mid,0);rail.rotation.y=-Q
-  box(rail,0x959ba1,0,0,0,H-4,D+2,2,1)
+  const span=Math.min(119,H-4),rail=group(p,-off,mid,-high+2+span/2);rail.rotation.y=-Q
+  box(rail,0x959ba1,0,0,0,span,D+2,2,1)
   const sockets=io||(low?'HV':'DDDH')
-  const step=Math.min(24,(H-12)/sockets.length)
+  const step=Math.min(24,(span-8)/sockets.length)
   for(const [i,id] of [...sockets].entries()){
    const x=(i-(sockets.length-1)/2)*step,hdmi=id==='H',width=Math.min(step-2,hdmi?15:id==='D'?17:23)
    box(rail,al,x,4,1.8,width+1.4,7.9,2.7,.8)
@@ -123,9 +123,9 @@ export function machine({group,box,plane,circ,torus,wire,label,mesh,screw,vent,r
    box(rail,hdmi?gun:0x59626c,x,4,3.72,width-3,.93,.41)
    for(let a=-4;a<=4;a++)box(rail,gold,x+a,4.39,4,.35,.37,.16)
   }
-  if(D>=31)for(let i=0;i<Math.floor((H-16)/5);i++)box(rail,black,-high+9+i*5,-8,1.13,2.61,Math.min(D-24,16),.41).rotation.z=-.36
+  if(D>=31)for(let i=0;i<Math.floor((span-12)/5);i++)box(rail,black,-span/2+7+i*5,-8,1.13,2.61,Math.min(D-24,16),.41).rotation.z=-.36
  }
- function powerSupply(p,a){
+ function powerSupply(p,a,loose){
   const {dims:[D,W,H],modular,fan:f,form}=supply(a)
   const w=!!a.white,col=w?0xe2e3e7:0x24272c,trim=w?0xbdbfc1:0x393d41
   const brand=a.brand||a.name.split(' ')[0],watts=a.watt?a.watt+'W':form
@@ -185,8 +185,8 @@ export function machine({group,box,plane,circ,torus,wire,label,mesh,screw,vent,r
    const r=H>55?12:7
    torus(sockets,black,W*.28,0,1,r,2.1)
    circ(sockets,black,W*.28,0,1,r,1)
-   for(let j=-2;j<=2;j++)wire(sockets,j%2?gun:dark,[[W*.28+j*3,0,1],[W*.28+j*3,-5,11],[-W*.05+j*4,0,14],[-W*.18+j*4,H*.18,9]],1.8)
-   box(sockets,dark,W*.06,-1,14,3,10,9,.6)
+   if(loose)for(let j=-2;j<=2;j++)wire(sockets,j%2?gun:dark,[[W*.28+j*3,0,1],[W*.28+j*3,-5,11],[-W*.05+j*4,0,14],[-W*.18+j*4,H*.18,9]],1.8)
+   if(loose)box(sockets,dark,W*.06,-1,14,3,10,9,.6)
   }
   const top=group(p,0,H/2+.4,0);top.rotation.x=-Q
   box(top,trim,0,0,0,D*.8,W*.78,.6)

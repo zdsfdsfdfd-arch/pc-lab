@@ -1,3 +1,5 @@
+import {socketMount} from './mounts'
+import {thermalPanel} from './thermal'
 import rigs from './rigs.json'
 import rigPhotos from './rigthumbs.json'
 import {graphics,measurePart,gpuPorts} from './hardware'
@@ -46,7 +48,16 @@ const persist=()=>{try{localStorage.setItem(key,JSON.stringify({current:build,re
 const copy=x=>JSON.parse(JSON.stringify(x))
 const data=()=>{let p=byKey(build.ids);if(p.cooler?.aio)p.cooler={...p.cooler,front:!!build.front};return p},missing=()=>keys.slice(0,8).filter((k,i)=>!build.ids[i]),errors=()=>check(data())
 function toast(text){clearTimeout(toastTimer);$('#toast').textContent=text;$('#toast').classList.add('show');toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),3000)}
+function endAir(){
+ if(!modal.classList.contains('airReport'))return
+ app.stopAir?.()
+ modal.classList.remove('airReport')
+ document.body.classList.remove('showAir')
+ if(modal.open)modal.close()
+}
+modal.addEventListener('close',()=>{if(!modal.open)endAir()})
 function dialog(title,content){
+ endAir()
  modal.innerHTML='<div class="dhead"><h2>'+title+'</h2>'+tool('dismiss','X','Закрыть')+'</div><div class="body">'+content+'</div>'
  if(!modal.open)modal.showModal()
  modal.scrollTop=0
@@ -74,7 +85,7 @@ function overview(){
   return
  }
  let [ic,msg,cls]=status()
- hud.innerHTML='<div class="rowname"><h1>'+esc(build.name)+'</h1>'+tool('rename','Pencil','Изменить название')+'</div>'+act(bootReady()?'check':'manual',icon(ic)+msg+icon('ChevronRight'),'health '+cls)+backToBuild()
+ hud.innerHTML='<div class="rowname"><h1>'+esc(build.name)+'</h1>'+tool('rename','Pencil','Изменить название')+'</div>'+act(bootReady()?'check':'manual',icon(ic)+msg+icon('ChevronRight'),'health '+cls)+(!spread&&!missing().length&&!physicalProblem(data())&&app.webgl?act('air',icon('Fan')+'Обдув','airButton','aria-label="Схема обдува"'):'')+(!spread&&app.webgl&&data().board&&data().cpu&&data().cooler?act('mountView',icon('Wrench')+'Крепление','airButton'):'')+backToBuild()
 }
 let openPanel=false,previewPanel=false
 function lidButton(preview=false){
@@ -111,6 +122,7 @@ function shopSearch(k){
  return 'https://www.dns-shop.ru/search/?q='+encodeURIComponent(q)
 }
 function choose(k,keep=false){
+ endAir()
  if(session)return
  if(!keys.includes(k))k='all'
  side.classList.remove('overviewPanel')
@@ -196,6 +208,7 @@ const app=scene((type,id)=>{
  if(desk&&data()[id])pickModel(data()[id],true)
 })
 function show(opt={}){
+ endAir()
  browserList=null
  endManual()
  lesson=null;chosen='';palette=false;selectedItem=null;assetVersion++;inspecting=false
@@ -209,7 +222,7 @@ function show(opt={}){
   if(p.cooler&&p.board&&p.cpu)visible.push('cpufan')
   if(p.board&&p.psu&&p.case)visible.push('atx','eps')
   if(p.disk){visible.push('sata','satapwr')}
-  if(p.board&&p.case){const ports=design(p.case,scanOf(p.case)).switches;visible.push('panel',...['audio','usb2','usb','typec'].filter(key=>ports.includes(key)));if(p.fan||p.case.total!==null&&p.case.total!==0)visible.push('sysfan')}
+  if(p.board&&p.case){const ports=design(p.case,scanOf(p.case)).switches;visible.push('panel',...['audio','usb2','usb','typec'].filter(key=>ports.includes(key)));if(p.fan||design(p.case,scanOf(p.case)).rear)visible.push('sysfan')}
   if(p.gpu&&p.gpu.pins!=='нет'&&p.psu&&p.case)visible.push(...gpuPorts(p.gpu).map(t=>t.id))
  }
  app.build(p,{stage:desk?'desk':'normal',mode:build.mode,spread,labels,openPanel:openPanel&&!spread,visible:visible.filter(k=>!(build.omitted||[]).includes(k)),...opt})
@@ -494,6 +507,32 @@ function cancelChoose(){
  show();if(prev)manual()
 }
 
+function inspectMount(){
+ const p=data()
+ if(!p.cpu||!p.board||!p.cooler)return
+ const m=socketMount(p.board.socket)
+ hud.innerHTML='<div class="learnhud" id="mountView">'+icon('Wrench')+'Крепление · '+esc(m.socket)+'</div><h1>'+m.pitch.join(' × ')+' мм</h1><div class="pspec">Между центрами отверстий. '+(p.cooler.aio?'Корпус помпы скрыт.':'Радиатор скрыт.')+'</div>'
+ toolbar.innerHTML='<div id="toolbar">'+act('spin',icon('RotateCw'),'','title="Автовращение" aria-label="Автовращение" id="spin"')+act('design',icon('ArrowLeft')+'К сборке','active')+'</div>'
+ tip.innerHTML='Поверни плату, чтобы увидеть опорную пластину сзади'
+ app.build(p,{stage:'close',service:true,visible:['board','cpu','cooler','ram']})
+}
+function airflowReport(report=''){
+ const p=data()
+ if(!app.webgl||missing().length||physicalProblem(p)||session)return
+ endAir()
+ desk=spread=false;openPanel=true
+ show({keep:!report})
+ if(modal.open)modal.close()
+ document.body.classList.add('showAir')
+ modal.classList.add('airReport')
+ const header=report?'Пробный запуск':'Схема обдува'
+ modal.innerHTML='<div class="dhead"><h2>'+header+'</h2>'+tool('dismiss','X','Закрыть')+'</div><div class="body">'+
+  (report?'<div class="postBadge">'+icon('Check')+' Самопроверка завершена</div>':'')+
+  thermalPanel()+report+(!report?act('dismiss','Вернуться к деталям','secondary airDone'):'')+'</div>'
+ modal.show();modal.scrollTop=0
+ app.airflow($('#thermal'))
+ if(innerWidth<=800)scrollTo(0,0)
+}
 function boot(stats=null){
  exitExpanded()
  // The only other entry is the report at the end of a full run, including skipped cables.
@@ -561,8 +600,10 @@ function boot(stats=null){
  if(!session){returnStep=null;show({mode:-1});}
  let token=$('#selfcheck')
  setTimeout(()=>{
+  if(token!==document.querySelector('#selfcheck')||!modal.open)return
+  if(!hard&&!session&&bootReady()&&app.webgl){airflowReport(panel);return}
   if(!session)show({mode:hard?-1:build.mode})
-  if(token===document.querySelector('#selfcheck')&&modal.open)token.outerHTML=panel
+  token.outerHTML=panel
  },550)
 }
 function repair(k){
@@ -655,6 +696,7 @@ function expand(){
 function exitExpanded(){if($('#stage').classList.contains('expanded'))expand()}
 let session=null
 function manual(){
+ endAir()
  const p=data(),issue=physicalProblem(p)
  if(issue){fitReport();return}
  if(missing().length){compatibility();return}
@@ -756,6 +798,7 @@ document.addEventListener('click',e=>{
  let button=e.target.closest('button[data-act]')
  if(!button){if(e.target===modal){let r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}return}
  let [a,v]=button.dataset.act.split(':')
+ if(modal.classList.contains('airReport'))endAir()
  if(modal.open&&button.closest('dialog'))modal.close()
  switch(a){
  case 'dismiss':break
@@ -767,6 +810,8 @@ document.addEventListener('click',e=>{
  case 'mretry':jump(session.n);break
  case 'mrestart':dialog('Собрать с начала?','<p>Выбор деталей сохранится. Прогресс ручной сборки этой конфигурации будет сброшен.</p><div class="cols">'+act('dismiss','Отмена','secondary')+act('mreset','С начала','primary')+'</div>');break
  case 'mreset':session.attempts=0;jump(0);break
+ case 'mountView':inspectMount();break
+ case 'air':airflowReport();break
  case 'boot':boot();break
  case 'repair':repair(v);break
  case 'swapStep':changeDuringStep();break
@@ -853,6 +898,6 @@ document.addEventListener('click',e=>{
  case 'palette':palette=!palette;controls();break
  }
 })
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.open){if($('#stage').classList.contains('expanded'))expand();else if(palette){palette=false;controls()}else if(chosen){cancelChoose()}else if(lesson||session)show()}})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('airReport')){endAir();return}if(e.key==='Escape'&&!modal.open){if($('#stage').classList.contains('expanded'))expand();else if(palette){palette=false;controls()}else if(chosen){cancelChoose()}else if(lesson||session||$('#mountView'))show()}})
 show();persist()
 startSync(()=>build.ids.map(id=>parts[id]).filter(Boolean),refreshPrices)

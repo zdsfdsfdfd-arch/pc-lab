@@ -170,3 +170,58 @@ header nav button,.actions .outline{white-space:nowrap}
 .dimensions div+div{border-top:1px solid #3c4146}
 .dimensions b{text-align:right;font-weight:550;color:#f3f3ed}
 .dimensions .pass{color:#9cdabc}.dimensions .fail{color:#ffae97}
+#hud .airButton{display:inline-flex;margin:0 0 0 8px;padding:5px 10px;gap:5px;border:1px solid #84dfef69;background:#162c34dc;color:#aaefff;border-radius:8px;font-size:12px}
+#hud .airButton:hover{background:#204553}
+.airButton .ico{width:15px;height:15px}
+body.showAir #controls,body.showAir #tip,body.showAir #hud .airButton,body.showAir #hud .health,body.showAir #hud .backToBuild{display:none}
+#modal.airReport{position:fixed;inset:var(--bar) 0 0 auto;margin:0;width:var(--side);height:calc(100dvh - var(--bar));max-height:none;max-width:none;border-width:0 0 0 1px;border-color:#3a3e41;background:#202325;box-shadow:none;border-radius:0;z-index:22}
+#modal.airReport .dhead{background:#202325;position:sticky;top:0;z-index:2}
+#modal.airReport .body{padding:14px 21px 24px}
+#modal .postBadge{display:flex;align-items:center;gap:7px;font-size:13px;color:#acdfb9;margin-bottom:14px}
+#thermal{margin-bottom:20px}
+#thermal .loadMode{display:flex;background:#17191c;gap:5px;padding:4px;border-radius:11px}
+#thermal .loadMode button{height:32px;flex:1;font:inherit;font-size:13px;color:#d6d6d8;border-radius:8px}
+#thermal .loadMode button[aria-pressed=true]{color:#231c16;background:#ffb26e;font-weight:650}
+.readouts{display:grid;grid-template-columns:repeat(3,1fr);margin-top:20px}
+.readouts>div{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.readouts span,.airClock span{font-size:12px;color:#bbc0c6}
+.readouts b{font-size:clamp(19px,1.64vw,26px);font-weight:610;font-variant-numeric:tabular-nums;color:#ffae70}
+.readouts [data-temp=gpu]{color:#6ad4ff}.readouts [data-temp=ambient]{color:#92c68b}
+.graphBox{background:#191c1f;padding:8px 11px 9px;border-radius:12px;margin:13px 0}
+.graphBox svg{width:100%;display:block}
+.airClock{display:flex;align-items:center;justify-content:flex-end;gap:7px}
+.airClock span{margin-right:auto}
+.airClock button{font-size:12px;border-radius:7px;color:#e6e4e1;background:#313539;padding:6px 10px}
+.airClock button:hover{background:#42474a}
+.airResult{border-radius:10px;background:#27392f;padding:12px 14px;color:#c0f0ce;margin:14px 0}
+.airResult[data-level=hot]{background:#492825;color:#ffbbab}.airResult[data-level=warm]{background:#44372b;color:#ffcb9c}
+#modal .airResult strong{font-size:14px}
+#modal .airResult p{font-size:13px;margin:4px 0 0;color:#e3e4df;line-height:1.4}
+#thermal label{display:flex;align-items:center;gap:9px;font-size:13px;margin:12px 0;cursor:pointer}
+#thermal input{accent-color:#ffad70;width:16px;height:16px}
+#thermal .small{font-size:12px;color:#a9acb0;line-height:1.45;margin:12px 0}
+.airDone{width:100%}
+.airLegend{display:flex;gap:17px;align-items:center}
+.airLegend span{font-size:12px;color:#c9cccf}
+.airLegend span::before{content:"";display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px;background:#48dcff}
+.airLegend span+span::before{background:#ff8c42}
+@media(max-width:800px){
+ #stage:has(.airButton):not(.expanded){--top:82px}
+ body.showAir #stage:has(.airButton){--top:38px}
+ #stage #hud:has(.airButton){width:calc(100% - 32px);max-width:none}
+ #hud:has(.airButton) .health{font-size:11px;gap:3px;margin-top:4px}
+ #hud:has(.airButton) .rowname{max-width:calc(100% - 124px)}
+ #hud:has(.airButton) .backToBuild{position:absolute;right:0;top:0;margin:0}
+ #hud .airButton{margin-left:5px;padding:4px 6px;font-size:11px}
+ @media(max-width:395px){
+  #hud:has(.airButton) .health .ico,#hud .airButton .ico{display:none}
+  #hud:has(.airButton) .health{max-width:calc(100% - 157px);font-size:10px}
+ }
+ body.showAir{overflow:hidden;height:100dvh}
+ body.showAir #stage{height:43dvh;min-height:0}
+ body.showAir #side{visibility:hidden}
+ #modal.airReport{inset:calc(var(--bar) + 43dvh) 0 0;width:100%;height:calc(57dvh - var(--bar));border-top:1px solid #444a4d}
+ #modal.airReport .dhead{padding:10px 18px}
+ #modal.airReport .body{padding:8px 16px 20px}
+ #modal.airReport .readouts{margin-top:10px}.graphBox svg{max-height:97px}
+}

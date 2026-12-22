@@ -4,7 +4,7 @@ fs.mkdirSync(path.dirname(file),{recursive:true})
 require('esbuild').buildSync({
  stdin:{resolveDir:path.join(root,'src'),contents:[
  "export * from './parts.js'", "export * from './grouping.js'", "export * from './hardware.js'", "export * from './fit.js'", "export * from './casekit.js'",
- "export * from './practice.js'", "export * from './liquid.js'", "export * from './catalogGeometry.js'", "export * from './model.js'", "export * as T from 'three'"
+ "export * from './practice.js'", "export * from './liquid.js'", "export * from './catalogGeometry.js'", "export * from './model.js'", "export * from './thermal.js'", "export * from './mounts.js'", "export * as T from 'three'"
  ].join('\n')},bundle:true,platform:'node',outfile:file
 })
 const {catalog,rowOf,filterRows,sortProducts,modelGroups,byKey,defaultSet,check,practice,design,caseTools,coords,T,seats,liquidDesign,measured,attachmentPoints}=require(file)
@@ -115,7 +115,8 @@ assert(candidateFit({cooler:water360},cc560).front)
 assert(!candidateFit({case:cc560,gpu:{...desktop.gpu,length:315}},water360).ok)
 assert(!candidateFit({case:p.case},water360).ok)
 assert(!candidateFit({case:p.case},thick).ok)
-assert(candidateFit({case:p.case},water240).ok)
+assert.match(candidateFit({case:p.case},water240).issue.why,/65 мм.*55 мм/)
+assert(candidateFit({case:p.case},catalog.cooler.find(a=>a.id==='d523dfc575f98d582')).ok)
 assert(!candidateFit({board:desktop.board},{type:'cpu',socket:'AM4'}).ok)
 assert(!candidateFit({cpu:desktop.cpu},{type:'board',socket:'AM4'}).ok)
 assert(!candidateFit({board:desktop.board},{type:'ram',mem:'DDR4'}).ok)
@@ -167,6 +168,12 @@ for(const {a,m,ready} of rtxRows){
   assert.equal(candidateFit({gpu:a},c).ok,ok,c.name+' / '+a.name)
  }
 }
+const {thermalProfile,heatStep,heatStatus,socketMount}=require(file)
+for(const [socket,pitch] of Object.entries({AM4:[54,90],AM5:[54,90],LGA1200:[75,75],LGA1700:[78,78],LGA1851:[78,78]})){
+ const mount=socketMount(socket)
+ assert.deepEqual(mount.pitch,pitch)
+ assert.equal(new Set(mount.studs.map(p=>p.join())).size,4)
+}
 const rigs=require('../src/rigs.json')
 for(const {ids,front} of rigs){
  const preset=byKey(ids)
@@ -175,6 +182,24 @@ for(const {ids,front} of rigs){
  assert.deepEqual(check(preset),[])
  const o=coords(preset.case,preset.board,preset.gpu,preset.cooler,preset.disk,null,null,preset)
  const steps=practice(preset)
+ const supports=preset.cooler.aio?o.mount.studs:o.mount.clamp
+ assert.deepEqual(steps.find(s=>s.part==='coolfix').points,supports.map(([x,y])=>[o.cooler[0]+x,o.cooler[1]+y,o.cooler[2]+13]))
+ assert(o.rear.count*20.32+.81>=o.gDepth)
+ assert.equal(o.video[0],o.L-2)
+ const heat=thermalProfile(preset,o)
+ function simulate(load,blocked,state={cpu:26,gpu:25,ambient:23}){
+  for(let s=0;s<180;s++)state=heatStep(state,heat,1,load,blocked)
+  return state
+ }
+ const idle=simulate(.12,false),peak=simulate(1,false),hot=simulate(1,true)
+ const cooled=simulate(.12,false,hot)
+ for(const key of ['cpu','gpu','ambient']){
+  assert(idle[key]<peak[key]&&peak[key]<hot[key])
+  assert(Math.abs(idle[key]-cooled[key])<1)
+ }
+ assert.equal(heatStatus(idle),'normal')
+ assert.equal(heatStatus(peak),'normal')
+ assert.equal(heatStatus(hot),o.compact?'normal':'hot')
  assert.equal(steps.find(t=>t.part==='mbfix').points.length,o.seating.length)
  assert.deepEqual([o.bw,o.bh],measurePart(preset.board).dims)
  assert(Math.abs(o.gpu[0]+o.len*.328-o.gpupwr[0])<1e-6)
@@ -192,7 +217,7 @@ for(const {ids,front} of rigs){
 const errors=check(p)
 for(const part of ['psu','board','cooler'])assert(errors.some(e=>e.a===part))
 const selected=(type,id)=>catalog[type].find(a=>a.id===id)
-const fit={...p,board:selected('board','d17897afd15d3d9cb'),psu:selected('psu','d07ca613393da2ff4'),cooler:selected('cooler','d259e3edff8c9d582')}
+const fit={...p,board:selected('board','d17897afd15d3d9cb'),psu:selected('psu','d07ca613393da2ff4'),cooler:selected('cooler','d523dfc575f98d582')}
 assert(fit.board?.itx&&fit.psu&&fit.cooler?.mm===240)
 assert.deepEqual(check(fit),[])
 assert(check({...fit,cooler:{...fit.cooler,front:true}}).some(e=>e.a==='cooler'))

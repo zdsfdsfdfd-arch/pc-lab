@@ -67,6 +67,8 @@ export function radiatorFit(c,h,g,front=false){
  }
  const list=c.mounts[front?'front':'top']
  if(!list.includes(mm))return fail('У корпуса нет крепления '+side+' под радиатор '+mm+' мм. '+fitText(c)+'.')
+ if(c.high&&v.knownHeight&&v.size[2]>c.high)return fail('Высота водоблока '+v.size[2]+' мм, до боковой крышки доступно '+c.high+' мм. Выбери СЖО с более низкой помпой.')
+ if(isA4(c)&&!v.knownHeight&&v.size[2]>55)return fail('Высота этой помпы не подтверждена для A4-H2O. Требуется водоблок не выше 55 мм.',true)
  const stack=v.depth+25
  if(!front&&c.stackLimit&&stack>c.stackLimit)return fail('Радиатор '+v.depth+' мм и вентиляторы 25 мм занимают '+stack+' мм. Сверху доступно '+c.stackLimit+' мм. Выбери более тонкую СЖО.')
  const gap=front&&c.limit?(c.gpuWithRadiator||c.limit-v.depth):null

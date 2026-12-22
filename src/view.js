@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {runAirflow} from './airflow'
 import {roomKit} from './room'
 
 import {caseViewer} from './caseview'
@@ -251,7 +252,14 @@ export function scene(pick){
   const frame=t=>{angle+=Math.min(65,t-before)*.00068;before=t;draw();spin=requestAnimationFrame(frame)}
   spin=requestAnimationFrame(frame);return true
  }
+ let stopFlow=null
+ function stopAir(){if(stopFlow){stopFlow();stopFlow=null}}
+ function airflow(el){
+  stopAir();stopSpin()
+  stopFlow=runAirflow(s,groups,o,p,draw,el,reduceMotion.matches)
+ }
  function inspect(a,all,mode,custom,keep=false){
+  stopAir()
   if(!keep)studioLit=mode
   build(all,{stage:'studio',visible:[],keep:true,preservePanel:keep})
   lastInspect=[a,all,mode,custom];if(!custom)prepare(a)
@@ -272,6 +280,7 @@ export function scene(pick){
   home={a:a0,t,center:V()};if(keep)draw();else reset()
  }
  function build(newP,opt={}){
+  stopAir()
   if(!opt.preservePanel&&!(ports.active()&&stage==='normal'&&opt.keep&&!opt.spread&&newP.case?.id===p.case?.id&&!opt.stage))ports.leave()
   revision++;lastInspect=null;lastBuild=[newP,opt]
   stopSpin();studio=null
@@ -284,6 +293,8 @@ export function scene(pick){
   home=stage==='board'?{a:.11,t:.13,center:V(...o.board).add(V(0,0,25))}:stage==='rear'?{a:-1.30,t:.07,center:V(-30,-5,0)}:stage==='psu'?{a:.05,t:.14,center:V(0,-20,0)}:stage==='close'?{a:.11,t:.08,center:V(-10,-7,0)}:spreadOn?{a:0,t:0,center:V(0,0,0)}:{}
   if(stage==='normal'&&!spreadOn&&o.compact)home={a:.76,t:.36,center:V(0,-4,0)}
   if(stage==='desk')home={a:.08,t:.81,center:V(-3,73,36)}
+  o.serviceMount=!!opt.service||opt.work?.step.part==='coolfix'
+  if(opt.service)home={a:.27,t:.22,center:V(...o.cooler),span:208,width:173,tight:true}
   if(opt.customView)home=opt.customView
   if(opt.work){home=frameFor(opt.work.step.focus,o);home.tight=opt.work.step.kind==='screw'}
   if(anim){cancelAnimationFrame(anim);anim=null}
@@ -291,14 +302,20 @@ export function scene(pick){
   if(shadow){dispose(shadow);shadow=null}
   const items=visible.filter(k=>!!p[k]||!keys.includes(k))
   const desk=stage==='desk'
+  o.installed=!desk&&!spreadOn&&items.includes('case')
+  o.hasGPU=o.installed&&items.includes('gpu')
+  o.hasBoard=o.installed&&items.includes('board')
+  o.hasPSU=o.installed&&items.includes('psu')
   room.switchTo(desk,items)
   for(let k of items){
    let lit=stage==='normal'||opt.on,level=lit?mode:-1
    let skin=scanOf(k.startsWith('ram')?p.ram:k==='radiator'?p.cooler:p[k])
-   let hash=[desk,o.W,o.H,o.D,skin?.stamp,k==='case'&&o.lighting3,k==='case'&&!!opt.openPanel,!!opt.work,k,k.startsWith('ram')?p.ram?.id:p[k]?.id,p.case?.id,p.board?.id,p.gpu?.id,p.cooler?.id,p.cooler?.front,p.fan?.id,p.disk?.id,p.psu?.id,p.ssd?.id,p.ram?.id,level,stage==='normal',spreadOn].join(':')
+   let hash=[desk,o.serviceMount,o.installed,o.hasBoard,o.hasGPU,o.hasPSU,o.W,o.H,o.D,skin?.stamp,k==='case'&&o.lighting3,k==='case'&&!!opt.openPanel,!!opt.work,k,k.startsWith('ram')?p.ram?.id:p[k]?.id,p.case?.id,p.board?.id,p.gpu?.id,p.cooler?.id,p.cooler?.front,p.fan?.id,p.disk?.id,p.psu?.id,p.ssd?.id,p.ram?.id,level,stage==='normal',spreadOn].join(':')
    let g=old[k]
    if(g?.userData.key!==hash){g=desk&&k==='paste'?toolModel('paste',p,o):make(k,k.startsWith('ram')?p.ram:p[k],o,level,(desk||spreadOn)&&k==='cooler'&&p.cooler?.aio?4:desk&&k==='case'?5:opt.work?3:stage!=='normal'||(k==='case'&&!!opt.openPanel),desk?'desk':'mounted');g.userData.key=hash;s.add(g)}
-   groups[k]=g;g.visible=!((o.compact||['holes','metal','slots','fabric'].includes(o.plan?.build.side)&&!o.plan.style.xr)&&stage==='normal'&&!spreadOn&&!opt.openPanel&&items.includes('case')&&k!=='case');g.rotation.set(0,0,0);g.scale.setScalar(1);g.position.set(...(o[k]&&(k==='radiator'||keys.includes(k)||k.startsWith('ram')||k==='paste')?o[k]:[0,0,0]))
+   if(k==='case')o.strips=g.userData.strips
+   // Let the metal panel occlude the interior. I/O plates must still be visible from behind.
+   groups[k]=g;g.visible=true;g.rotation.set(0,0,0);g.scale.setScalar(1);g.position.set(...(o[k]&&(k==='radiator'||keys.includes(k)||k.startsWith('ram')||k==='paste')?o[k]:[0,0,0]))
    if(desk)room.place(g,k,p[k],o)
    if(spreadOn){arrange(k,g);if(k==='cooler'&&p.cooler?.aio){g.rotation.set(.08,-.18,0);g.scale.multiplyScalar(.61);g.position.y-=26}}
   }
@@ -362,7 +379,7 @@ export function scene(pick){
  canvas.onkeydown=e=>{let k=e.key;if(!['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','+','-','Home'].includes(k))return;e.preventDefault()
   if(k==='Home')reset();else if(k==='+'||k==='-')magnify(k==='+'?1.22:.82);else{angle+=k==='ArrowLeft'?-.19:k==='ArrowRight'?.19:0;tilt=clamp(tilt+(k==='ArrowUp'?.14:k==='ArrowDown'?-.14:0),-1.48,1.48);draw()}}
  new ResizeObserver(size).observe(node);size()
- return {build,reset,selectPalette,magnify,inspect,rotate,inspectIO,portLabels:ports.toggleLabels,refreshScans,coords:()=>o,grab:e=>bench.start(e,true),webgl:true}
+ return {build,reset,airflow,stopAir,selectPalette,magnify,inspect,rotate,inspectIO,portLabels:ports.toggleLabels,refreshScans,coords:()=>o,grab:e=>bench.start(e,true),webgl:true}
 }
 function fallback(pick){
  return {inspect(){},rotate(){},build(p,opt){$('#no3d .flat').innerHTML=keys.map(k=>p[k]&&(!opt.visible||opt.visible.includes(k))?miniature(p[k],true):'').join('')
