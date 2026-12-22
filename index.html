@@ -421,6 +421,39 @@ header{background:#191b1d;padding-inline:26px;border-color:#37383b}
  #stage.atDesk .camtools{top:59px}
  #stage.atDesk #hud{max-width:92%}
 }
+/* Build compatibility */
+.matchSwitch,.fitReport{display:flex;align-items:center;gap:9px;font-weight:550;font-size:13px;cursor:pointer}
+.matchSwitch{position:relative;min-height:37px;color:#e3e3e2;user-select:none}
+.matchSwitch input{margin:0;position:absolute;left:0;width:32px;height:22px;opacity:0;cursor:pointer}
+.matchSwitch .knob{width:31px;height:18px;border-radius:16px;background:#53595e;padding:3px;transition:background .16s}
+.matchSwitch .knob:before{content:"";display:block;background:#eee;width:12px;height:12px;border-radius:100%;transition:transform .16s}
+.matchSwitch input:checked+.knob{background:#ffaf65}
+.matchSwitch input:checked+.knob:before{transform:translateX(13px);background:#292019}
+.matchSwitch input:focus-visible+.knob{outline:2px solid white;outline-offset:3px}
+.matchSwitch small{margin-left:auto;font-size:11px;color:#b5b8bd;font-weight:400}
+.fitReport{margin:0 var(--pad) 5px;flex-shrink:0;border-radius:9px;padding:9px 11px;background:#26342f;color:#a6ddc4;line-height:1.28;text-align:left}
+.fitReport:hover,.previewFit:hover{filter:brightness(1.15)}
+.fitReport svg,.previewFit svg{width:16px;height:16px;flex:none}
+.fitReport svg:last-child{margin-left:auto}
+.fitReport.needsCheck,.previewFit.mismatch{background:#482d26;color:#ffbaa4}
+#side .matchText{display:block!important;margin:3px 0 0;line-height:1.35;font-size:11px;font-weight:500}
+#side .matchText.fits,.fits{color:#93ddba}
+#side .matchText.unknown{color:#efbb82}
+#side .matchText.mismatch,.part.bad svg{color:#ff997a}
+#side button.part.bad{border-left:3px solid #ff946e;padding-left:8px}
+#hud .previewFit{display:inline-flex;align-items:center;gap:6px;margin-top:10px;border-radius:7px;padding:6px 9px;font-size:12px;font-weight:600}
+#hud .previewFit.fits{background:#1b352cf5;color:#ade6cb}
+.fitIssue{margin-block:15px;padding-bottom:15px;border-bottom:1px solid #ffffff29}
+.fitIssue h3{color:#ffb190}
+.fitIssue .cols button{white-space:normal}
+.fitActions{display:flex;gap:10px;flex-wrap:wrap;margin-top:19px}
+#toolbar .seatOnly{color:#acdac6;font-size:13px;padding:0 8px}
+@media(max-width:800px){
+ #hud .previewFit{margin-top:5px;gap:3px;font-size:11px;padding:4px 6px}
+ #toolbar .seatOnly{font-size:11px;padding-inline:4px}
+ #stage.ioFocus #hud .previewFit{display:none}
+ .matchSwitch{min-height:40px}
+}
 </style></head><body><header>
  <button class="brand" data-act="design" aria-label="PC Lab. Мастерская">
  <svg viewBox="0 0 36 38" width="36" height="38" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linejoin="round"><path d="M18 2 33 10.5 18 19 3 10.5Z M3 10.5V27L18 36 33 27V10.5M18 19V36"/><path d="m10.5 15v7.6l7.5 4.5 7.5-4.5V15" stroke-width="2.8"/></svg>
@@ -453,7 +486,7 @@ header{background:#191b1d;padding-inline:26px;border-color:#37383b}
 </main>
 <input id="modelInput" type="file" accept=".glb" hidden><dialog id="modal"></dialog>
 <div id="toast" role="status"></div>
-<div id="siteStart" style="position:fixed;inset:0;background:#191b1c;display:grid;place-content:center;text-align:center;z-index:5000"><strong style="font-size:30px;color:white">PC <span style="color:#ffa75e">Lab</span></strong><p id="siteHint" style="color:#c3c9cb;max-width:360px;padding:14px">Открываем мастерскую…</p><noscript>Для работы нужен JavaScript.</noscript></div><script defer src="./lab.js?v=f5a29ebc27e4" onerror="document.getElementById('siteHint').textContent='Не удалось загрузить мастерскую. Проверь соединение и обнови страницу.'"></script><!--The MIT License
+<div id="siteStart" style="position:fixed;inset:0;background:#191b1c;display:grid;place-content:center;text-align:center;z-index:5000"><strong style="font-size:30px;color:white">PC <span style="color:#ffa75e">Lab</span></strong><p id="siteHint" style="color:#c3c9cb;max-width:360px;padding:14px">Открываем мастерскую…</p><noscript>Для работы нужен JavaScript.</noscript></div><script defer src="./lab.js?v=e52e6f71630d" onerror="document.getElementById('siteHint').textContent='Не удалось загрузить мастерскую. Проверь соединение и обнови страницу.'"></script><!--The MIT License
 
 Copyright © 2010-2025 three.js authors
 
