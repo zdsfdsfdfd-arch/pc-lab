@@ -409,6 +409,18 @@ header{background:#191b1d;padding-inline:26px;border-color:#37383b}
 
 .quality button:disabled{opacity:.48;cursor:default}
 .bolt.paired.offset::after{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) translate(var(--dx),var(--dy));border-radius:50%;background:#ffb565;width:4px;height:4px;pointer-events:none}.bolt.paired.tight::after{display:none}
+#boot:disabled{color:#8f969b;opacity:.75;cursor:not-allowed;box-shadow:none;background:transparent}
+#boot:enabled{color:#8fe3b4}
+@media(max-width:640px){
+ #stage.atDesk .camtools{top:12px;right:10px;transform:none;flex-direction:row;align-items:center}
+ #stage.atDesk .camtools hr{height:17px;width:1px;margin:0 3px}
+ #stage.atDesk .camtools button{width:31px;height:33px}
+ #stage.atDesk #hud{max-width:calc(100% - 158px)}
+}
+@media(max-width:359px){
+ #stage.atDesk .camtools{top:59px}
+ #stage.atDesk #hud{max-width:92%}
+}
 </style></head><body><header>
  <button class="brand" data-act="design" aria-label="PC Lab. Мастерская">
  <svg viewBox="0 0 36 38" width="36" height="38" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linejoin="round"><path d="M18 2 33 10.5 18 19 3 10.5Z M3 10.5V27L18 36 33 27V10.5M18 19V36"/><path d="m10.5 15v7.6l7.5 4.5 7.5-4.5V15" stroke-width="2.8"/></svg>
@@ -441,7 +453,7 @@ header{background:#191b1d;padding-inline:26px;border-color:#37383b}
 </main>
 <input id="modelInput" type="file" accept=".glb" hidden><dialog id="modal"></dialog>
 <div id="toast" role="status"></div>
-<div id="siteStart" style="position:fixed;inset:0;background:#191b1c;display:grid;place-content:center;text-align:center;z-index:5000"><strong style="font-size:30px;color:white">PC <span style="color:#ffa75e">Lab</span></strong><p id="siteHint" style="color:#c3c9cb;max-width:360px;padding:14px">Открываем мастерскую…</p><noscript>Для работы нужен JavaScript.</noscript></div><script defer src="./lab.js?v=50bbc1614cf2" onerror="document.getElementById('siteHint').textContent='Не удалось загрузить мастерскую. Проверь соединение и обнови страницу.'"></script><!--The MIT License
+<div id="siteStart" style="position:fixed;inset:0;background:#191b1c;display:grid;place-content:center;text-align:center;z-index:5000"><strong style="font-size:30px;color:white">PC <span style="color:#ffa75e">Lab</span></strong><p id="siteHint" style="color:#c3c9cb;max-width:360px;padding:14px">Открываем мастерскую…</p><noscript>Для работы нужен JavaScript.</noscript></div><script defer src="./lab.js?v=f5a29ebc27e4" onerror="document.getElementById('siteHint').textContent='Не удалось загрузить мастерскую. Проверь соединение и обнови страницу.'"></script><!--The MIT License
 
 Copyright © 2010-2025 three.js authors
 
