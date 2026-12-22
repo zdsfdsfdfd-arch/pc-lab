@@ -64,7 +64,7 @@ main{height:calc(100dvh - var(--bar));display:grid;grid-template-columns:minmax(
 #world,#marks{position:absolute;inset:0;width:100%;height:100%}#world{display:block;touch-action:none;cursor:grab}#world.moving{cursor:grabbing}
 #marks{pointer-events:none;overflow:hidden}#marks>*{position:absolute;left:0;top:0}#marks button{pointer-events:all}
 #marks path{stroke:#88f8efab;fill:none;stroke-width:1.15;marker-start:url(#dot)}
-#no3d{position:absolute;top:13%;padding:5%;text-align:center}.flat{padding-top:22px}
+#no3d{position:absolute;top:13%;padding:5%;text-align:center}.flat{padding-top:22px}#no3d .flat{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}#no3d .miniature{width:84px;height:84px}
 #hud{position:absolute;left:clamp(24px,2.7vw,48px);top:clamp(23px,3.65vh,46px);z-index:1;pointer-events:none;max-width:calc(100% - 106px)}#hud button,#hud input{pointer-events:auto}
 .rowname{gap:8px}.rowname h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rowname .icon{width:31px;height:31px;color:#909aaf}.rowname .ico{width:17px;height:17px}
 .health{color:var(--green);margin-top:9px;gap:7px;font-size:13px;font-weight:490}.health .ico{width:17px;height:17px}.health .ico:last-child{width:14px;height:14px;opacity:.8}.health:hover{color:#92f7d1;background:none}.warn,.health.warn{color:var(--warn)}.neutral{color:var(--muted)}
@@ -441,7 +441,7 @@ header{background:#191b1d;padding-inline:26px;border-color:#37383b}
 </main>
 <input id="modelInput" type="file" accept=".glb" hidden><dialog id="modal"></dialog>
 <div id="toast" role="status"></div>
-<div id="siteStart" style="position:fixed;inset:0;background:#191b1c;display:grid;place-content:center;text-align:center;z-index:5000"><strong style="font-size:30px;color:white">PC <span style="color:#ffa75e">Lab</span></strong><p id="siteHint" style="color:#c3c9cb;max-width:360px;padding:14px">Открываем мастерскую…</p><noscript>Для работы нужен JavaScript.</noscript></div><script defer src="./lab.js?v=897f5ed7dd12" onerror="document.getElementById('siteHint').textContent='Не удалось загрузить мастерскую. Проверь соединение и обнови страницу.'"></script><!--The MIT License
+<div id="siteStart" style="position:fixed;inset:0;background:#191b1c;display:grid;place-content:center;text-align:center;z-index:5000"><strong style="font-size:30px;color:white">PC <span style="color:#ffa75e">Lab</span></strong><p id="siteHint" style="color:#c3c9cb;max-width:360px;padding:14px">Открываем мастерскую…</p><noscript>Для работы нужен JavaScript.</noscript></div><script defer src="./lab.js?v=50bbc1614cf2" onerror="document.getElementById('siteHint').textContent='Не удалось загрузить мастерскую. Проверь соединение и обнови страницу.'"></script><!--The MIT License
 
 Copyright © 2010-2025 three.js authors
 
