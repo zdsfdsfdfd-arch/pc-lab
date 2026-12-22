@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {inspect as audit} from './inspection'
+import {register} from './wiring'
 import {runAirflow} from './airflow'
 import {roomKit} from './room'
 
@@ -300,7 +302,11 @@ export function scene(pick){
   if(anim){cancelAnimationFrame(anim);anim=null}
   let old=groups;groups={}
   if(shadow){dispose(shadow);shadow=null}
-  const items=visible.filter(k=>!!p[k]||!keys.includes(k))
+  // A cable that is reused from the mesh cache must still occupy its route.
+  // Keep the order identical in practice and preview, regardless of insertion order.
+  const rank=k=>['hoses','pump','cpufan','atx','eps','sata','satapwr','panel','audio','usb','usb2','typec','sysfan',...o.ports.map(t=>t.id)].indexOf(k)
+  const items=visible.filter(k=>!!p[k]||!keys.includes(k)).sort((a,b)=>rank(a)-rank(b))
+  const routing=items.filter(k=>rank(k)>=0).join('/')
   const desk=stage==='desk'
   o.installed=!desk&&!spreadOn&&items.includes('case')
   o.hasGPU=o.installed&&items.includes('gpu')
@@ -310,9 +316,12 @@ export function scene(pick){
   for(let k of items){
    let lit=stage==='normal'||opt.on,level=lit?mode:-1
    let skin=scanOf(k.startsWith('ram')?p.ram:k==='radiator'?p.cooler:p[k])
-   let hash=[desk,o.serviceMount,o.installed,o.hasBoard,o.hasGPU,o.hasPSU,o.W,o.H,o.D,skin?.stamp,k==='case'&&o.lighting3,k==='case'&&!!opt.openPanel,!!opt.work,k,k.startsWith('ram')?p.ram?.id:p[k]?.id,p.case?.id,p.board?.id,p.gpu?.id,p.cooler?.id,p.cooler?.front,p.fan?.id,p.disk?.id,p.psu?.id,p.ssd?.id,p.ram?.id,level,stage==='normal',spreadOn].join(':')
+   let hash=[rank(k)>=0&&routing,desk,o.serviceMount,o.installed,o.hasBoard,o.hasGPU,o.hasPSU,o.W,o.H,o.D,skin?.stamp,k==='case'&&o.lighting3,k==='case'&&!!opt.openPanel,!!opt.work,k,k.startsWith('ram')?p.ram?.id:p[k]?.id,p.case?.id,p.board?.id,p.gpu?.id,p.cooler?.id,p.cooler?.front,p.fan?.id,p.disk?.id,p.psu?.id,p.ssd?.id,p.ram?.id,level,stage==='normal',spreadOn].join(':')
    let g=old[k]
-   if(g?.userData.key!==hash){g=desk&&k==='paste'?toolModel('paste',p,o):make(k,k.startsWith('ram')?p.ram:p[k],o,level,(desk||spreadOn)&&k==='cooler'&&p.cooler?.aio?4:desk&&k==='case'?5:opt.work?3:stage!=='normal'||(k==='case'&&!!opt.openPanel),desk?'desk':'mounted');g.userData.key=hash;s.add(g)}
+   o.traces=[]
+   if(g?.userData.key===hash){
+    for(const trace of g.userData.leads||[])register(o,trace)
+   }else{g=desk&&k==='paste'?toolModel('paste',p,o):make(k,k.startsWith('ram')?p.ram:p[k],o,level,(desk||spreadOn)&&k==='cooler'&&p.cooler?.aio?4:desk&&k==='case'?5:opt.work?3:stage!=='normal'||(k==='case'&&!!opt.openPanel),desk?'desk':'mounted');g.userData.key=hash;g.userData.leads=o.traces;s.add(g)}
    if(k==='case')o.strips=g.userData.strips
    // Let the metal panel occlude the interior. I/O plates must still be visible from behind.
    groups[k]=g;g.visible=true;g.rotation.set(0,0,0);g.scale.setScalar(1);g.position.set(...(o[k]&&(k==='radiator'||keys.includes(k)||k.startsWith('ram')||k==='paste')?o[k]:[0,0,0]))
@@ -323,6 +332,11 @@ export function scene(pick){
   let glow=mode>=0&&(!o.plan||o.plan.lit||o.plan.build.side==='glass')&&(stage==='normal'||opt.on)
   keylight.intensity=glow&&!spreadOn?14700:0;keylight.color.set([0x506aff,0x11eacc,0xf94b32,0xa6c9ff][mode]||0xffffff)
   if(groups.case&&!spreadOn&&!desk){shadow=floor(o,glow?mode:-1);s.add(shadow)}
+  if(o.installed||opt.work&&groups.board){
+   o.faults=audit(o,p,groups)
+   o.bundleCount=new Set(items.flatMap(k=>(groups[k].userData.leads||[]).map(t=>t.id))).size
+   opt.onAudit?.(o)
+  }
   bench.setup(opt.work,p,o)
   if(!opt.keep)reset(true)
   annotate()

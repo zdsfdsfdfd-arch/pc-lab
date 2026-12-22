@@ -63,7 +63,7 @@ card('35_0','Sapphire RX 9060 XT Pulse OC','RADEON','16 ГБ GDDR6',240,450,'SAP
 card('42_0','Gigabyte RTX 5070 Windforce OC','GEFORCE RTX','12 ГБ GDDR7',282,750,'GIGABYTE')
 for(const [id,gb] of [['34_0',1000],['38_0',500],['31_0',2000]]) item('ssd',id,'Kingston NV3 '+(gb===500?'500 ГБ':gb/1000+' ТБ'),'M.2 2280 · PCIe 4.0 ×4 · NVMe',{gb})
 for(const [id,name,watt,cert] of [['30_0','MSI MAG A650BN',650,'Bronze'],['32_0','DeepCool PK550D',550,'Bronze'],['36_0','MSI MAG A750GL PCIe5',750,'Gold'],['37_0','DeepCool PF450',450,'Standard']]) item('psu',id,name+' '+watt+' Вт',watt+' Вт · ATX · 80 PLUS '+cert,{watt,cert})
-import {graphics,updateHardware,record,motherboard} from './hardware'
+import {air,graphics,updateHardware,record,motherboard} from './hardware'
 import {setFitProfile,positionFor,radiatorFit,clearanceWarnings} from './fit'
 import {isA4} from './chassis'
 import {liquidDesign} from './liquid'
@@ -184,7 +184,9 @@ export function check(p){
  if(t?.socket&&b?.socket&&t.socket!==b.socket)err('cpu','board','Процессору нужен сокет '+t.socket+', а на плате стоит '+b.socket+'.')
  if(r?.mem&&b?.mem&&r.mem!==b.mem)err('ram','board','На плате слоты '+b.mem+'. Модули '+r.mem+' в них не поместятся из-за другого положения выреза.')
  const socket=b?.socket||t?.socket
- if(h?.sockets?.length&&socket&&!h.sockets.includes(socket))err('cooler',b?.socket?'board':'cpu','У системы охлаждения не указано крепление под '+socket+'. Подбери совместимый комплект крепежа.')
+ if(h?.aio&&/PCCOOLER LR(?:360|480)D/i.test(h.name)&&b)errors.push({a:'cooler',b:'board',mount:true,why:'У этой серверной СЖО два водоблока. Нужна двухпроцессорная плата. Для одного процессора выбери СЖО с одним водоблоком.'})
+ else if(h?.aio&&/PCCOOLER LR(?:360|480)S/i.test(h.name)&&socket&&!h.sockets?.includes(socket))errors.push({a:'cooler',b:b?'board':'cpu',mount:true,why:'Серверная СЖО не крепится к сокету '+socket+'. Выбери кулер с поддержкой этого сокета.'})
+ else if(h?.sockets?.length&&socket&&!h.sockets.includes(socket))err('cooler',b?.socket?'board':'cpu','У системы охлаждения не указано крепление под '+socket+'. Подбери совместимый комплект крепежа.')
  const issue=radiatorFit(c,h,g,!!h?.front)
  if(issue){
   const alt=!radiatorFit(c,h,g,!h.front)
@@ -193,6 +195,14 @@ export function check(p){
  if(h&&!h.aio&&c?.high&&h.height>c.high)err('cooler','case','Высота кулера '+h.height+' мм, до крышки только '+c.high+' мм. Боковина не закроется.')
  const gpuLimit=gpuClearance(p)
  if(!issue?.gpu&&g&&gpuLimit&&g.length>gpuLimit)err('gpu','case','Длина видеокарты '+g.length+' мм, в этой конфигурации доступно '+gpuLimit+' мм. '+(h?.aio&&h.front&&c.gpuWithRadiator?'Место занял передний радиатор. Примерь верхнее крепление или выбери более короткую карту.':c.atxPower&&form(s)==='ATX'?'Место занимает блок ATX. С блоком SFX доступно до 305 мм.':'Карта упрётся в переднюю панель.'))
+ if(c?.terra){
+  const height=h&&!h.aio?air(h).dims[2]:0
+  const [,gh,gd]=g?graphics(g).dims:[0,0,0]
+  const allowed=[43,48,53,58,63,67,72],heights=[77,72,67,62,57,53,48]
+  if(g&&(gh>145||gd>(gh>131?62:72)))err('gpu','case','Карта превышает габариты отсека Terra. При высоте до 131 мм допустима толщина до 72 мм, до 145 мм — до 62 мм.')
+  else if(height>77&&!h.height)err('cooler','case','В Terra нужен низкопрофильный кулер высотой до 77 мм.')
+  else if(height&&g&&!heights.some((x,i)=>height<=x&&gd<=allowed[i]-(gh>131?10:0)))err('cooler','gpu','В Terra кулер и видеокарта делят ширину корпуса. Перегородка не оставляет места для обоих компонентов.')
+ }
  if(c?.a4h2o&&g&&graphics(g).exact){
   const [,height,depth]=graphics(g).dims
   if(depth>60||height>150)err('gpu','case','Для A4-H2O отведено три слота под карту. Размер по высоте и толщине '+height+' × '+depth+' мм превышает расчётный предел 150 × 60 мм.')

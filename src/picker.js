@@ -3,6 +3,7 @@ import {pictureUrl} from './profile'
 import {natural,norm,products,models,variants} from './series'
 import {shapeText,filterRows,rowOf,modelGroups,sortProducts,brief,bySize,facets,fieldTitles,presets} from './grouping'
 const $=s=>document.querySelector(s)
+import {symbol} from './money'
 export const newFilters=()=>({compatible:true,q:'',rotors:'',brand:'',bucket:'',facet:'',sort:'ready',quality:'',priced:false,max:'',fit:false,grouped:true,more:false})
 export function picker({k,state,arr,front=false,onMode,head,tool,icon,thumb,esc,act,link,note,rub,priceInfo,change,showHelp,preview,empty,shopSearch}){
  const side=$('#side'),all=k==='all',index=keys.indexOf(k)
@@ -122,7 +123,7 @@ export function picker({k,state,arr,front=false,onMode,head,tool,icon,thumb,esc,
   (buckets.length?'<div class="buckets" role="group" aria-label="'+esc(noun)+'">'+['',...buckets].map(v=>'<button data-bucket="'+v+'" aria-pressed="'+(state.bucket===v)+'">'+(v||'Все')+'</button>').join('')+'</div>':'')+
   '<div id="familyFilters" class="facets"></div>'+
   (k==='gpu'?'<div id="rotors" class="buckets" aria-label="Вентиляторы видеокарты">'+[['','Любые'],['2','2 вентилятора'],['3','3 вентилятора']].map(([n,v])=>'<button data-fans="'+n+'" aria-pressed="'+(state.rotors===n)+'" class="'+(state.rotors===n?'active':'')+'">'+v+'</button>').join('')+'</div>':'')+
-  '<div id="extras" class="filters" '+(!state.more?'hidden':'')+'><label class="fitchk"><input type="checkbox" id="priced" '+(state.priced?'checked':'')+'> Только с ценой</label><input type="number" id="maxprice" min="1" max="99999999" step="1" placeholder="До … ₽" aria-label="Максимальная цена" value="'+esc(state.max)+'"></div>'+
+  '<div id="extras" class="filters" '+(!state.more?'hidden':'')+'><label class="fitchk"><input type="checkbox" id="priced" '+(state.priced?'checked':'')+'> Только с ценой</label><input type="number" id="maxprice" min="0" max="99999999999" step="any" placeholder="До … '+symbol()+'" aria-label="Максимальная цена" value="'+esc(state.max)+'"></div>'+
   (hasAio?'<label class="fitchk onlyAio" '+(all?'':'hidden')+'><input type="checkbox" id="fit" '+(state.fit?'checked':'')+'> Только СЖО</label>':'')+
   '<div class="modelStatus"><div class="viewTabs"><button id="groupMode" aria-pressed="'+state.grouped+'">'+icon('Layers')+'По моделям</button><button id="flatMode" aria-pressed="'+!state.grouped+'">Все товары</button></div>'+order(state.sort)+'</div>'+
   '<div class="resultSummary"><span id="found" aria-live="polite"></span><button id="clearSearch">Сбросить</button></div></div>'+

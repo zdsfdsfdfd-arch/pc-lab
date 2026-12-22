@@ -76,6 +76,7 @@ export function memorySize(a={}){
 export function air(a={}){
  const t=name(a),two=/620|720|assassin(?! x)|peerless|phantom spirit|frozn a6|nh d15/.test(t)
  const pipes=record(a).pipes??(two?6:4)
+ if(/axp90 x(47|53)/.test(t))return {dims:[94,95,t.includes('x47')?47:53],fan:92,pipes:4,two:false}
  if(/\bak400 wh\b/.test(t))return {exact:true,dims:[127,97,155],fan:120,pipes,two:false}
  if(/\bag400 bk argb\b/.test(t)&&!/(?:v2|g2|digital)/.test(t))return {exact:true,dims:[125,92,150],fan:120,pipes,two:false}
  const h=a.height||record(a).height||(/low profile|nh l9/.test(t)?47:two?158:150)

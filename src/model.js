@@ -147,10 +147,13 @@ const {graphicsCard,powerSupply,chip,memory,m2}=machine({group,box,plane,circ,to
 export function coords(c,b,gpu,h,disk,extraFan,fixed,parts={}){
  let mini=c?.mini,xr=c?.xr
  let H=mini?408:xr?431:455,W=xr?450:432,D=xr?230:215
- const plan=fixed||c&&design(c,scanOf(c)),compact=plan?.id==='a4'
+ const plan=fixed||c&&design(c,scanOf(c)),terra=plan?.build?.family==='terra',compact=plan?.id==='a4'||terra
  const customSize=c&&(caseSizes[plan.id]||envelope(plan))
  if(customSize)[W,H,D]=customSize
- let L=-W/2,R=W/2,B=-H/2,U=H/2,Z=D/2,back=compact?4.9:-Z+32,top=compact?U-59:U-30,left=L+(compact?7:14)
+ if(terra)[W,H,D]=[343,212,153]
+ let L=-W/2,R=W/2,B=-H/2,U=H/2,Z=D/2,back=compact?4.9:-Z+32,top=terra?U-18:compact?U-59:U-30,left=L+(compact?7:14)
+ // Allow a thicker top radiator to clear the pump housing and memory latches.
+ if(!compact&&h?.aio&&!h.front)top-=Math.min(Math.max(0,H-465),Math.max(0,liquidDesign(h).depth-29))
  const mb=motherboard(b||{}),itx=mb.itx,two=mb.slots===2
  const card=graphics(gpu||{}),[gLen,gHeight,gDepth]=card.dims
  const unit=supply(parts.psu||{}),[pd,pw,ph]=unit.dims
@@ -162,14 +165,14 @@ export function coords(c,b,gpu,h,disk,extraFan,fixed,parts={}){
  const seating=[[9,8],[bw-9,bh-7],[bw-9,8],[9,bh-7],...(itx?[]:[[9,151],[bw-9,151]]),...(mb.atx?[[151,8],[151,bh-7],[151,151]]:[])]
  const [dw,dh,dd]=measurePart(disk)?.dims||[100.5,69.85,7]
  const driveX=R-74-dw/2,driveY=B+54,driveEdge=driveX+dw/2+4,driveZ=Z-9-dd/2
- const o={modular:unit.modular,mount:socketMount(b?.socket),ports:gpuPorts(gpu),hasBoard:!!b,hasGPU:!!gpu,hasPSU:!!parts.psu,W,H,D,L,R,B,U,Z,back,top,left,bh,bw,mb,tiny,m2x,m2y,ml,dimm,two,seating,center,cx,cy,slot,len,gHeight,gDepth,h,extraFan,compact,itx,plan,caseId:c?.id,
+ const o={terra,modular:unit.modular,mount:socketMount(b?.socket),ports:gpuPorts(gpu),hasBoard:!!b,hasGPU:!!gpu,hasPSU:!!parts.psu,W,H,D,L,R,B,U,Z,back,top,left,bh,bw,mb,tiny,m2x,m2y,ml,dimm,two,seating,center,cx,cy,slot,len,gHeight,gDepth,h,extraFan,compact,itx,plan,caseId:c?.id,
   hasDeck:!!(customSize&&['air207','lcd','timber','infinity'].includes(caseShape(c))),
   tray:disk?[driveX,driveY,driveZ,dw,dh,dd]:null,disk:[driveX,driveY,driveZ],satapwr:[driveEdge,driveY-14,driveZ],sata:[left+235,top-190,back+21],
   fan:[L+27,U-83,15],feedCPU:[L+49,U-26,-Z+8],feedATX:[L+292,U-123,-Z+8],feedGPU:[L+261,B+132,-Z+8],
   radiator:h?.front?[R-39,0,-1]:[-6,U-36,17],pump:[left+146,top-43,back+10],
   ramA:[left+dimm[two?0:1],top-83,back+8],ramB:[left+dimm[two?1:3],top-83,back+8],paste:[cx,cy,back+13],case:[0,0,0],board:center,cpu:[cx,cy,back+7],
   ram:[left+(parts.ram?.count===1?dimm[two?0:1]:(dimm[two?0:1]+dimm[two?1:3])/2),top-83,back+8],ssd:[left+m2x-ml/2,top-m2y,back+8],
-  cooler:[cx,cy,back+12],gpu:[L+2+len/2,slot-12,back+gHeight/2+7],psu:[L+pd/2+2,B+ph/2+9,8],psuSize:[pd,pw,ph],
+  cooler:[cx,cy,back+12],gpu:[L+2+len/2,slot-12,back+gHeight/2+7],psu:[L+pd/2+2,B+ph/2+9,Math.min(28,Z-pw/2-6)],psuSize:[pd,pw,ph],
   atx:[left+bw-12,top-100,back+14],eps:[left+28,top-10,back+15],panel:[left+bw-25,top-bh+(tiny?37:11),back+8],
   audio:[left+(tiny?16:34),top-bh+(tiny?36:11),back+11],usb:[left+(tiny?77:106),top-bh+(tiny?36:10),back+12],usb2:[left+(tiny?43:67),top-bh+(tiny?36:10),back+10],typec:[left+(tiny?106:142),top-bh+(tiny?36:10),back+12],sysfan:[left+28,top-(tiny?110:150),back+10],
   gpupwr:[L+2+len*.828,slot-12+19-gDepth/2,back+gHeight+8],cpufan:[left+(tiny?111:155),top-10,back+8]}
@@ -181,7 +184,7 @@ export function coords(c,b,gpu,h,disk,extraFan,fixed,parts={}){
  if(!compact){
   // All bends and cutouts refer to the same centres in the tray.
   const side=Math.min(R-42,left+bw+23),exitZ=back-20
-  const base=top-bh-14
+  const base=top-bh-12
   o.feedCPU=[o.eps[0],U-16,exitZ]
   o.feedATX=[side,o.atx[1],exitZ]
   o.feedGPU=[Math.min(side,o.gpupwr[0]+15),B+56,exitZ]
@@ -195,14 +198,14 @@ export function coords(c,b,gpu,h,disk,extraFan,fixed,parts={}){
  if(compact){
   // The A4 uses a vertical card on the reverse side of the spine.
   const gx=L+len/2+3,gy=B+19+gHeight/2,gz=-20
-  Object.assign(o,{psu:[81,-18,32.5],gpu:[gx,gy,gz],gpupwr:[L+len*.828+3,gy+gHeight/2+1,gz+19-gDepth/2],
-   gpuSeat:[L+88,B+15,-23],mains:[L-4,-106,33],video:[L-4,gy,-33],
+  Object.assign(o,{psu:terra?[86,-11,34]:[81,-18,32.5],gpu:[gx,gy,gz],gpupwr:[L+len*.828+3,gy+gHeight/2+1,gz+19-gDepth/2],
+   gpuSeat:[L+88,B+15,-23],mains:[L-4,B+13.5,33],video:[L-4,gy,-33],
    feedCPU:[31,43,15],feedATX:[23,-22,20],feedGPU:[139,32,-17],
    disk:[R-73,B+22,35],satapwr:[R-19,B+22,54],hasDeck:true})
  }
  if(h?.aio){
   const kit=liquidDesign(h)
-  o.radiator=h.front?[R-kit.depth-11,Math.max(0,U-23-kit.length/2),0]:[0,U-kit.depth-(compact?3:5),Math.min(compact?0:Z-kit.fan/2-14,Z-kit.fan/2-4)]
+  o.radiator=h.front?[R-kit.depth-11,Math.max(0,U-23-kit.length/2),0]:[0,U-kit.depth-(compact?3:5),compact?0:Z-kit.fan/2-4.5]
  }
  o.rear=rearLayout(o,card)
  return o
@@ -215,6 +218,12 @@ function tower(p,c,o,mode,open){
  let w=style.w,xr=style.xr,mini=style.mini
  let brand=/lian li/i.test(c.name)?'LIAN LI':c.brand||c.name.split(' ')[0]
  if(studio){open=false;o={...o,hasGPU:false,hasBoard:false,hasPSU:false}}
+ if(o.terra){
+  shell.terra(p,o,shape,open)
+  bodyKit.io(p,o,shape,0,0,mode>=0)
+  o.strips=p.userData.strips
+  return
+ }
  if(shape.id==='a4'){
   shell.a4(p,o,shape,open)
   bodyKit.io(p,o,shape,0,0,mode>=0)
@@ -331,7 +340,19 @@ function tower(p,c,o,mode,open){
  let rear=group(p,L+8,U-83,15);rear.rotation.y=Q
  box(rear,black,0,0,-3,136,140,4)
  plane(rear,vent(32,33,w?'#abb5cd':'#50566b'),0,0,0,135,139)
- if((studio||!o.extraFan)&&shape.rear)bodyKit.rotor(rear,0,0,16,iii||shape.id==='air216'?140:shape.timber||shape.inf?136:120,{w,mode:splitSide&&!shape.inf?-1:lightMode,num:7,brand})
+ // Standoffs bridge the sheet metal to the actual fan frame.
+ const stockSize=iii||shape.id==='air216'?140:shape.timber||shape.inf?136:120
+ const attachRear=(y,z,size)=>{
+  const pitch=50.8*size/120,dist=z-10.46*size/120
+  for(const i of [-1,1])for(const j of [-1,1]){
+   circ(rear,frame,pitch*i,y+pitch*j,dist/2-1,4,dist+3,Q,0,8)
+   screw(rear,pitch*i,y+pitch*j,-4,2.3)
+  }
+ }
+ if((studio||!o.extraFan)&&shape.rear)attachRear(0,16,stockSize)
+ if(o.extraFan&&!studio)attachRear(0,o.fan[0]-L-8,measurePart(o.extraFan).dims[0])
+ if(m.twoRear)attachRear(-121,16,120)
+ if((studio||!o.extraFan)&&shape.rear)bodyKit.rotor(rear,0,0,16,stockSize,{w,mode:splitSide&&!shape.inf?-1:lightMode,num:7,brand})
  if(m.twoRear)bodyKit.rotor(rear,0,-121,16,120,{w,mode:lightMode,num:7,brand})
  for(let j=0;j<slots;j++){
   if(o.hasGPU&&j<o.rear.count)continue
@@ -343,7 +364,13 @@ function tower(p,c,o,mode,open){
    const cap=group(p,L+12.9,y,74);cap.rotation.y=Q;screw(cap,0,0,.36,2.72)
   }else for(let n=0;n<3;n++)box(p,black,L+13,y,-34+42*n,1,5,33)
  }
- if(!shape.hasDeck&&!xr&&total>4&&!(o.h?.aio&&!o.h.front))for(let j=0;j<2;j++)fan(p,-78+131*j,U-20,7,118,lightMode,w,0,Q)
+ if(!shape.hasDeck&&!xr&&total>4&&!(o.h?.aio&&!o.h.front)){
+  for(let j=0;j<2;j++){
+   const x=-78+131*j
+   fan(p,x,U-20,7,118,lightMode,w,0,Q)
+   for(const a of [-50,50])for(const b of [-50,50])circ(p,frame,x+a,U-6,7+b,4,12,0)
+  }
+ }
  if(folded)bodyKit.lc3.roof(p,o,shape)
  else{
  const glassTop=m.roofGlass||m.family==='vision'||/vision compact/i.test(c.name)
@@ -489,6 +516,13 @@ function tower(p,c,o,mode,open){
    const diameter=Math.min(m.diameter||120,(H-(dual?26:105))/stacks-1)
    const rail=group(p,R-diameter/2-24,(dual?0:45)+((stacks-1)/2-j)*(diameter+1.1),back+(m.diagonal?56:17))
    if(m.diagonal)rail.rotation.y=-PI/4
+   const post=50.8*diameter/120
+   for(const a of [-post,post])for(const b of [-post,post]){
+    const base=rail.position.z-a*Math.sin(rail.rotation.y)-10*diameter/120*Math.cos(rail.rotation.y)
+    const end=-Z+6
+    const x=rail.position.x+a*Math.cos(rail.rotation.y)-10*diameter/120*Math.sin(rail.rotation.y)
+    if(base>end)circ(p,frame,x,rail.position.y+b,(base+end)/2,3.7,base-end+3,Q,0,8)
+   }
    bodyKit.rotor(rail,0,0,0,diameter,{w,mode:shape.lit?mode:-1,rim:true,brand,num:9})
   }
   if(m.deck){
@@ -864,11 +898,12 @@ function hoses(p,c,o,local=false){
     const x2=x-101-v.size[0]/2-11
     if(j===-1){
      const loop=[inlet,[inlet[0]+19,y-24,z+26],[x+17,y-65,z+30],[x-120,y-65,z+30],[x2-20,y-24,z+26],[x2,y-11,z+21]]
-     wire(p,0x151a20,loop,5.6)
+     if(local)wire(p,0x151a20,loop,5.6)
+     else leadWire(o,'hoseLink',p,0x151a20,loop,5.6)
      inlet.splice(0,3,x2,y+11,z+21)
     }
    }
-  const path=v.dual&&j===-1?[inlet,[inlet[0]-20,y+36,z+35],[x-147,y+83,z+94],[X-26,Y-40,Z+78],[X,Y,Z+(local?24:0)],[X,Y,Z]].filter((_,i)=>local||i!==4):
+  const path=v.dual&&j===-1?[inlet,[inlet[0]-20,y+36,z+35],[x-147,y+58,z+94],[X-72,Y-64,Z+65],local?[X,Y,Z+24]:front?[X-36,Y,Z]:[X,Y-36,Z],[X,Y,Z]]:
     local?[inlet,[inlet[0]+39,y+17*j,z+42],[X-28,y+29*j-4,z+99],[X+16,Y-42,Z+60],[X,Y,Z+21],[X,Y,Z]]:
    o.compact?[inlet,[inlet[0]+2,47,z+24],[inlet[0]+11,50,49-j*9],[-19,51.4,51-j*8],[31,50,50-j*10],[X-28,48,23-j*15],[X-10,48,Z],[X,56,Z],[X,Y,Z]]:
    front?[inlet,[inlet[0]+5,y+11*j,z+23],[inlet[0]+9,y+12*j,z+44],[inlet[0]+32,y-6+j*13,z+78],[X-88,Y-65+j*11,Z+62],[X-51,Y-23+j*8,Z+23],[X-21,Y,Z],[X,Y,Z]]:
@@ -880,34 +915,74 @@ function hoses(p,c,o,local=false){
 function cooler(p,c,mode){
  const spec=air(c)
  let w=c.white,col=w?0xdfe2ec:0x414655,z=spec.dims[2]-10
- if(c.height>0&&c.height<85){
-  const d=Math.max(79,Math.min(c.fanSize||92,120)),hi=Math.max(15,c.height-20)
+ const h=spec.dims[2],fanD=Math.min(spec.fan,140)
+ if(h<100){
+  const d=fanD,fanH=Math.min(15,h*.35),hi=h-fanH
   box(p,0xb87841,0,0,3,42,42,6,1)
-  for(let i=-17;i<18;i++)box(p,silver,i*d/36,0,(hi+5)/2,1.05,d*.92,hi-5,.44)
-  for(const i of [-1,1])for(const j of [-1,1])screw(p,i*36,j*37,hi,3)
-  fan(p,0,0,c.height-5,d,c.rgb?mode:-1,w);return
+  for(let i=-17;i<=17;i++)box(p,silver,i*d/36,0,(hi+5)/2,1.05,d*.92,hi-5,.44)
+  for(const i of [-1,1])for(const j of [-1,1])screw(p,i*d*.42,j*d*.42,hi,3)
+  const cage=fan(p,0,0,hi+fanH*.68,d,c.rgb?mode:-1,w)
+  cage.scale.z=fanH/(14.4*d/120)
+  return
  }
- let dual=spec.two
- if(dual){
-  for(let j=0;j<31;j++)box(p,w?silver:0x727a88,-69,0,32+j*3.42,42,118,1.55)
-  box(p,col,-69,0,z,45,119,5,2)
-  fan(p,-42,0,85,117,c.rgb?mode:-1,w,Q)
+ // A tower consists of a continuous fin pack, cap, sprung clips and pads.
+ // Position the actual frame (its origin is the blade plane) against the fins.
+ const dual=spec.two,half=dual?21:28,span=spec.dims[0],stackTop=h-7
+ const fanThickness=25,offset=half+fanThickness*10.46/14+1
+ const contacts=[]
+ const level=stackTop-fanD/2
+ const towers=dual?[0,-2*half-fanThickness-2]:[0]
+ box(p,grey,dual?-24:0,0,4,dual?100:49,48,8,2)
+ const pipes=Math.min(8,spec.pipes),pitch=(2*half-11)/Math.max(pipes,4)
+ for(const center of towers){
+  const t=group(p,center,0,0),gap=span*.38
+  for(let i=0;i<pipes;i++){
+   const x=(i-(pipes-1)/2)*pitch
+   wire(t,c.old?gold:silver,[[x,-gap,stackTop+3],[x,-gap,36],[x,0,5],[x,gap,36],[x,gap,stackTop+3]],Math.min(2.8,pitch*.41))
+   for(const j of [-1,1])circ(t,w?silver:grey,x,j*gap,stackTop+4,Math.min(3.6,pitch*.46),4)
+  }
+  const bottom=Math.max(13,Math.min(32,level-fanD*.36)),n=Math.ceil((stackTop-bottom)/2.6)
+  const fins=group(t)
+  for(let j=0;j<=n;j++)box(fins,w?0xcad2dd:0x727a88,0,0,bottom+j*(stackTop-bottom)/n,2*half,span-2,1.15)
+  box(t,col,0,0,stackTop+2.6,2*half,span,5.6,2)
+  for(let j=-11;j<=11;j++)box(t,w?0xc4c8d0:0x242938,0,j*3.4,stackTop+5.4,2*half-5,1,1)
+  label(t,c.brand||(c.old?'ID-COOLING':'DEEPCOOL'),0,0,stackTop+6.3,65,13,w?'#303640':'#d3dbef',0,0,Q)
+  if(!c.old)box(t,light(0x39efd2),-half*.64,0,stackTop+6,1.5,56,1)
+  const frame=fan(t,offset,0,level,fanD,c.rgb?mode:-1,w,Q)
+  frame.scale.z=fanThickness/(14*fanD/120)
+  const bolt=fanD*50.8/120,lip=half+fanThickness+1
+  for(const sign of [-1,1]){
+   const edge=sign*(span/2+.6)
+   const pads=[]
+   for(const v of [-1,1])pads.push(box(t,w?0xa7b1bf:dark,half+.5,sign*bolt,level+v*bolt,1.8,12,12,.5))
+   contacts.push({pads,fins,frame})
+   const clip=[[lip,sign*bolt,-bolt],[lip+1,edge,-bolt],[half-4,edge,-bolt*.66],
+    [half-6,edge,-12],[half-11,edge,-7],[half-11,edge,7],[half-6,edge,12],
+    [half-4,edge,bolt*.66],[lip+1,edge,bolt],[lip,sign*bolt,bolt]]
+   wire(t,0x8c969f,clip.map(([x,y,z])=>[x,y,level+z]),1.04)
+  }
  }
- label(p,c.name.slice(0,27),16,0,z+4.5,82,6,w?'#131b30':'#a6b1cd',0,0,Q)
- box(p,grey,0,0,4,49,48,9,2)
- const pipes=Math.min(8,spec.pipes),pitch=44/Math.max(pipes,4)
- for(let i=0;i<pipes;i++){
-  const x=(i-(pipes-1)/2)*pitch
-  wire(p,c.old?gold:silver,[[x,-48,z+3],[x,-48,36],[x,0,7],[x,48,36],[x,48,z+3]],Math.min(2.8,pitch*.41))
+ return contacts
+}
+// Measure the four actual pads before batch() merges the fixed hardware.
+// World-space distances include the final scale of the product.
+function contactGap(stack,contacts){
+ if(!contacts)return 0
+ stack.updateWorldMatrix(true,true)
+ const bounds=new Map()
+ const extent=m=>{
+  if(!bounds.has(m))bounds.set(m,new T.Box3().setFromObject(m,true))
+  return bounds.get(m)
  }
- box(p,0x383c49,0,0,85,48,113,104)
- for(let j=0;j<32;j++)box(p,w?silver:0x727a88,0,0,32+j*3.42,55,120,1.65)
- box(p,col,0,0,z,56,120,6,2)
- for(let i=0;i<pipes;i++)for(let b of [-1,1])circ(p,w?silver:grey,(i-(pipes-1)/2)*pitch,b*48,z+4,Math.min(3.6,pitch*.46),4)
- for(let j=0;j<23;j++)box(p,w?0xc4c8d0:0x242938,0,-38+j*3.4,z+3,49,1,1)
- label(p,c.brand||(c.old?'ID-COOLING':'DEEPCOOL'),0,0,z+4,65,13,w?'#353e4d':'#d3dbef',0,0,Q)
- if(!c.old)box(p,light(0x39efd2),-16,0,z+4,1.5,56,1)
- fan(p,44,0,85,Math.min(spec.fan,140),c.rgb?mode:-1,w,Q)
+ const gap=(a,b)=>Math.max(...['x','y','z'].map(k=>Math.max(a.min[k]-b.max[k],b.min[k]-a.max[k])))
+ let worst=0
+ for(const {pads,fins,frame} of contacts){
+  let shell
+  frame.traverse(m=>{if(m.userData.fanFrame)shell=m})
+  if(!shell)return 25
+  for(const pad of pads)worst=Math.max(worst,gap(extent(fins),extent(pad)),gap(extent(shell),extent(pad)))
+ }
+ return worst
 }
 function drive(g,a){
  const hdd=a.hdd,[w,h,d]=measurePart(a).dims
@@ -1007,6 +1082,7 @@ function cables(p,key,o){
    const d=(i-(n-1)/2)*2.66,xx=x+(big?0:d),yy=y+(big?d:0)
    const path=gpu?[[xx,y,z],[xx,y+9,z],[xx+5,y+15,z-4],[xx+20,44,-44+d],[a+22,46,-24+d],[a+17,47,4+d],[a+d*.6,b+10,c],[a+d*.6,b,c]]:
     big?[[xx,yy,z+6],[xx,yy,z+21],[x+10,yy,z+24],[10,yy,32],[10,42+d*.28,29],[30,43+d*.39,24],[a-8,46,c+d*.46],[a+d*.6,b+8,c],[a+d*.6,b,c]]:
+    o.terra?[[xx,y,z+6],[xx,y,z+16],[xx+10,o.U-14,25+d],[14,o.U-14,25+d],[23,76,29+d],[a+d*.6,b+12,c],[a+d*.6,b,c]]:
     [[xx,y,z+6],[xx,y,z+17],[xx+12,54,34],[xx+21,54,17+d],[22,53,16+d],[a+d*.6,b+11,c],[a+d*.6,b,c]]
    wire(p,i%2?0x2a2c33:0x191c23,path,1.15)
   }
@@ -1032,7 +1108,7 @@ function cables(p,key,o){
   box(p,metal,x,y,z+4,12,6,10,1)
   const [fx,fy,fz]=o.fan,[rx,ry,rz]=o.radiator,[cx,cy,cz]=o.cooler
   const tip=key==='sysfan'?[fx+7,fy-48,fz-38]:key==='pump'?[cx+18,cy+24,cz+27]:
-   [cx+41,cy+44,cz+Math.min(121,(o.h?.height||140)*.62)]
+   [cx+36,cy+40,cz+Math.min(121,air(o.h||{}).dims[2]*.74)]
   if(key==='cpufan'&&o.h?.aio){
    // Connect to the fixed edge of the fan frame. Route outside the blade sweep.
    const fan=liquidDesign(o.h).fan
@@ -1040,7 +1116,7 @@ function cables(p,key,o){
    const [u,v,w]=anchor
    const steps=o.compact?[[x+9,55,z+12],[x+19,57,w+6],[u,58,w]]:
     o.h.front?[[x+8,o.U-12,z+9],[u-29,o.U-12,w-8],[u-10,v+8,w-8]]:
-    [[x+10,y-6,z+25],[u-8,v-6,w-9]]
+    [[x+5,y+8,z+21],[x+6,Math.min(o.U-6,y+9),w-6],[u,Math.min(o.U-6,y+9),w-6],[u,v,w-6]]
    wire(p,black,[[x,y,z+7],[x,y,z+13],...steps,anchor],1.65)
    return
   }
@@ -1059,26 +1135,59 @@ function cables(p,key,o){
   box(p,metal,x,y-1,z+11,pw-3,ph-2,3,.7)
   if(key==='panel')label(p,'PWR',x,y,z+12.8,6,2.2)
   const pin=contact(o,jack)||[R-23,U-9,shift]
+  const face=o.strips?.flatMap(s=>s.ports).find(node=>node.key===jack)
+  if(face){
+   const end=face.point
+   box(p,black,...pin.map((v,i)=>(v+end[i])/2),...pin.map((v,i)=>Math.max(5,Math.abs(end[i]-v))),.65)
+  }
   const lanes=['audio','usb2','usb','typec','panel'].filter(k=>ports.includes(k==='panel'?'power':k))
   const lane=Math.max(0,lanes.indexOf(key)),n=lanes.length-1-lane
   if(o.compact){
    const edge=B+9+lane*5.6,track=R-12,layer=31+lane*7.2
+   if(o.terra){
+    wire(p,black,[[x,y,z+11],[x,y-6,z+21],[x+3,edge,layer],[R-30,edge,layer],[R-20,edge,pin[2]],[R-13,pin[1],pin[2]],pin],rad)
+    return
+   }
    wire(p,black,[[x,y,z+11],[x,y-6,z+21],[x+3,edge,layer],[track-21,edge,layer],[track,edge+2,layer],[track,pin[1]-8,layer],[pin[0],pin[1],pin[2]-6],pin],rad)
    return
   }
   const entryY=o.baseExit,gx=o.ioExit[key],high=pin[1]>0
-  const depth=-Z+14+lane*2.1,side=R-26-lane*8
+  const depth=-Z+17.5+lane*1.55,side=R-26-lane*8
   const row=entryY-10-n*8
   const py=pin[1]+(high?-9:9)
   const route=[[x,y,z+11],[x,y-4,z+19],[gx,entryY+1,z+19],[gx,entryY,z+7],[gx,entryY,o.back-10],[gx,entryY,depth],
    [gx,row,depth],[side,row,depth],[side,py,depth]]
-  if(o.h?.front&&high)route.push([side,U-9-n*1.5,depth],[side,U-9-n*1.5,pin[2]])
+  if(d.loc==='bank'||d.loc==='column'){
+   const bank=d.loc==='bank'
+   const z0=bank?pin[2]+11+lane*9:pin[2]-17-lane*9
+   route.pop()
+   // Keep the vertical runs parallel and enter the switch along its normal.
+   route.push([side,pin[1]-48,depth],[side,pin[1]-31,z0],[side,pin[1],z0])
+   if(bank)route.push([side,pin[1],pin[2]],[pin[0]-6,pin[1],pin[2]])
+   else route.push([pin[0],pin[1],z0],[pin[0],pin[1],pin[2]-6])
+   wire(p,black,[...route,pin],rad)
+   return
+  }else if(d.loc==='rail'){
+   route.pop()
+   const start=pin[1]+12+lane*9
+   route.push([side,start,depth],[pin[0],start,depth],[pin[0],start,pin[2]-14],[pin[0],pin[1],pin[2]-9])
+   wire(p,black,[...route,pin],rad)
+   return
+  }else if(o.h?.front&&high){
+   route.pop()
+   const xx=R-17-lane*8
+   route.push([side,U-42,depth],[xx,U-10,depth],[xx,U-10,pin[2]],[pin[0],U-10,pin[2]])
+  }
   else if(o.h?.aio&&high){
    const edge=Math.min(R-7,liquidDesign(o.h).length/2+5+lane*6.7)
    const rowY=py-5-lane*9
    route.pop()
    route.push([side,rowY,depth],[edge,rowY,depth],[edge,rowY,pin[2]])
-  }else route.push([side,py,(depth+pin[2])/2])
+  }else{
+   const rowY=py+(high?-1:1)*(8+lane*9)
+   route.pop()
+   route.push([side,rowY,depth],[side,rowY,pin[2]],[pin[0],rowY,pin[2]])
+  }
   route.push([pin[0],py,pin[2]],pin)
   wire(p,0x20242d,route,rad)
   return
@@ -1096,10 +1205,12 @@ function cables(p,key,o){
     eps?[[dx,y,z+12],[dx,y+2,z+21],[dx,b-7,z+24],[dx,b,z+14],[dx,b,o.back-10],[dx,b,d]]:
     [[dx,y,z+4],[dx,y-4,z+17],[dx,y-20,Math.min(o.Z-13,z+27)],[dx,y-42,Math.min(o.Z-14,z+26)],[gx+off*2.2+shift*.68,gy+28,gz+4],[gx+off*2.2+shift*.68,gy-4,gz],[gx+off*2.2+shift*.68,b+17,gz-24],[a+off*2.2+shift*.68,b,d]]
   const dz=off*1.95,offset=off*2.5
-  if(main)path.push([a+14+offset,b-33,d-3],[a+14+offset,sy+42,d-3],[a+3+offset,sy+22,d-3],[sx+43+offset,sy+22,d-3],[sx+30+offset,sy+13,sz+dz-15],[sx+15,sy,sz+dz],[sx,sy,sz+dz])
-  else if(eps)path.push([dx,b-20,d-6],[dx,sy+81,d-6],[dx+27,sy+65+offset,d-6],[sx+8,sy+65+offset,d-6],[sx+13,sy+43+offset,d-6],[sx+15,sy+24,sz+dz],[sx+13,sy,sz+dz],[sx,sy,sz+dz])
+  // Leave the tray below the front-panel lanes on low, wide chassis.
+  const turn=Math.max(o.B+14,Math.min(sy+7,o.baseExit-48))
+  if(main)path.push([a+14+offset,b-33,d-4],[a+14+offset,sy+42,d-4],[a+3+offset,sy+14,d-4],[sx+34+offset,turn,d-4],[sx+29+offset,Math.min(turn,sy+4),sz+dz-26],[sx+24,sy+2,sz+dz],[sx+13,sy,sz+dz],[sx,sy,sz+dz])
+  else if(eps)path.push([dx,b-20,d-9],[dx,sy+81,d-9],[dx+27,sy+65+offset,d-9],[sx+8,sy+65+offset,d-9],[sx+13,sy+43+offset,d-9],[sx+13,sy+13,d-9],[sx+15,sy+12,sz+dz],[sx+13,sy,sz+dz],[sx,sy,sz+dz])
   else{
-   path.splice(-2,2,[gx+off*2.2+shift*.68,gy-18,gz-4],[gx+off*2.2+shift*.68,sy+14,gz-16],[sx+42,sy-12,sz+dz+12],[sx+18,sy-6,sz+dz],[sx,sy,sz+dz])
+   path.splice(-2,2,[gx+off*2.2+shift*.68,gy-18,gz-4],[gx+off*2.2+shift*.68,sy+14,gz-16],[sx+53,sy+(o.modular?(o.ports.indexOf(port)>1?9:-10):-10-6*Math.max(0,o.ports.indexOf(port))),sz+dz],[sx+18,sy,sz+dz],[sx,sy,sz+dz])
   }
   wire(p,i%3===1?0x343846:col,path,main?1.24:1.03)
  }
@@ -1133,6 +1244,7 @@ export function make(k,a,o,mode=0,open=false,placement='mounted'){
   if(v.dual){
    const mate=group(g,-101,0,0);mate.rotation.z=PI
    pump(mate,a,mode)
+   fixture.clamp(mate,o.mount,true,loose)
   }
   if(open===4){
    let rad=group(g,22,153,18);rad.rotation.x=-Q;radiator(rad,a,mode)
@@ -1142,10 +1254,13 @@ export function make(k,a,o,mode=0,open=false,placement='mounted'){
  else if(k==='radiator'){let mount=group(g);if(o.h.front)mount.rotation.set(0,PI,-Q,'ZYX');radiator(mount,o.h,mode);const kit=liquidDesign(o.h);fixture.radiatorFrame(mount,o,kit,seats(kit))}
  else if(k==='hoses'){g.position.set(0,0,0);hoses(g,o.h,o)}
  else if(k==='cooler'){
-  const stack=group(g);cooler(stack,a,mode)
+  const stack=group(g),contacts=cooler(stack,a,mode)
   const [width,depth,height]=air(a).dims
-  const extent=new T.Box3().setFromObject(stack,true).getSize(new T.Vector3())
+  const localBox=new T.Box3().setFromObject(stack,true),extent=localBox.getSize(new T.Vector3())
   stack.scale.set(depth/extent.x,width/extent.y,height/extent.z)
+  stack.position.z=-localBox.min.z*stack.scale.z
+  g.userData.contact=stack.position.z
+  g.userData.fanGap=contactGap(stack,contacts)
   fixture.clamp(g,o.mount,false,loose)
  }
  else if(k==='psu'){

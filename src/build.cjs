@@ -16,7 +16,7 @@ if(process.argv[2]==='thumb'){
  let licenses=['three/LICENSE','lucide/LICENSE','@fontsource-variable/onest/LICENSE'].map(f=>fs.existsSync('../node_modules/'+f)?read('../node_modules/'+f):'').join('\n')
  const assets=Object.keys(JSON.parse(read('meshes/credits.json')))
  const title='PC Lab · Мастерская сборки ПК'
- const head='<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#1a1b1d"><title>'+title+'</title><style>'+font+read('style.css')+read('picker.css')+read('scan.css')+read('workshop.css')+'</style></head><body>'+read('ui.html')
+ const head='<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#1a1b1d"><title>'+title+'</title><style>'+font+read('style.css')+read('picker.css')+read('scan.css')+read('workshop.css')+read('money.css')+'</style></head><body>'+read('ui.html')
  const foot='<!--'+licenses.replaceAll('--','—')+'--></body></html>'
  const bundle='window.ICONS='+JSON.stringify(icons)+';'+compile('start.js')
  const files=Object.fromEntries(assets.map(k=>[k,fs.readFileSync('meshes/'+k+'.glb').toString('base64')]))

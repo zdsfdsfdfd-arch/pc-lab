@@ -28,6 +28,10 @@ const {pathToFileURL}=require('node:url')
   assert.match(clearance,/Запас длины/)
   assert(!clearance.includes('undefined'))
   await click('dismiss')
+  for(const [code,suffix] of [['USD','$'],['UZS','сум'],['RUB','₽']]){
+   await page.locator('#currency').selectOption(code)
+   assert((await page.locator('.total').first().innerText()).includes(suffix))
+  }
   const before=await page.locator('#hud h1').innerText()
   const presets=require('../src/rigs.json')
   for(const [i,rig] of presets.entries()){
@@ -36,6 +40,10 @@ const {pathToFileURL}=require('node:url')
    await click('rig:'+i)
    assert.equal(await page.locator('#hud h1').innerText(),rig.title)
    assert(!await isDesk())
+   await click('fitReport')
+   const three=await page.locator('.geometryDetails').innerText()
+   assert.match(three,/зазоры соблюдены/,rig.title+' '+three)
+   await click('dismiss')
    await locked()
    await click('mountView')
    assert.match(await page.locator('#mountView').innerText(),/AM[45]/)
@@ -169,6 +177,38 @@ const {pathToFileURL}=require('node:url')
   const [meshResponse]=await Promise.all([url?page.waitForResponse(r=>r.url().endsWith('/meshes/cpu.glb')):null,click('ref:cpu')])
   await page.locator('#hud .learnhud').waitFor()
   if(meshResponse)assert.equal(meshResponse.status(),200)
+  // Resume at GPU power, then complete the actual drag in a fresh browser
+  // profile. Changing just the board puts the lower headers under the card.
+  for(const board of ['14_0','14_2']){
+   const ids=['d5e8a2705e4dced20',board,'23_0','26_0','47_0','rtxgvn4090aerooc24gd','31_0','dcac54cc06990ed20',null,null,null]
+   const progress={['hands:'+ids.join('|')]:{part:'gpupwr',skipped:[],attempts:0}}
+   await page.evaluate(data=>localStorage.setItem('pcLab.ru.v1',JSON.stringify(data)),{current:{ids,name:'Проверка кабелей',mode:0},progress})
+   await page.reload({waitUntil:'commit'})
+   await page.locator('#stage.atDesk #toolbar').waitFor()
+   assert.equal(await page.locator('#hud h1').innerText(),'Проверка кабелей')
+   await click('manual')
+   await page.locator('.toolpad').first().waitFor()
+   if(!await page.locator('.aim:visible').count())await click('mhint')
+   const center=async selector=>{
+    const node=page.locator(selector).first()
+    await node.waitFor()
+    const box=await node.boundingBox()
+    return [box.x+box.width/2,box.y+box.height/2]
+   }
+   await page.mouse.move(...await center('.toolpad'))
+   await page.mouse.down()
+   await page.mouse.move(...await center('.aim'),{steps:4})
+   await page.mouse.up()
+   await page.locator('[data-act=mnext]').waitFor()
+   const status=await page.locator('#handfeedback .mountCheck').innerText()
+   if(board==='14_0')assert.match(status,/конфликтов.*нет/)
+   else{
+    assert.match(status,/Видеокарта закрывает/)
+    await click('details3d')
+    assert.match(await page.locator('dialog[open] .geometryDetails').innerText(),/кнопка питания/)
+    await click('dismiss')
+   }
+  }
   assert.deepEqual(errors,[])
   console.log('Desk, quality, compatibility, AIO mounting in either order, saved selection, boot lock, manual mode and compact layout passed.')
  }finally{await browser.close()}

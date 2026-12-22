@@ -155,5 +155,38 @@ export function panelKit({group,box,circ,torus,mesh,plane,label,light,screw}){
   box(p,0x08080a,-82,-101,-27,118,1.23,5,.43)
   for(const i of [-1,1])box(p,inner,-4,66,i*59,309,4.8,10,.96)
  }
- return {grill,skin,ioA4,a4,usb}
+ function terra(p,o,d,open){
+  // Separate SFX / Mini-ITX and vertical GPU chambers around a central spine.
+  const {W,H,D,L,R,B,U,Z}=o
+  const metal=d.style.tone||0x858782,inner=0x343736
+  box(p,inner,0,0,0,W-6,H-7,3)
+  box(p,metal,R-2,21,0,4,H-42,D,2)
+  box(p,0x97653f,R-2,B+21,0,4,42,D,1.3)
+  for(let i=0;i<14;i++)box(p,i%3?0x956039:0x996743,R+.1,B+3+i*2.7,0,.4,.53,D-1)
+  for(const t of [-1,1]){
+   box(p,metal,0,t*(U-1),0,W-6,2,D-1)
+   grill(p,0,t*U,0,W-25,D-23,'slots',metal,4.6,-t*Q)
+   const side=group(p,0,0,t*(Z-1))
+   if(t<0)side.rotation.y=Math.PI
+   if(!open){
+    box(side,metal,0,0,0,W-9,H-5,2,1)
+    grill(side,0,4,1.6,W-26,H-30,'slots',metal,5.1)
+   }
+   for(const x of [-1,1]){
+    box(side,inner,x*(R-7),0,-5,6,H-5,4)
+    box(p,inner,x*(R-27),B-3,t*(Z-18),40,6,21,1)
+   }
+  }
+  const rear=group(p,L+1,0,0);rear.rotation.y=-Q
+  punch(box,rear,inner,D-4,H-2,0,2,rearHoles(o))
+  for(const [,y,z] of o.hasGPU?o.gpuBolts:[])screw(rear,z,y,2,2.7)
+  box(rear,cavity,33,B+13.5,1.5,32,16,2.65,2)
+  for(const x of [23,33,43])box(rear,0xa4a5ab,x,B+14,3,1.6,6,.62)
+  for(const [x,y] of o.seating)circ(p,0xb59b61,o.left+x,o.top-y,2.88,2.46,3,Q,0,6)
+  for(const x of [25,146])box(p,inner,x,-11,3,5,108,5)
+  for(const y of [-65,43])box(p,inner,86,y,13,127,7,24,1)
+  box(p,inner,L+78,B+14,-27,132,10,14,1)
+  box(p,0x111214,L+78,B+19,-27,115,1.4,5)
+ }
+ return {grill,skin,ioA4,a4,terra,usb}
 }

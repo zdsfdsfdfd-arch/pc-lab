@@ -207,7 +207,7 @@ export function caseTools({group,box,circ,torus,plane,light,mesh,label,tex,vent,
   const a=group(parent,x,y,z);a.scale.setScalar(diam/120)
   const panel=w?0xdadfe9:0x242836
   if(!settings.wheel){
-  mesh(a,once('rim',fanFrame),panel,0,0,-10)
+  mesh(a,once('rim',fanFrame),panel,0,0,-10).userData.fanFrame=true
   torus(a,w?0xb5bdc9:dark,0,0,3.56,56.3,1.15)
   circ(a,w?0x687183:0x0a0e15,0,0,-9.5,55.9,1,Q,0,64)
   for(let j=0;j<4;j++){

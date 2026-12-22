@@ -4,10 +4,20 @@ fs.mkdirSync(path.dirname(file),{recursive:true})
 require('esbuild').buildSync({
  stdin:{resolveDir:path.join(root,'src'),contents:[
  "export * from './parts.js'", "export * from './grouping.js'", "export * from './hardware.js'", "export * from './fit.js'", "export * from './casekit.js'",
- "export * from './practice.js'", "export * from './liquid.js'", "export * from './catalogGeometry.js'", "export * from './model.js'", "export * from './thermal.js'", "export * from './mounts.js'", "export * as T from 'three'"
+ "export * from './practice.js'", "export * from './liquid.js'", "export * from './catalogGeometry.js'", "export * from './model.js'", "export * from './thermal.js'", "export * from './mounts.js'", "export * from './money.js'", "export * as T from 'three'"
  ].join('\n')},bundle:true,platform:'node',outfile:file
 })
 const {catalog,rowOf,filterRows,sortProducts,modelGroups,byKey,defaultSet,check,practice,design,caseTools,coords,T,seats,liquidDesign,measured,attachmentPoints}=require(file)
+const {money,fromRub,toRub,parseRates}=require(file)
+assert.equal(parseRates([]),undefined)
+const fx=[{Ccy:'RUB',Rate:'151.50',Nominal:'1',Date:'05.05.2026'},{Ccy:'USD',Rate:'124000',Nominal:'10',Date:'05.05.2026'}]
+assert.deepEqual(parseRates(fx),{day:'2026-05-05',rub:151.5,usd:12400})
+assert(!parseRates([{...fx[0],Nominal:0},fx[1]]))
+assert(!parseRates([{...fx[0],Date:'06.05.2026'},fx[1]]))
+for(const code of ['RUB','USD','UZS']){
+ assert(Math.abs(toRub(fromRub(75079,code),code)-75079)<1)
+ assert.equal(money(null,code),'Нет цены')
+}
 const rows=Object.values(catalog).flat().map(rowOf)
 const defaults={q:'',quality:'',sort:'ready'}
 const ready=filterRows(rows,{...defaults,quality:'ready'})
@@ -98,7 +108,11 @@ const search=filterRows(ready,{...defaults,q:'A4H2O'})
 const groups=modelGroups(search,defaults,[])
 assert.equal(groups.length,1);assert.equal(groups[0].items.length,2)
 const p={...byKey(defaultSet),case:groups[0].sample.a}
-const {positionFor,radiatorFit,candidateFit}=require(file)
+const {parts,positionFor,radiatorFit,candidateFit}=require(file)
+const wideGPU=parts.rtxgvn4090aerooc24gd
+assert.match(candidateFit({board:parts['14_2']},wideGPU).issue.why,/нижние разъёмы/)
+assert(!candidateFit({gpu:wideGPU},parts['14_2']).ok)
+assert(candidateFit({board:parts['14_0']},wideGPU).ok)
 const compactCase=findCase(/CH160 PLUS/i)
 const a3=findCase(/LIAN LI A3.mATX /i)
 const water360=coolers.find(a=>/LE360 V2/i.test(a.name))
@@ -163,7 +177,7 @@ for(const {a,m,ready} of rtxRows){
  }
  for(const k of ['feedGPU','gpupwr'])assert.equal(s.some(t=>t.part===k),!!a.plugs.length)
  for(const c of catalog.case){
-  const ok=!(c.limit&&g.dims[0]>c.limit)&&!(c.a4h2o&&(g.dims[2]>60||g.dims[1]>150))
+  const ok=!(c.limit&&g.dims[0]>c.limit)&&!(c.a4h2o&&(g.dims[2]>60||g.dims[1]>150))&&!(c.terra&&(g.dims[1]>145||g.dims[2]>(g.dims[1]>131?62:72)))
   assert.equal(candidateFit({case:c},a).ok,ok,c.name+' / '+a.name)
   assert.equal(candidateFit({gpu:a},c).ok,ok,c.name+' / '+a.name)
  }
@@ -239,7 +253,10 @@ for(const a of catalog.case){
  assert([o.W,o.H,o.D].every(n=>Number.isFinite(n)&&n>0))
  kit.io(root,o,d,0,0,true)
  const ports=root.userData.strips.flatMap(r=>r.ports)
- if(o.compact)assert.deepEqual(ports.map(e=>e.key),['power','typec','mic','audio','usb'])
+ if(o.terra){
+  assert.deepEqual(ports.map(e=>e.key),['power','usb','typec'])
+  assert.deepEqual([o.W,o.H,o.D],[343,212,153])
+ }else if(o.compact)assert.deepEqual(ports.map(e=>e.key),['power','typec','mic','audio','usb'])
  assert(ports.some(e=>e.key==='power'),a.name)
  for(const port of ports){
   const [x,y,z]=port.point.map(Math.abs)

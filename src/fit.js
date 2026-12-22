@@ -1,7 +1,7 @@
 import {liquidDesign} from './liquid'
 import {chassis,isA4} from './chassis'
 import {storedImage} from './profile'
-import {graphics,air} from './hardware'
+import {graphics,air,motherboard} from './hardware'
 
 // Only mounting faces supported by the lessons are listed. A bank of fans
 // on a photo does not establish support for an equally wide radiator.
@@ -36,6 +36,7 @@ export function setFitProfile(c){
   if(hit[5])c.stackLimit=hit[5]
  }
  if(isA4(c))c.stackLimit=55
+ if(/fractal.*terra/.test(name))Object.assign(c,{terra:true,itxOnly:true,sfxOnly:true,limit:322,high:77})
  const spec=storedImage(c)?.spec||c.spec||''
  if(/mini.itx/i.test(spec)&&!/(?:micro|standard|e).atx|\batx\b/i.test(spec)){
   c.itxOnly=true;c.mini=true
@@ -90,6 +91,13 @@ export function positionFor(p,front=false){
 }
 export function clearanceWarnings(p){
  const out=[]
+ // PCIe seat sits 165 mm below the upper edge of a Micro-ATX board.
+ // Budget 11 mm for the header row and 4 mm for the plug's upper lip.
+ if(p.board&&p.gpu&&motherboard(p.board).form==='Micro-ATX'){
+  const depth=graphics(p.gpu).dims[2],limit=244-(165-4)-11-4
+  if(depth>limit)out.push({a:'gpu',b:'board',uncertain:true,
+   why:'Карта толщиной '+depth+' мм может закрыть нижние разъёмы Micro-ATX. В этой 3D-модели над ними есть '+limit+' мм. Проверь расположение PCIe на плате или выбери более тонкую карту.'})
+ }
  if(p.case&&p.gpu&&!p.gpu.length&&p.case.limit&&graphics(p.gpu).dims[0]>p.case.limit)
   out.push({a:'gpu',b:'case',why:'Расчётная длина видеокарты превышает лимит корпуса '+p.case.limit+' мм. Уточни длину этой версии.',uncertain:true})
  if(p.case&&p.cooler&&!p.cooler.aio&&p.case.high&&!p.cooler.height&&air(p.cooler).dims[2]>p.case.high)

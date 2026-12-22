@@ -1,4 +1,5 @@
 import {socketMount} from './mounts'
+import {diagnostic} from './inspection'
 import {thermalPanel} from './thermal'
 import rigs from './rigs.json'
 import rigPhotos from './rigthumbs.json'
@@ -23,7 +24,7 @@ const act=(a,s,cls='',extra='')=>'<button data-act="'+a+'" class="'+cls+'" '+ext
 const tool=(a,ic,title)=>act(a,icon(ic),'icon','aria-label="'+title+'" title="'+title+'"')
 const thumb=(id,eager=true)=>miniature(parts[id],eager)
 listenPhotos()
-const rub=num=>num==null?'Нет цены':num.toLocaleString('ru-RU')+' ₽'
+import {money as rub,rateNote,symbol,fromRub,toRub,initCurrency} from './money'
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const link=(url,title)=>'<a target="_blank" rel="noopener noreferrer" href="'+url+'">'+title+icon('ArrowUpRight')+'</a>'
 const modal=$('#modal'),side=$('#side'),hud=$('#hud'),toolbar=$('#controls'),tip=$('#tip')
@@ -159,7 +160,7 @@ function addDNS(k){
   paste:num('weight','Масса, г',1,250)
  }
  let opts=keys.map(v=>'<option value="'+v+'" '+(k===v?'selected':'')+'>'+titles[v]+'</option>').join('')
- dialog('Из карточки DNS','<p>Открой '+link(shopSearch(k),'поиск DNS')+' и перенеси данные товара. Модель сохранится в этом браузере и получит схематичный 3D-вид.</p><form id="newItem"><label>Категория<select name="kind">'+opts+'</select></label><label>Ссылка на товар DNS<input type="url" name="url" placeholder="https://www.dns-shop.ru/product/…" required></label><label>Название<input name="title" required maxlength="86" placeholder="Бренд и модель"></label><label>Цена в DNS, ₽<input type="number" name="price" min="1" max="9999999" required></label><div id="specific"></div><p class="small" id="formerror" role="status"></p><button type="submit" class="primary">Добавить и выбрать</button></form>')
+ dialog('Из карточки DNS','<p>Открой '+link(shopSearch(k),'поиск DNS')+' и перенеси данные товара. Модель сохранится в этом браузере и получит схематичный 3D-вид.</p><form id="newItem"><label>Категория<select name="kind">'+opts+'</select></label><label>Ссылка на товар DNS<input type="url" name="url" placeholder="https://www.dns-shop.ru/product/…" required></label><label>Название<input name="title" required maxlength="86" placeholder="Бренд и модель"></label><label>Цена, '+symbol()+'<input type="number" name="price" min="0.01" step="any" max="'+fromRub(9999999)+'" required></label><div id="specific"></div><p class="small" id="formerror" role="status"></p><button type="submit" class="primary">Добавить и выбрать</button></form>')
  let form=$('#newItem')
  function redraw(){
   k=form.elements.kind.value
@@ -177,7 +178,7 @@ function addDNS(k){
   if(name.length<2||/[<>&"\\]/.test(name))return issue('Укажи название модели без специальных символов.')
   if(k==='board'&&((d.socket==='AM4'&&d.mem!=='DDR4')||(['AM5','LGA 1851'].includes(d.socket)&&d.mem!=='DDR5')))return issue('Сверь поколение памяти и сокет платы.')
   const brand=name.split(' ')[0].slice(0,17),id='u'+Date.now().toString(36)
-  let a={type:k,name,full:titles[k]+' '+name,brand,custom:true,price:+d.price,url:url.origin+url.pathname,id}
+  let a={type:k,name,full:titles[k]+' '+name,brand,custom:true,price:toRub(d.price),url:url.origin+url.pathname,id}
   const defs={
    board:{socket:d.socket,mem:d.mem,atx:d.size==='ATX',panel:'PANEL',series:'MAINBOARD',spec:d.socket+' · '+d.size+' · '+d.mem},
    ram:{mem:d.mem,gb:+d.gb,count:+d.count,rgb:/RGB/i.test(name),spec:d.mem+' · '+d.gb+' ГБ · '+d.count+' шт.'},
@@ -225,7 +226,7 @@ function show(opt={}){
   if(p.board&&p.case){const ports=design(p.case,scanOf(p.case)).switches;visible.push('panel',...['audio','usb2','usb','typec'].filter(key=>ports.includes(key)));if(p.fan||design(p.case,scanOf(p.case)).rear)visible.push('sysfan')}
   if(p.gpu&&p.gpu.pins!=='нет'&&p.psu&&p.case)visible.push(...gpuPorts(p.gpu).map(t=>t.id))
  }
- app.build(p,{stage:desk?'desk':'normal',mode:build.mode,spread,labels,openPanel:openPanel&&!spread,visible:visible.filter(k=>!(build.omitted||[]).includes(k)),...opt})
+ app.build(p,{onAudit:showInspection,stage:desk?'desk':'normal',mode:build.mode,spread,labels,openPanel:openPanel&&!spread,visible:visible.filter(k=>!(build.omitted||[]).includes(k)),...opt})
  $('#empty')?.remove()
  if(!build.ids.some(Boolean)){
    tip.innerHTML=''
@@ -272,6 +273,33 @@ function fitDimensions(p){
  if(p.cooler?.aio&&p.cooler.front&&limit&&!p.case?.gpuWithRadiator)noteText+=note('Запас оценён с учётом толщины переднего радиатора. Проверь расположение вентиляторов и длину кабеля питания.')
  return sizes+noteText
 }
+function geometryReport(o){
+ const flags=o?.faults
+ if(!flags)return ''
+ return '<div class="geometryDetails"><h3>Проверка в 3D</h3>'+
+  (flags.length?flags.map(f=>'<p>'+esc(diagnostic(f))+'</p>').join(''):'<p>В проверенных местах зазоры соблюдены. Проверено жгутов и шлангов — '+o.bundleCount+'.</p>')+
+  '<p class="small">Проверка использует расчётные габариты деталей и траектории жгутов. Размеры отдельных моделей могут отличаться.</p></div>'
+}
+function showInspection(o){
+ const flags=o.faults
+ if(!flags)return
+ const badge=side.querySelector('.fitReport')
+ if(badge&&flags.length){
+  badge.classList.add('needsCheck')
+  badge.innerHTML=icon('TriangleAlert')+'<span>Проверь размещение в 3D · '+flags.length+'</span>'+icon('ChevronRight')
+ }
+}
+function checkStep(o){
+ const target=$('#handfeedback')
+ if(!target||!o.faults)return
+ const warnings=o.faults.length
+ if(!warnings&&!session?.ok)return
+ const box=document.createElement('div')
+ box.className='mountCheck'+(warnings?' problem':'')
+ box.innerHTML=(warnings?icon('TriangleAlert'):icon('Check'))+(warnings?'<span>'+esc(diagnostic(o.faults[0]))+'</span>':'<span>3D · Видимых конфликтов в проверенных местах нет</span>')
+ if(warnings>1)box.innerHTML+=act('details3d','Все ('+warnings+')','textlink')
+ target.append(box)
+}
 function fitReport(){
  const p=data(),conf=[...errors(),...clearanceWarnings(p)]
  const describe=e=>'<div class="fitIssue"><h3>'+titles[e.a]+' · '+titles[e.b]+'</h3><p>'+esc(e.why)+'</p><div class="cols">'+[e.a,e.b].map(k=>act('findFit:'+k,titles[k],'secondary')).join('')+'</div></div>'
@@ -279,7 +307,7 @@ function fitReport(){
  const alt=p.case&&p.cooler?.aio&&!radiatorFit(p.case,p.cooler,p.gpu,!build.front)
  const layout=p.case?'<h3>'+esc(p.case.name)+'</h3><p>'+esc(fitText(p.case))+'</p>'+ (p.cooler?.aio&&!seat.issue?'<p>СЖО '+p.cooler.mm+' мм · '+(seat.front?'спереди':'сверху')+'</p>':'')+fitDimensions(p)+(alt?act('switchFace',build.front?'Перенести радиатор наверх':'Перенести радиатор вперёд','secondary'):''):''
  const notes=uncertain(p)
- dialog('Совместимость', (conf.length?conf.map(describe).join(''):'<p>По известным параметрам конфликтов нет.</p>')+layout+(notes.length?'<h3>Что ещё проверить</h3><ul>'+notes.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>':'')+note('Фильтр учитывает выбранные детали. Если выключить его, можно посмотреть все модели и собрать учебный комплект с несовместимой электроникой. Без подходящего крепления радиатор установить нельзя.'))
+ dialog('Совместимость', (conf.length?conf.map(describe).join(''):app.coords?.()?.faults?.length?'':'<p>По известным параметрам конфликтов нет.</p>')+geometryReport(app.coords?.())+layout+(notes.length?'<h3>Что ещё проверить</h3><ul>'+notes.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>':'')+note('Фильтр учитывает выбранные детали. Если выключить его, можно посмотреть все модели и собрать учебный комплект с несовместимой электроникой. Без подходящего крепления радиатор установить нельзя.'))
 }
 function compatibility(){
  const miss=missing()
@@ -392,7 +420,7 @@ function tryInCase(keep=false){
   let body=p.case&&look(p.case)
   previewPanel=!!(body&&a.type!=='case'&&(body.short||body.solid||openPanel))
  }
- app.build(p,{keep,openPanel:previewPanel,visible:[...keys.filter(k=>k!=='paste'),...(p.cooler?.aio?['radiator','hoses']:[])],mode:build.mode})
+ app.build(p,{onAudit:o=>{if(o.faults.length)hud.innerHTML+=act('details3d',icon('TriangleAlert')+'Проверь размещение','airButton')},keep,openPanel:previewPanel,visible:[...keys.filter(k=>k!=='paste'),...(p.cooler?.aio?['radiator','hoses']:[])],mode:build.mode})
  hud.innerHTML='<div class="learnhud">'+icon('PcCase')+'Примерка · без сохранения</div><h1 class="previewTitle">'+esc(a.name)+'</h1>'
  toolbar.innerHTML='<div id="toolbar">'+act('peek:'+a.id,icon('Rotate3d')+'Деталь','')+(p.case?lidButton(true):'')+(p.cooler?.aio?(radiatorFit(p.case,p.cooler,p.gpu,!previewFront)?'<span class="seatOnly">'+(previewFront?'Спереди':'Сверху')+'</span>':act('previewMount',previewFront?'Спереди → наверх':'Сверху → вперёд','')):'')+act(returnStep?'place:'+a.id:'set:'+a.id,icon('Check')+(returnStep?'Заменить':'На стол'),'active')+(!returnStep?act('place:'+a.id,icon('Wrench')+'<span>Монтаж</span>','','aria-label="Ручной монтаж" title="Ручной монтаж"'):'')+'</div>'
 }
@@ -554,6 +582,10 @@ function boot(stats=null){
  }
  const push=(id,title,body,k,warn=false)=>entries.push({id,title,body,k,warn})
  const names={board:'Без материнской платы нельзя соединить и запустить компоненты.',cpu:'Без процессора не начнётся самопроверка POST.',case:'Стенд можно запустить вне корпуса, но сборка ещё не закончена.',ram:'Без оперативной памяти инициализация остановится на DRAM.',cooler:'Без охлаждения есть риск перегреть процессор. Сначала установи систему охлаждения.',gpu:'Для видеовыходов видеокарты нужна сама карта. Встроенная графика есть не у всех процессоров.',ssd:'Можно попасть в UEFI, но загружать систему с выбранного накопителя пока нельзя.',psu:'Материнская плата не получает питание.'}
+ for(const fault of app.coords?.()?.faults||[]){
+  const part=[fault.a,fault.b].find(a=>keys.includes(a))||'case'
+  push('3D','Проверь размещение',diagnostic(fault),part,true)
+ }
  for(let k of miss)push(k.toUpperCase(),'Не установлено · '+titles[k],names[k],k,k==='case'||k==='ssd')
  for(let e of list){
   let type=e.a==='board'?'SIZE':e.a==='ram'?'DRAM':e.a==='psu'?'POWER':e.a==='cpu'?'CPU':e.a==='gpu'?'VGA':'COOL'
@@ -654,7 +686,7 @@ function library(){
  dialog('Мои сборки',backToBuild()+'<p>Текущая сборка сохраняется автоматически в этом браузере. Создай копию, чтобы вернуться к ней после экспериментов.</p><div class="cols">'+act('save',icon('Bookmark')+'Сохранить','primary')+act('download',icon('Download')+'Список','secondary')+'</div><div class="cols">'+act('new',icon('Plus')+'С нуля','secondary')+act('rigs',icon('PcCase')+'Готовые сборки','secondary')+'</div>'+(!persisted?'<div class="err">Хранилище недоступно. Записи останутся только до закрытия страницы.</div>':'')+'<h3>Сохранённые копии</h3>'+(saved.length?saved.map((b,i)=>'<div class="saved"><strong>'+esc(b.name)+'</strong><p>'+totalPrice(b.ids)+' · '+(b.ids.slice(0,8).filter(Boolean).length)+' из 8</p><p>'+b.ids.filter(id=>parts[id]&&['cpu','gpu'].includes(parts[id].type)).map(id=>parts[id].name).join(' + ')+'</p><div class="cols">'+act('load:'+i,'Открыть','secondary')+tool('delete:'+i,'Trash2','Удалить копию')+'</div></div>').join(''):'<p>Здесь появятся твои сборки.</p>'))
 }
 function download(){
- const content=['PC Lab — '+build.name,'Цены с пометкой «Ориентир» указаны для серии, включая б/у. Наличие и цена зависят от города.','',...keys.map((k,i)=>{let a=parts[build.ids[i]];return a?(a.custom?'[Вручную] ':'')+a.full+'  —  '+rub(a.price)+' · '+priceInfo(a)+'\r\n'+a.spec+'\r\n'+a.url+(a.estimate?'\r\n'+a.priceURL:'')+'\r\n':k==='paste'?'Термопаста — своя':titles[k]+' — не выбрано'}),'Итого  '+totalPrice(build.ids),...errors().map(e=>e.why)].join('\r\n')
+ const content=['PC Lab — '+build.name,rateNote(),'Цены с пометкой «Ориентир» указаны для серии, включая б/у. Наличие и цена зависят от города.','',...keys.map((k,i)=>{let a=parts[build.ids[i]];return a?(a.custom?'[Вручную] ':'')+a.full+'  —  '+rub(a.price)+' · '+priceInfo(a)+'\r\n'+a.spec+'\r\n'+a.url+(a.estimate?'\r\n'+a.priceURL:'')+'\r\n':k==='paste'?'Термопаста — своя':titles[k]+' — не выбрано'}),'Итого  '+totalPrice(build.ids),...errors().map(e=>e.why)].join('\r\n')
  let anchor=document.createElement('a')
  anchor.href=URL.createObjectURL(new Blob(['\ufeff',content],{type:'text/plain;charset=utf-8'}))
  anchor.download='PC-Lab — '+build.name.replace(/[\\/:*?"<>|]/g,'')+'.txt';anchor.click();setTimeout(()=>URL.revokeObjectURL(anchor.href),2000)
@@ -672,12 +704,12 @@ function totalPrice(ids){
 function sources(){
  let known=Object.values(parts).filter(x=>x.price).length
  let tools=feed.available?'<p>Windows-версия раз в сутки проверяет карты товаров DNS. Для цен выбранной сборки сначала запрашиваются карточки DNS. Если магазин недоступен, приложение ищет публичные названия или артикулы на PCstonks. Повторная проверка через два часа. Если в списках DNS нет цен, в фоне проверяется история PCstonks по страницам. Прямые цены DNS за тот же день имеют приоритет.</p><div class="cols">'+act('sync:city','Открыть DNS','secondary')+act('sync:'+(feed.running||feed.tableActive?'pause':'now'),feed.running||feed.tableActive?'Пауза':'Обновить','primary')+'</div>':'<p>Открыт автономный каталог. Автоматические обновления доступны в PC-Lab.exe.</p>'
- dialog('Каталог и цены','<p>Знак ≈ означает ориентир по модели графического процессора. Это цена одного из исполнений, в том числе б/у. В карточке «Сайт» ведёт к спецификации производителя, «Цена» — к источнику оценки. Такие цены не обновляются автоматически.</p><div id="feedtext" class="ok">'+esc(feed.text)+(feed.city?' · '+esc(feed.city):'')+'</div>'+note('В каталоге '+Object.keys(parts).length+' позиций. Известны цены для '+known+'. '+(feed.tblCount?'Цены через PCstonks · '+(feed.tblPage||0)+' из '+feed.tblCount+' стр. · обновлено '+(feed.tblMatches||0)+'. ':'')+(feed.tblError?'Проверка истории приостановлена до следующей попытки. ':'')+(feed.gaps?'Не получилось дочитать разделы DNS ('+feed.gaps+'). ':'')+(feed.mapsPage?'Карты DNS загружены · '+feed.mapsPage+' из '+feed.mapsCount+'. ':'')+(feed.mapsError?'Обновить список DNS не удалось. ':'')+(feed.direct?'Карточки DNS недоступны ('+feed.direct+'). ':'')+(feed.priceChecked?'Цена по совпадению проверена '+fmt(feed.priceChecked)+'.':''))+tools+'<p>Данные '+link('https://pcstonks.com/catalog/','PCstonks')+' отражают наблюдения за ценами DNS на указанную дату. Товар может быть архивным, цена в твоём городе может отличаться. Без совпадения цена останется неизвестной.</p>'+build.ids.filter(Boolean).map(id=>'<div class="listrow"><div>'+link(parts[id].url,esc(parts[id].name))+note(esc(priceInfo(parts[id])))+(parts[id].refLink?link('https://pcstonks.com'+parts[id].refLink,'История цены'):'')+'</div><span class="cost">'+rub(parts[id].price)+'</span></div>').join('')+'<div class="listrow"><strong>'+sumLabel(build.ids)+'</strong><strong>'+totalPrice(build.ids)+'</strong></div><div class="cols">'+act('download',icon('Download')+'Скачать список со ссылками','secondary')+'</div>')
+ dialog('Каталог и цены','<p>'+rateNote()+'</p><p>Исходные цены указаны в рублях. Пересчёт ориентировочный. <a href="https://cbu.uz/ru/arkhiv-kursov-valyut/" target="_blank" rel="noopener">Курсы валют</a></p><p>Знак ≈ означает ориентир по модели графического процессора. Это цена одного из исполнений, в том числе б/у. В карточке «Сайт» ведёт к спецификации производителя, «Цена» — к источнику оценки. Такие цены не обновляются автоматически.</p><div id="feedtext" class="ok">'+esc(feed.text)+(feed.city?' · '+esc(feed.city):'')+'</div>'+note('В каталоге '+Object.keys(parts).length+' позиций. Известны цены для '+known+'. '+(feed.tblCount?'Цены через PCstonks · '+(feed.tblPage||0)+' из '+feed.tblCount+' стр. · обновлено '+(feed.tblMatches||0)+'. ':'')+(feed.tblError?'Проверка истории приостановлена до следующей попытки. ':'')+(feed.gaps?'Не получилось дочитать разделы DNS ('+feed.gaps+'). ':'')+(feed.mapsPage?'Карты DNS загружены · '+feed.mapsPage+' из '+feed.mapsCount+'. ':'')+(feed.mapsError?'Обновить список DNS не удалось. ':'')+(feed.direct?'Карточки DNS недоступны ('+feed.direct+'). ':'')+(feed.priceChecked?'Цена по совпадению проверена '+fmt(feed.priceChecked)+'.':''))+tools+'<p>Данные '+link('https://pcstonks.com/catalog/','PCstonks')+' отражают наблюдения за ценами DNS на указанную дату. Товар может быть архивным, цена в твоём городе может отличаться. Без совпадения цена останется неизвестной.</p>'+build.ids.filter(Boolean).map(id=>'<div class="listrow"><div>'+link(parts[id].url,esc(parts[id].name))+note(esc(priceInfo(parts[id])))+(parts[id].refLink?link('https://pcstonks.com'+parts[id].refLink,'История цены'):'')+'</div><span class="cost">'+rub(parts[id].price)+'</span></div>').join('')+'<div class="listrow"><strong>'+sumLabel(build.ids)+'</strong><strong>'+totalPrice(build.ids)+'</strong></div><div class="cols">'+act('download',icon('Download')+'Скачать список со ссылками','secondary')+'</div>')
 }
 function refreshPrices(updated){
  if(updated){app.refreshScans?.(parts);updateScanUI()}
  if($('#feedtext')&&modal.open){let pos=modal.scrollTop;sources();modal.scrollTop=pos}
- if(!chosen&&!session){let pos=$('.partlist')?.scrollTop||0;panel();$('.partlist').scrollTop=pos}
+ if(!chosen&&!session){let pos=$('.partlist')?.scrollTop||0;panel();$('.partlist').scrollTop=pos;showInspection(app.coords?.()||{})}
  else if(chosen&&updated){
   document.querySelectorAll('.option').forEach(el=>{let a=parts[el.dataset.item];if(a){el.querySelector('.cost').textContent=(a.estimate?'≈ ':'')+rub(a.price);el.querySelector('.itemtime').textContent=priceInfo(a)}})
   browserList?.update();updatePictures(parts)
@@ -772,7 +804,7 @@ function manualView(keep=false){
  side.innerHTML=html
  let insert=list.findIndex(x=>x.part==='board'),psuAt=list.findIndex(x=>x.part==='case')
  let work={step,ok,hint,order,title,trunk:step.trunk,length:graphics(p.gpu).dims[0],finished:list.slice(0,n+(ok?1:0)),reinsertAt:psuAt,onlyCase:n>=psuAt&&(n<insert||n===insert&&!ok),fail:failManual,success:successful,clear:()=>{session.err='';$('#handfeedback').innerHTML='';$('#handfeedback').className=''}}
- app.build(p,{stage:'manual',mode:-1,work,keep,visible:(ok?step.after:step.before).filter(k=>!session.skipped.includes(k)),animate:keep&&ok&&!isScrew&&!isPaste&&!isCable?k:null})
+ app.build(p,{onAudit:checkStep,stage:'manual',mode:-1,work,keep,visible:(ok?step.after:step.before).filter(k=>!session.skipped.includes(k)),animate:keep&&ok&&!isScrew&&!isPaste&&!isCable?k:null})
  if(!ok&&!isScrew)$('#grip').onpointerdown=e=>app.grab(e)
  saveManual()
  if(ok||hint||err) $('.learnarea').scrollTop=$('.learnarea').scrollHeight
@@ -860,6 +892,7 @@ document.addEventListener('click',e=>{
  case 'addDNS':addDNS(v);break
  case 'back':cancelChoose();break
  case 'fitReport':fitReport();break
+ case 'details3d':dialog('Зазоры и кабели',geometryReport(app.coords?.()));break
  case 'findFit':onlyMatches=true;persist();choose(v);break
  case 'switchFace':{
   const p=data()
@@ -899,5 +932,11 @@ document.addEventListener('click',e=>{
  }
 })
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('airReport')){endAir();return}if(e.key==='Escape'&&!modal.open){if($('#stage').classList.contains('expanded'))expand();else if(palette){palette=false;controls()}else if(chosen){cancelChoose()}else if(lesson||session||$('#mountView'))show()}})
+initCurrency(oldRate=>{
+ if(searchState.max)searchState.max=String(fromRub(+searchState.max/oldRate))
+ if(chosen&&browserList)browserList.refresh()
+ else if(!session)refreshPrices(false)
+ if(modal.open&&$('#feedtext'))sources()
+})
 show();persist()
 startSync(()=>build.ids.map(id=>parts[id]).filter(Boolean),refreshPrices)

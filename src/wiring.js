@@ -57,29 +57,72 @@ export function lead(o,id,pts,r){
   }
   if(!moved)break
  }
+ // At a transverse crossing, pushing individual samples can leave a kink
+ // on opposite sides of the obstacle. Move a whole bend along one common normal.
+ const dirs=[new T.Vector3(1,0,0),new T.Vector3(0,1,0),new T.Vector3(0,0,1)]
+ const tmp=new T.Vector3()
+ for(let pass=0;pass<8;pass++){
+  let at=-1,depth=.02
+  for(let i=1;i<path.length-1;i++){
+   for(const t of nearby[i]){
+    const d=r+t.r+.35-path[i].distanceTo(t.p)
+    if(d>depth){depth=d;at=i}
+   }
+  }
+  if(at<0)break
+  const len=Math.min(12,5+Math.ceil(depth)),a=Math.max(1,at-len),b=Math.min(path.length-2,at+len)
+  const weight=i=>Math.min(1,i/3,(path.length-i-1)/3)*(1+Math.cos(Math.PI*(i-at)/len))*.5
+  let cost=Infinity,best,move
+  for(const dir of dirs)for(const q of [0,1,-1,2,-2,3,-3]){
+   const dist=q*(depth+1.3)
+   let score=dist*dist*.025
+   for(let i=a;i<=b&&score<cost;i++){
+    tmp.copy(path[i]).addScaledVector(dir,dist*weight(i))
+    if(Math.abs(tmp.x)>o.R-r||Math.abs(tmp.y)>o.U-r||Math.abs(tmp.z)>o.Z-r){score+=1000;break}
+    for(const t of nearby[i]){
+     const d=r+t.r+.65-tmp.distanceTo(t.p)
+     if(d>0)score+=d*d
+    }
+   }
+   if(score<cost){cost=score;best=dir;move=dist}
+  }
+  if(!move)break
+  for(let i=a;i<=b;i++){
+   path[i].addScaledVector(best,move*weight(i))
+   nearby[i]=around(grid,path[i]).filter(t=>t.id!==id&&path[i].distanceToSquared(t.p)<(r+t.r+6)**2)
+  }
+ }
+ register(o,{path,r,id})
+ return path
+}
+export function register(o,trace){
+ const grid=o.wiring??=new Map(),{id,r,path}=trace
+ o.traces?.push(trace)
  for(const p of path){
   const key=cell(Math.floor(p.x/12),Math.floor(p.y/12),Math.floor(p.z/12))
   if(!grid.has(key))grid.set(key,[])
   grid.get(key).push({p,r,id})
  }
- return path
 }
 
 export function psuPort(o,channel,slot=0){
  const [x,y,z]=o.psu,[d,w]=o.psuSize
  // Local X points along PSU depth. The SFX carrier faces upwards.
  const modular=o.modular
- const index=({eps:0,atx:1,gpupwr:2+slot,satapwr:5})[channel]||0
+ const index=({eps:0,atx:1,gpupwr:[2,3,7,6][slot],satapwr:5})[channel]||0
  const n=w<120?2:4
  const col=modular?((index%n)-(n-1)*.5)*27:w*.28
- const row=modular?(Math.floor(index/n)%2?12:-12):({eps:5,atx:0,gpupwr:-5,satapwr:-9}[channel]||0)
+ const row=modular?(Math.floor(index/n)%2?12:-12):({eps:7,atx:1,gpupwr:-4-4*slot,satapwr:-10}[channel]||0)
  return o.compact?[x+col,y+d/2+2,z-row]:[x+d/2+2,y+row,z-col]
 }
 
 export function contact(o,key){
  for(const s of o.strips||[]){
   const jack=s.ports.find(v=>v.key===key)
-  if(jack)return jack.point.map((x,i)=>x-s.normal[i]*6)
+  if(jack)return jack.point.map((x,i)=>{
+   const end=x-s.normal[i]*6,limit=[o.R,o.U,o.Z][i]-4
+   return Math.max(-limit,Math.min(limit,end))
+  })
  }
  return null
 }

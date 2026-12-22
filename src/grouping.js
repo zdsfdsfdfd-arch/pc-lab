@@ -30,13 +30,14 @@ export const usable=a=>a.available!==false||!!a.updated
 export function fastQuery(s){
  return s.trim().toLowerCase().replace(/(\d{3,4})\s+(ti|xtx?|super|x3d|gre|kf)\b/g,'$1$2').split(/\s+/).map(norm).filter(Boolean)
 }
+import {fromRub} from './money'
 export function filterRows(rows,state){
  const {q,max,priced,fit,brand,facet,bucket}=state
  const terms=fastQuery(q)
  return rows.filter(({a,m,ready,photo})=>{
   if(state.quality==='ready'&&!ready||state.quality==='photo'&&!photo||state.quality==='simple'&&(ready||photo))return false
   if(state.rotors&&a.fans!==+state.rotors)return false
-  if(fit&&!a.aio||max&&(!a.price||a.price>+max)||priced&&!a.price)return false
+  if(fit&&!a.aio||max&&(!a.price||fromRub(a.price)>+max)||priced&&!a.price)return false
   if(brand&&brand!==m.brand||facet&&facet!==m.facet||bucket&&m.bucket!==bucket)return false
   return !terms.length||terms.every(t=>m.search.includes(t)||norm(titles[a.type]).includes(t))
  })
