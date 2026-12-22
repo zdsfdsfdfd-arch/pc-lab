@@ -7,6 +7,7 @@ import {onScan,prepare,scanOf} from './scan'
 import {workbench,frameFor} from './bench'
 import {make,coords,lights,dispose,floor,toolModel} from './model'
 import {keys,titles} from './parts'
+import {miniature} from './visuals'
 const $=s=>document.querySelector(s), V=(...p)=>new T.Vector3(...p), clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
 const spread={disk:[-155,-225,79],fan:[250,38,114],case:[-349,24,0],board:[8,118,0],cpu:[225,205,35],ram:[407,155,86],gpu:[8,-154,115],psu:[422,-103,45],ssd:[226,82,60],cooler:[278,-97,8]}
 const vertical={disk:[-135,-26,29],fan:[180,-50,140],case:[-146,136,0],board:[97,161,0],cpu:[-210,-94,0],ram:[-94,-94,0],gpu:[94,-109,0],psu:[-85,-244,0],ssd:[-204,-209,0],cooler:[121,-250,0]}
@@ -58,7 +59,15 @@ export function scene(pick){
   getCase:()=>stage==='studio'?groups.single?.children[0]:stage==='normal'&&!spreadOn?groups.case:null,
   orient:(a,t,u,pt)=>{angle=a;tilt=t;zoom=u;center=pt;draw()},
   activate:(k,label)=>{
-   if(k==='color'||k==='effect'||k==='ledOff'){
+   if(k==='reset'){pick('terminal','Reset перезапускает компьютер. Подключается к контактам RESET SW на передней колодке платы.');return}
+   if(k==='led'&&lastInspect&&!lastInspect[3]){
+    let [a,all,current]=lastInspect
+    if(current<0){pick('terminal','Включите питание корпуса');return}
+    inspect(a,all,(current+1)%4,null,true)
+    pick('terminal','Режим подсветки изменён')
+    return
+   }
+   if(k==='color'||k==='effect'||k==='led'||k==='ledOff'){
     if((lastInspect?lastInspect[2]:mode)<0){pick('terminal','Сначала включите подсветку корпуса');return}
     const id=p.case.id
     let [tone,effect]=caseLights.get(id)||[0,(lastInspect?lastInspect[2]:mode)>0?7:0]
@@ -384,6 +393,6 @@ export function scene(pick){
  return {build,reset,selectPalette,magnify,inspect,rotate,inspectIO,portLabels:ports.toggleLabels,refreshScans,coords:()=>o,grab:e=>bench.start(e,true),webgl:true}
 }
 function fallback(pick){
- return {inspect(){},rotate(){},build(p,opt){$('#no3d .flat').innerHTML=keys.map(k=>p[k]&&(!opt.visible||opt.visible.includes(k))?'<img width="84" alt="'+titles[k]+'" src="'+THUMBS[p[k].id]+'">':'').join('')
+ return {inspect(){},rotate(){},build(p,opt){$('#no3d .flat').innerHTML=keys.map(k=>p[k]&&(!opt.visible||opt.visible.includes(k))?miniature(p[k],true):'').join('')
  let m=$('#marks');m.innerHTML='';(opt.spots||[]).forEach((spot,i)=>{let b=document.createElement('button');b.className='tag';b.style.cssText='top:auto;bottom:4%;left:'+(5+i*31)+'%';b.textContent=spot.label;b.onclick=()=>pick('spot',i);m.append(b)})},reset(){},magnify(){}}
 }

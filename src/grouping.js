@@ -3,15 +3,17 @@ import {keys,titles} from './parts'
 import {pictureUrl} from './profile'
 import {reference,hasFile} from './mesh'
 import {caseShape} from './casekit'
-import sheet from './casephotos.json'
+import {measured,detailsOf} from './catalogGeometry'
+import {liquidDesign} from './liquid'
 const bodies=new Set(['a4','air3','air215','air216','air207','lcd','timber','infinity'])
 export function shapeStatus(a){
  if(hasFile(a))return 'Свой GLB'
  if(reference(a))return 'Готовая 3D'
- if(a.type==='case'&&bodies.has(caseShape(a)))return 'Готовая 3D'
+ if(a.type==='cooler'&&a.aio&&liquidDesign(a).specific)return 'Готовая 3D'
+ if(a.type==='case'&&(bodies.has(caseShape(a))||detailsOf(a)))return 'Готовая 3D'
  return ''
 }
-export const shapeText=a=>shapeStatus(a)||(a.type==='case'&&sheet[a.url?.split('/')[4]]?'Схема по фото':'Упрощённая')
+export const shapeText=a=>shapeStatus(a)||(measured(a)?'3D по фото':'Упрощённая')
 export const presets={
  gpu:['NVIDIA','AMD','Intel'],cpu:['AMD','Intel'],board:['AM5','AM4','LGA 1851','LGA 1700'],cooler:['Воздушное','СЖО'],
  ram:['DDR5','DDR4','DDR3','DDR2'],ssd:['NVMe','SATA'],disk:['SSD','HDD'],case:['Mid-Tower','Mini-Tower','SFF','Full-Tower']
@@ -22,7 +24,7 @@ export function bySize(a,b){
  let size=s=>parseFloat(s.replace(',','.'))*(s.includes('ТБ')?1000:1)
  return size(a)-size(b)||natural(a,b)
 }
-export const rowOf=a=>({a,m:describe(a),ref:!!reference(a),ready:!!shapeStatus(a)})
+export const rowOf=a=>({a,m:describe(a),ref:!!reference(a),ready:!!shapeStatus(a),photo:!!measured(a)&&!shapeStatus(a)})
 export const usable=a=>a.available!==false||!!a.updated
 export function fastQuery(s){
  return s.trim().toLowerCase().replace(/(\d{3,4})\s+(ti|xtx?|super|x3d|gre|kf)\b/g,'$1$2').split(/\s+/).map(norm).filter(Boolean)
@@ -30,8 +32,8 @@ export function fastQuery(s){
 export function filterRows(rows,state){
  const {q,max,priced,fit,brand,facet,bucket}=state
  const terms=fastQuery(q)
- return rows.filter(({a,m,ready})=>{
-  if(state.quality==='ready'&&!ready||state.quality==='simple'&&ready)return false
+ return rows.filter(({a,m,ready,photo})=>{
+  if(state.quality==='ready'&&!ready||state.quality==='photo'&&!photo||state.quality==='simple'&&(ready||photo))return false
   if(fit&&!a.aio||max&&(!a.price||a.price>+max)||priced&&!a.price)return false
   if(brand&&brand!==m.brand||facet&&facet!==m.facet||bucket&&m.bucket!==bucket)return false
   return !terms.length||terms.every(t=>m.search.includes(t)||norm(titles[a.type]).includes(t))
@@ -48,7 +50,10 @@ function priceCmp(a,b,sort){
 export function sortProducts(rows,sort,selected,variant=false){
  return rows.slice().sort((l,r)=>{
   let a=l.a,b=r.a
-  if(['ready','simple'].includes(sort)&&l.ready!==r.ready)return (sort==='ready'?1:-1)*(Number(r.ready)-Number(l.ready))
+  if(['ready','photo','simple'].includes(sort)){
+   const rank=v=>sort==='photo'?(v.photo?2:v.ready?1:0):v.ready?2:v.photo?1:0
+   if(rank(l)!==rank(r))return (sort==='simple'?-1:1)*(rank(r)-rank(l))
+  }
   if(sort==='asc'||sort==='desc')return priceCmp(a.price,b.price,sort)||natural(a.name,b.name)
   if(sort==='name'||sort==='reverse')return (sort==='name'?1:-1)*(natural(l.m.title,r.m.title)||natural(a.name,b.name))
   return Number(selected.includes(b.id))-Number(selected.includes(a.id))||Number(usable(b))-Number(usable(a))||Number(!a.price)-Number(!b.price)||Number(r.ref)-Number(l.ref)||Number(!pictureUrl(a))-Number(!pictureUrl(b))||(variant?priceCmp(a.price,b.price,'asc')||natural(a.name,b.name):0)
@@ -84,13 +89,14 @@ export function modelGroups(rows,state,selected){
  for(let item of rows){
   let {m,a}=item,g=groups.get(m.id)
   if(!g){
-   g={id:m.id,type:a.type,name:m.title,m,items:[],series:section(item),min:0,live:0,has:false,score:priority(item),rank:matchRank(m.title,query),sample:item,ref:false,ready:0}
+   g={id:m.id,type:a.type,name:m.title,m,items:[],series:section(item),min:0,live:0,has:false,score:priority(item),rank:matchRank(m.title,query),sample:item,ref:false,ready:0,photo:0}
    groups.set(g.id,g)
   }
   g.items.push(item)
   if(selected.includes(a.id)){g.has=true;g.sample=item}
   if(item.ref)g.ref=true
   if(item.ready)g.ready++
+  if(item.photo)g.photo++
   if(a.price){
    if(!g.min||a.price<g.min)g.min=a.price
    if(usable(a)&&(!g.live||a.price<g.live))g.live=a.price
@@ -110,16 +116,16 @@ export function modelGroups(rows,state,selected){
    if(withImages.length)g.sample=sortProducts(withImages,'std',selected,true)[0]
   }
  }
- for(const g of groups.values())if(g.ready&&g.ready!==g.items.length&&['ready','simple'].includes(sort)){
+ for(const g of groups.values())if(g.items.length>1&&(g.ready||g.photo)&&['ready','photo','simple'].includes(sort)){
   g.sample=sortProducts(g.items,sort,selected,true)[0]
  }
  return [...groups.values()].sort((l,r)=>{
   if(sort==='asc'||sort==='desc')return priceCmp(l.price,r.price,sort)||natural(l.name,r.name)
   if(sort==='name'||sort==='reverse')return (sort==='name'?1:-1)*natural(l.name,r.name)
   let byName=natural(l.name,r.name)
-  if(sort==='ready'||sort==='simple'){
+  if(['ready','photo','simple'].includes(sort)){
    if(query&&l.rank!==r.rank)return l.rank-r.rank
-   const side=g=>sort==='ready'?Number(g.ready===0):Number(g.ready===g.items.length)
+   const side=g=>sort==='photo'?(g.photo?0:g.ready?1:2):sort==='ready'?(g.ready?0:g.photo?1:2):(g.ready+g.photo<g.items.length?0:g.photo?1:2)
    if(side(l)!==side(r))return side(l)-side(r)
    if(!query&&l.has!==r.has)return Number(r.has)-Number(l.has)
   }

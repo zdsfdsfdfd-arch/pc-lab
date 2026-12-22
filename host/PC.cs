@@ -14,6 +14,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 class Entry {
+ public static bool photos,individual,specifications;
  public static string root=AppDomain.CurrentDomain.BaseDirectory;
  [System.Runtime.InteropServices.DllImport("kernel32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
  static extern bool SetDllDirectory(string folder);
@@ -27,7 +28,10 @@ class Entry {
   SetDllDirectory(lib);
   ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
   Application.EnableVisualStyles();
-  Run(args.Length>0&&args[0]=="--check");
+  individual=args.Length>0&&args[0]=="--missing-photos";
+  specifications=args.Length>0&&args[0]=="--catalog-specs";
+  photos=individual||specifications||args.Length>0&&args[0]=="--catalog-photos";
+  Run(photos||args.Length>0&&args[0]=="--check");
  }
  [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
  static void Run(bool test){Application.Run(new Lab(test));}
@@ -73,7 +77,7 @@ class Lab:Form {
    foreach(Match m in pages){
     if(!scanning||IsDisposed)break;
     var s=await publicPages.GetStringAsync("https://www.dns-shop.ru/sitemap-products"+m.Groups[1].Value+".xml");
-    var rows=Regex.Matches(s,@"<loc>https://www\.dns-shop\.ru/product/([a-f0-9]{16})/((?:korpus-|processor-|materinskaa-plata-|sistema-ohlazdenia-|operativnaa-pamat-|termopasta-|blok-pitania-|videokarta-|kuler-|ventilator-|\d+-(?:gb|tb)-)[a-z0-9-]+)/</loc>").Cast<Match>().Select(x=>new[]{x.Groups[1].Value,x.Groups[2].Value}).ToArray();
+    var rows=Regex.Matches(s,@"<loc>https://www\.dns-shop\.ru/product/([a-f0-9]{16})/((?:korpus-|processor-|materinskaa-plata-|sistema-ohlazdenia-|operativnaa-pamat-|termopasta-|blok-pitania-|videokarta-|kuler-|ventilator-|\d+-(?:gb|tb)-)[a-z0-9_-]+)/</loc>").Cast<Match>().Select(x=>new[]{x.Groups[1].Value,x.Groups[2].Value}).ToArray();
     if(rows.Length==0&&!s.Contains("<urlset"))throw new IOException();
     count++;
     if(test&&count==pages.Count)Log("Sitemap processed: "+count);
@@ -102,7 +106,7 @@ class Lab:Form {
  async void Start(object sender,EventArgs args){
   try {
    if(test){Hide();File.WriteAllText("host-check.txt","init\r\n");}
-   var env=await CoreWebView2Environment.CreateAsync(null,test?Path.Combine(Entry.root,"..","work","CheckWebV4"):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PC Lab","WebView"));
+   var env=await CoreWebView2Environment.CreateAsync(null,test?Path.Combine(Entry.root,"CheckWebV4"):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PC Lab","WebView"));
    await app.EnsureCoreWebView2Async(env);
    browser.CreateControl();var hwnd=browser.Handle;shop.CreateControl();var handle=shop.Handle;
    await shop.EnsureCoreWebView2Async(env);
@@ -127,6 +131,35 @@ class Lab:Form {
      shop.CoreWebView2.Navigate("https://www.dns-shop.ru/");
     }else if(!manual&&!busy&&Valid(url)&&(new Uri(url).AbsolutePath.StartsWith("/catalog/")||new Uri(url).AbsolutePath.StartsWith("/product/")))await Read(url);
    };
+   if(Entry.individual){
+    var output=Path.Combine(Entry.root,"product-photos");
+    Directory.CreateDirectory(output);
+    foreach(string link in File.ReadLines(Path.Combine(Entry.root,"missing.txt")).Distinct().Take(150)){
+     if(!Valid(link)||!Regex.IsMatch(link,@"^https://www\.dns-shop\.ru/product/[0-9a-f]{16}/(?:korpus-|sistema-ohlazdenia-)[a-z0-9_-]+/$"))continue;
+     exportPath=Path.Combine(output,link.Split('/')[4]+".json");
+     if(File.Exists(exportPath))continue;
+     await Read(link);
+     if(accessDenied)break;
+     await Task.Delay(1650);
+    }
+    Close();return;
+   }
+   if(Entry.photos){
+    // A bounded, resumable snapshot of public product metadata for offline builds.
+    foreach(var section in new[]{"17a89c5616404e77/korpusa","17a9cc9816404e77/sistemy-zidkostnogo-ohlazdenia"}){
+     int last=section.EndsWith("korpusa")?82:33;
+     string output=Path.Combine(Entry.root,Entry.specifications?"details":"snapshot");
+     Directory.CreateDirectory(output);
+     for(int i=1;i<=last;i++){
+      exportPath=Path.Combine(output,section.Split('/')[1]+"-"+i+".json");
+      if(File.Exists(exportPath))continue;
+      await Read("https://www.dns-shop.ru/catalog/"+section+"/?p="+i);
+      if(!File.Exists(exportPath)){Close();return;}
+      await Task.Delay(2100);
+     }
+    }
+    Close();return;
+   }
    app.Source=new Uri(home);
    if(test){
     await Task.Delay(2400);
@@ -146,6 +179,8 @@ class Lab:Form {
    }
   }catch(Exception e){if(test)Log(e.ToString());else MessageBox.Show("Не удалось открыть PC Lab. Проверь наличие Microsoft Edge WebView2 и папки Runtime.\r\n"+e.Message);Close();}
  }
+ bool accessDenied;
+ string exportPath;
  async Task Read(string url){
   if(busy)return;
   busy=true;
@@ -158,15 +193,24 @@ class Lab:Form {
    await Task.WhenAny(t.Task,Task.Delay(24000));
    shop.NavigationCompleted-=done;
    int status=t.Task.IsCompleted?t.Task.Result:observed;
+   accessDenied=status==429||status==403||status==401;
    string answer="null";
    if(status!=429&&status!=403&&status!=401&&status!=0){
     for(int n=0;n<5&&!manual;n++){
      await Task.Delay(1800);
      answer=await shop.ExecuteScriptAsync(script);
+     if(Entry.individual&&n<3&&(answer.Contains("\"photo\":\"\"")||!answer.Contains("\"items\":[{")))continue;
+     if(Entry.photos&&answer.Contains("\"items\":[{"))break;
      if(answer!="null"&&answer!="{}"&&answer.Contains("\"items\":[{")&&(n>=2||Regex.IsMatch(answer,"\"price\":[1-9]")))break;
     }
    }
    
+   if(Entry.photos&&status==200&&answer.Contains("\"items\":[{")){
+    string fields=Entry.specifications?"url,title,photo,desc":"url,title,photo";
+    string listing=await shop.ExecuteScriptAsync("JSON.stringify(("+script.Trim().TrimEnd(';')+").items.map(({"+fields+"})=>({"+fields+"})))");
+    var rows=serializer.Deserialize<string>(listing);
+    if(rows!=null&&rows.Length>6)File.WriteAllText(exportPath,rows);
+   }
    if(test&&url.Contains("/catalog/"))Log(await shop.ExecuteScriptAsync("document.title"));
    if(test)Log("DNS "+status+" "+url+" "+Regex.Matches(answer,"\"price\":[1-9]").Count+" prices, "+answer.Substring(0,Math.Min(answer.Length,170))+" "+answer.Substring(Math.Max(0,answer.Length-110)));
    if(!manual)Send("{\"code\":"+status+",\"page\":"+answer+"}");

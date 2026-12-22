@@ -2,6 +2,7 @@ import * as T from 'three'
 import {lancoolIII,colors3} from './lancool'
 import {look,storedImage} from './profile'
 import {panelKit} from './panels'
+import {portsFor} from './catalogGeometry'
 import {isA4} from './chassis'
 export {envelope} from './chassis'
 const PI=Math.PI,Q=PI*.5,TAU=2*PI,clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
@@ -95,7 +96,7 @@ export function design(a,r){
  const white=style.w
  const family=build.family
  const fixedLC=['air3','air216','air215','infinity','timber','lcd','air207'].includes(id)
- const panelType={wood:'slats',plain:'solid',fine:'fine',panorama:'glass',ribs:'ribs',diode:'diode',stripe:'center',chamfer:'chamfer',bay:'bay',tinted:'tinted',terra:'terra',fabric:'fabric'}
+ const panelType={screen:'screen',honey:'honey',wood:'slats',plain:'solid',fine:'fine',panorama:'glass',ribs:'ribs',diode:'diode',stripe:'center',chamfer:'chamfer',bay:'bay',tinted:'tinted',terra:'terra',fabric:'fabric'}
  if(!fixedLC){
   if(!['torrent','angled'].includes(id)||style.xr)face=panelType[build.style]||face
   if(id==='standard'||id==='office'||id==='cube'||id==='o11'||id==='a4'||build.where!=='top'&&!['airmini','v100','king','chmini'].includes(id))loc=build.where
@@ -124,10 +125,18 @@ export function design(a,r){
   if(['shoebox','vertical','portable','nas','compact','ap201','tr100','terra','a4','era','miniDeck','shortbox','ridge'].includes(family)&&!build.amount)count=0
   if(build.style==='bay')count=Math.min(count,2)
  }
+ if(!fixedLC&&id!=='a4'){
+  ;({switches,loc,cap}=portsFor(a,build,loc,switches,cap,storedImage(a)?.spec||text))
+  if(build.source==='custom'||build.photometry){
+   count=build.count??count
+   if(['solid','screen','glass','fabric','terra','diode'].includes(face))count=0
+   rows=build.photometry?.bands||[]
+  }
+ }
  const sizes={chmini:140,torrent:180,air207:140,lcd:140,air215:200,air216:160,air3:140,timber:170,infinity:170,center:120,ch:140,airmini:140}
- const diameter=sizes[id]||build.diameter||stock?.[1]||((count===2)?140:120)
+ const diameter=build.diameter||sizes[id]||stock?.[1]||((count===2)?140:120)
  const lit=id==='a4'?false:id==='air3'?switches.includes('effect'):id==='air216'?rgb:inf||id==='air207'||id==='air215'||id==='lcd'?true:timber?false:rgb||rows.length>1
- const rear=build.itx||short207||build.family==='miniDeck'||build.amount===0?false:hasDeck||build.rear||/air21[56]|air3|center|ch$/.test(id)||style.fans>count
+ const rear=build.source==='custom'&&!fixedLC?build.rear:build.itx||short207||build.family==='miniDeck'||build.amount===0?false:hasDeck||build.rear||/air21[56]|air3|center|ch$/.test(id)||style.fans>count
  return {id,style,face,cap,loc,switches,rows,count,diameter,lit,white,rear,hasDeck,short207,timber,inf,build,family,fixedLC}
 }
 const colored=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:24,specular:0x313541})
@@ -280,12 +289,13 @@ export function caseTools({group,box,circ,torus,plane,light,mesh,label,tex,vent,
    circ(p,dark,x,0,.5,4,1)
    circ(p,w?0xbfc6d6:steel,x,0,1,3.1,1.1)
    circ(p,k==='led'&&active?light(0x74dcff):0x424755,x,0,1.6,.91,.4)
-  }else if(k==='usb'){
+  }else if(k==='usb'||k==='usb2'){
    box(p,dark,x,0,.45,16,7.8,.92,.42)
    box(p,bead,x,0,1,14.7,6.8,.58,.3)
    box(p,black,x,0,1.36,13.4,5.85,.35,.25)
-   box(p,0x165ea1,x,-1.31,1.58,11.85,2.26,.36,.12)
-   for(let i=-2;i<=2;i++)box(p,0xdbb576,x+i*2.12,-.32,1.8,.63,.49,.07)
+   box(p,k==='usb2'?0x343235:0x165ea1,x,-1.31,1.58,11.85,2.26,.36,.12)
+   const contacts=k==='usb2'?4:5
+   for(let i=0;i<contacts;i++)box(p,0xdbb576,x+(i-(contacts-1)/2)*(contacts===4?2.5:2.12),-.32,1.8,.63,.49,.07)
   }else if(k==='typec'){
    for(const [width,h,z,c] of [[11.7,5,.45,dark],[10.9,4.47,.86,bead],[9.8,3.61,1.18,black],[6.7,.96,1.56,steel]]){
     let r=h/2
@@ -299,7 +309,7 @@ export function caseTools({group,box,circ,torus,plane,light,mesh,label,tex,vent,
    circ(p,0x020405,x,0,1.36,1.8,.15)
   }
  }
- const portNames={power:'Питание',reset:'Сброс',audio:'Аудио 3,5 мм',mic:'Микрофон',usb:'USB-A',typec:'USB-C',led:'Подсветка',color:'Цвет',effect:'Режим'}
+ const portNames={power:'Питание',reset:'Сброс',audio:'Аудио 3,5 мм',mic:'Микрофон',usb:'USB-A',usb2:'USB-A 2.0',typec:'USB-C',led:'Подсветка',color:'Цвет',effect:'Режим'}
  const metalwork=panelKit({group,box,circ,torus,mesh,plane,label,light,screw})
  const lc3=lancoolIII({group,box,circ,torus,plane,mesh,label,light,tex,rotor,portNames})
  function io(root,o,d,shell,frame,active){
@@ -314,9 +324,9 @@ export function caseTools({group,box,circ,torus,plane,light,mesh,label,tex,vent,
    if(face==='front')p.rotation.y=Q
    if(face==='side')p.rotation.z=-Q
    const side=face==='side'
-   const metrics={power:cap==='square'?22:27,reset:15,usb:22,typec:19,mic:14,audio:15,led:15}
+   const metrics={power:cap==='square'?22:27,reset:15,usb2:22,usb:22,typec:19,mic:14,audio:15,led:15,effect:15,color:15}
    const widths=keys.map(k=>metrics[k]),span=widths.reduce((a,b)=>a+b,0)
-   const axis=face==='front'||face==='top'?D:face==='rail'?W:H
+   const axis=opts.vertical?Math.min(193,H*.65):face==='front'||face==='top'?D:face==='rail'?Math.min(218,W*.6):face==='side'?Math.min(180,H*.55):H
    const fit=Math.min(1,(axis-21)/span)
    if(opts.vertical)p.rotation.set(0,Q,-Q,'YXZ')
    p.scale.x=fit
@@ -334,7 +344,13 @@ export function caseTools({group,box,circ,torus,plane,light,mesh,label,tex,vent,
    const ports=[]
    let cur=-span/2
    keys.forEach((k,i)=>{
-    const x=cur+widths[i]/2;cur+=widths[i]
+    let x=cur+widths[i]/2;cur+=widths[i]
+    const io=d.build.photometry?.io
+    if(d.build.source==='reviewed'&&io?.loc===d.loc&&io.centers?.length===keys.length){
+     const v=io.centers,spread=v.at(-1)-v[0]
+     if(spread>35&&v.every((c,j)=>!j||(c-v[j-1])*span/spread>=(widths[j-1]+widths[j])/2))
+      x=((v[i]-v[0])/spread-.5)*(span-25)
+    }
     if(k==='power'&&side){const btn=group(p,x,0,0);btn.rotation.z=Q;socket(btn,k,0,w,cap,active)}
     else socket(p,k,x,w,cap,active)
     ports.push({key:k,label:portNames[k],point:toRoot(x,0,2.3)})
@@ -350,7 +366,7 @@ export function caseTools({group,box,circ,torus,plane,light,mesh,label,tex,vent,
    strip('top',R-28,U+.25,Z-35,['power'],'round')
    strip('side',R-23,B+57,Z+3.4,d.switches,'square',{base:true})
   }else if(loc==='foot'){
-   strip('front',R+6.1,B+18,0,d.switches,'round')
+   strip('front',R+6.1,B+18,0,d.switches,'round',{base:d.style.xr})
   }else if(loc==='brow'){
    strip('front',R+6.1,U-15,0,d.switches,'square')
   }else if(loc==='column'){
@@ -377,7 +393,10 @@ export function caseTools({group,box,circ,torus,plane,light,mesh,label,tex,vent,
   const under=short207?Math.round(H*.223):d.loc==='foot'?36:inf?22:d.id==='air215'?31:timber?25:28
   const brow=d.loc==='brow'?30:timber?14:9
   const opening=H-brow-under,mid=(under-brow)/2
-  const width=bw-(timber?14:inf?6:0)
+  const survey=d.build.photometry
+  const rim=survey?.rail&&!d.fixedLC?clamp(D*survey.rail-8,0,18):0
+  const width=bw-(timber?14:inf?6:rim*2)
+  if(rim>1)for(const side of [-1,1])box(f,frame,side*(bw-rim)/2,mid,11,rim+1,opening,7,1)
   const diameter=Math.min(d.diameter,width-6,opening/Math.max(1,d.count)-3)
   for(let i of [-1,1]){
    box(f,frame,i*(Z-6),0,-5,12,H-3,34,1.8)
@@ -399,13 +418,20 @@ export function caseTools({group,box,circ,torus,plane,light,mesh,label,tex,vent,
     }
    }
   }
-  if(face==='solid'||face==='bay'||face==='diode'||face==='terra'||face==='fabric'){
+  if(face==='solid'||face==='screen'||face==='bay'||face==='diode'||face==='terra'||face==='fabric'){
    const whole=d.loc!=='brow'&&d.loc!=='foot'
    const panelW=D-2,panelH=whole?H-3:H-(d.loc==='brow'?31:37)-3
    const yc=whole?0:d.loc==='brow'?-15.5:18.5
    box(f,shade,0,0,10,D-1,H-2,7,1)
    box(f,frame,0,yc,12,panelW,panelH,5.95,d.family==='era'?5:1.35)
    if(!whole)box(f,frame,0,d.loc==='brow'?U-15.2:B+18,12,D-3,d.loc==='brow'?29:35,5.8,1.6)
+   if(face==='screen'){
+    const size=Math.min(D-19,H*.43)
+    box(f,trim,0,yc+panelH*.5-size*.5-12,15,size,size*.86,6,3)
+    box(f,black,0,yc+panelH*.5-size*.5-12,18,size-7,size*.86-7,2,2)
+    if(mode>=0)label(f,brandName,0,yc+panelH*.5-size*.5-12,19.2,size*.74,15,'#6fdbe9')
+    metalwork.grill(f,0,yc-panelH*.238,15.5,D-27,panelH*.41,'holes',w?0xdedfe1:0x38393b,3.3)
+   }
    if(face==='terra')wood(f,0,B+33,15.3,D-4,63,1.6,w,2)
    if(face==='fabric')metalwork.grill(f,0,yc,15.3,panelW-7,panelH-7,'fabric',w?0xdedbd1:0x474642,2)
    if(face==='bay'){
@@ -426,14 +452,13 @@ export function caseTools({group,box,circ,torus,plane,light,mesh,label,tex,vent,
    if(d.family==='sup')box(f,mode<0?shade:light(0x28b8ce),0,B+90,15.39,D-3,2,1)
    return
   }else if(face==='slats'){
-   const n=clamp(rec?.slats||(/a3/.test(d.id)?13:16),8,27),step=(bw-7)/n
+   const n=clamp(survey?.slats||rec?.slats||(/a3/.test(d.id)?13:16),8,27),step=(bw-7)/n
    box(f,0x221d1b,0,mid,5,bw,opening,5,1)
    for(let j=0;j<n;j++)wood(f,(j-(n-1)/2)*step,mid,11,step*.72,opening-4,10,w,(j*7+2)%4)
   }else if(face==='center'){
    const side=bw*.253
    for(let s of [-1,1]){
     const x=s*(bw-side)/2
-    box(f,black,x,0,4,side+1,bh-8,5)
     const cols=Math.max(4,Math.round(side/7))
     for(let i=0;i<=cols;i++)box(f,fi,x+side*(i/cols-.5),0,9,1.8,bh-10,4)
     for(let i=0;i<65;i++)box(f,fi,x,(bh-12)*(i/64-.5),9,side,1.8,4)
@@ -456,7 +481,7 @@ export function caseTools({group,box,circ,torus,plane,light,mesh,label,tex,vent,
     glass(f,0,mid,13.9,width,opening,0,{glassTone:48})
     for(const j of [-1,1])box(f,shade,j*(width/2-3),mid,13,6,opening,2)
    }else if(!d.fixedLC&&face!=='torrent'){
-    metalwork.skin(f,0,mid,12.75,width,opening,'holes',w?0xe2e0dc:0x34363a,d.diameter>140?3.01:2.66)
+    metalwork.skin(f,0,mid,12.75,width,opening,'holes',w?0xe2e0dc:0x34363a,face==='honey'?7:d.diameter>140?3.01:2.66)
     if(face==='ribs'){
      const n=Math.max(10,Math.floor(width/12))
      for(let i=0;i<n;i++)box(f,frame,(i-(n-1)/2)*width/n,mid,15.5,width/n*.56,opening,7,.9)

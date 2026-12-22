@@ -1,3 +1,4 @@
+import {refineCase} from './catalogGeometry'
 import photoSheet from './casephotos.json'
 // Measured or estimated depth, height without the feet, width.  Family rules
 // precede generic tokens (e.g. Mini-ITX in a list of *supported* boards).
@@ -62,9 +63,9 @@ export function chassis(a,pic,r){
  const meshName=/mesh|сетчат|airflow/.test(name)
  const woodName=/wood|walnut|bamboo|дуб|дерев/.test(name)
  const frosted=/\btg\b|tempered glass|закал[её]нн.{0,6}стек/.test(name+' '+spec)
- const fans=[...[a.spec,pic?.spec,a.details].find(x=>/\d\s*[хx×]\s*\d{2,3}\s*мм/i.test(x||''))?.matchAll(/(\d)\s*[хx×]\s*(80|92|120|140|160|170|180|200)\s*мм/ig)||[]].map(v=>[+v[1],+v[2]])
+ const fans=[...[pic?.spec,a.spec,a.details].find(x=>/\d\s*[хx×]\s*\d{2,3}\s*мм/i.test(x||''))?.matchAll(/(\d)\s*[хx×]\s*(80|92|120|140|160|170|180|200)\s*мм/ig)||[]].map(v=>[+v[1],+v[2]])
  const supplied=fans.length?fans.reduce((t,[n])=>t+n,0):null
- const amount=/\b0f\b|fanless/.test(name)?0:typeof a.total==='number'?a.total:supplied??(+name.match(/(?:^|\s)([1-9])\s*(?:[af]?rgb|x?f\w+|f\b)/i)?.[1]||null)
+ const amount=/\b0f\b|fanless/.test(name)?0:supplied??(typeof a.total==='number'?a.total:+name.match(/(?:^|\s)([1-9])\s*(?:[af]?rgb|x?f\w+|f\b)/i)?.[1]||null)
  const rgb=!!(a.rgb||/rgb|prism|spectra|halo|xfx|подсветка вентилятор/.test(name+' '+spec))
  const simple=family==='unclassified'&&!rgb&&!meshName&&!(amount>1)
  if(simple)style='plain'
@@ -119,7 +120,7 @@ export function chassis(a,pic,r){
  const rear=amount!==null?amount>(count||0):details?details.n>0:rgb
  const handle=/ch160|\bhandle\b|jonsplus z20|jonsbo t8|montech heritage/.test(name)
  const color= /pink|розов/.test(name)?0xe4a7b6:/зелен|зелён|green|zelenyj|jade/.test(name)?0x829888:/silver|serebrist|серебрист/.test(name)?0xbcbec0:/yellow|желт|жёлт|zeltyj|bumblebee/.test(name)?0xe4b531:/красн|krasnyj|red\b/.test(name)?0xbd4244:/синий|голуб|blue|goluboj/.test(name)?0x77a4cb:/mint|бирюз|biruz/.test(name)?0x8acec9:/sand|бежев|bezevyj/.test(name)?0xd2c2ab:/purple|fiolet|фиолет/.test(name)?0x9085ac:/серый|grey|gray|seryj/.test(name)?0x62666a:null
- return {name,family,dims,fixed,style,side,where,mini:mini||itx,large,panoramic,dual,low,vertical,handle,itx,color,rgb,amount,count,diameter:details?.diameter||fans.find(([n])=>n>=2)?.[1],rear,hasC,deck:details?.deck||0,source:family==='a4'||sheet?.style==='lancool'?'custom':details?'reviewed':r?.panels?'scan':match?'family':'estimated'}
+ return refineCase(a,{name,family,dims,fixed,slots:pic?.slots,style,side,where,mini:mini||itx,large,panoramic,dual,low,vertical,handle,itx,color,rgb,amount,count,diameter:details?.diameter||fans.find(([n])=>n>=2)?.[1],rear,hasC,deck:details?.deck||0,source:family==='a4'||sheet?.style==='lancool'?'custom':details?'reviewed':r?.panels?'scan':match?'family':'estimated'},spec,details)
 }
 
 export function envelope(shape){

@@ -68,7 +68,7 @@ export function caseViewer({canvas,cam,project,frame,orient,getCase,getWorkshopC
   const {W,H,sSpan}=frame()
   const tilt=panel.tilt??(top?1.15:side?.095:.12)
   const angle=panel.angle??(top?1.48:panel.face==='front'?1.43:side?.25:.085)
-  const zoom=Math.max(1,Math.min(7.2,sSpan*(panel.compact?.83:side||panel.vertical?.64:Math.min(1.34,W/H*.69))/Math.max(length,side?45:62)))
+  const zoom=Math.max(1,Math.min(7.2,sSpan*(panel.compact?.83:side||panel.vertical?.64:Math.min(1.33,W/H*(W<535?.59:.69)))/Math.max(length,side?45:62)))
   if(side)pos.x-=Math.min(16,10*scale.x)
   orient(angle,tilt,zoom,pos)
   setButton(panels.length)
@@ -97,8 +97,8 @@ export function caseViewer({canvas,cam,project,frame,orient,getCase,getWorkshopC
   const vertical=panel.face==='side'||panel.vertical
   if(!showLabels||facing(g,panel)<.58){layer.hidden=true;return}
   const {W,H}=frame(),points=panel.ports.map(item=>project(point(g,item.point)))
-  const min=panel.inclined?Math.min(30,W*.042):panel.compact?10:vertical?18:W<490?33:42
-  const narrow=!!panel.inclined&&(W<580||points.some(([x],i)=>i>=2&&Math.abs(x-points[i-2][0])<80))
+  const min=panel.inclined?Math.min(30,W*.042):panel.compact?10:vertical?15:W<490?17:32
+  const narrow=W<540||!!panel.inclined&&(W<580||points.some(([x],i)=>i>=2&&Math.abs(x-points[i-2][0])<80))
   layer.classList.toggle('shortPorts',narrow)
   layer.hidden=points.some(([x,y],i)=>i>0&&(vertical?Math.abs(y-points[i-1][1]):Math.abs(x-points[i-1][0]))<min)
   if(layer.hidden)return

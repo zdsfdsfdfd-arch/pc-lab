@@ -35,7 +35,15 @@ export async function modelFor(a,file,example){
  if(file&&file.size>64000000)throw Error('Для осмотра подойдёт GLB до 64 МБ.')
  let buf=file?await file.arrayBuffer():example?null:await access(a.id).catch(()=>null)
  const source=example||(!buf&&reference(a))
- if(source){let chars=atob(window.MODELS[source]);buf=Uint8Array.from(chars,c=>c.charCodeAt(0)).buffer}
+ if(source){
+  if(window.MODELS?.[source])buf=Uint8Array.from(atob(window.MODELS[source]),c=>c.charCodeAt(0)).buffer
+  else{
+   if(!/^[a-z-]+$/.test(source))throw Error('Неизвестная модель')
+   const response=await fetch('./meshes/'+source+'.glb')
+   if(!response.ok)throw Error('Не удалось загрузить GLB. Проверь подключение к сети.')
+   buf=await response.arrayBuffer()
+  }
+ }
  if(!buf)return
  let view=new DataView(buf)
  if(view.getUint32(0,true)!==0x46546c67||view.getUint32(4,true)!==2)throw Error('Нужен файл GLB версии 2.')

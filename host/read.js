@@ -11,9 +11,12 @@
  let city=txt(first('.city-select__name,.city-select__city-text,.city-select__current,[data-role=city-select],.city-select__city')).slice(0,65)
  if(!city)city=document.body.innerText.match(/^\s*(?:Ru\s+)?([А-ЯЁ][а-яёА-Я\- ]{1,42})\s*\n(?:DNS Видео|Магазины)/)?.[1]?.trim()||''
  function picture(el){
-  const img=first(el===document?'.product-images-slider__img':'.catalog-product__image img,picture img,img[data-src]',el)
+  const img=first(el===document?'.product-images-slider__img,.product-images-slider img,.product-images img,img[itemprop="image"]':'.catalog-product__image img,picture img,img[data-src]',el)
   const sources=img?.closest('picture')?.querySelectorAll('source')||[]
   const urls=[img?.currentSrc,img?.dataset.src,img?.src,el===document?first('meta[property="og:image"]')?.content:'',...[...sources].map(n=>n.dataset.srcset||n.srcset)]
+  if(el===document){
+   for(const n of document.querySelectorAll('.product-images-slider source, .product-images-slider img, [itemprop="image"]'))urls.push(n.srcset,n.src,n.content,n.dataset.srcset,n.dataset.src)
+  }
   const size=a=>Number(a.match(/\/fit\/(\d+)/)?.[1]||0)
   return urls.flatMap(s=>String(s||'').split(',')).map(s=>s.trim().split(/\s+/)[0]).filter(a=>a.startsWith('https://c.dns-shop.ru/thumb/')&&size(a)>0&&size(a)<=900).sort((a,b)=>size(b)-size(a))[0]||''
  }

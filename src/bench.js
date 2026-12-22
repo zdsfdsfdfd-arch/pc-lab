@@ -19,8 +19,8 @@ export function frameFor(f,o){
   drive:[o.disk[0],o.disk[1],o.disk[2],218,301,.2,.16],
   fanFix:[...o.fan,198,257,-1.56,.01],
   sataZoom:[L+192,T-172,Z,186,182,.14,.085],
-  topRad:[0,o.U,0,260,489,.02,1.49],
-  frontRad:[o.R,0,0,484,297,1.54,.02],
+  topRad:[o.radiator[0],o.U,o.radiator[2],220,(o.h?.mm||240)+64,.02,1.49],
+  frontRad:[o.R,o.radiator[1],o.radiator[2],(o.h?.mm||240)+70,235,1.54,.02],
   psuFix:o.compact?[...psu,307,267,.04,.034]:[...psu,162,293,-1.49,.025],
   boardFix:[...board,Math.max(o.bh+63,339),322,.035,.049],
   powerZoom:[L+107,T-68,Z,218,295,.035,.06],
@@ -59,7 +59,7 @@ export function workbench({canvas,cam,ren,scene,project,draw,queue}){
   for(let [id,detail] of state.finished.entries()){
    if(step.route||detail.kind!=='screw'||(id<state.reinsertAt&&state.onlyCase))continue
    detail.points.forEach(pt=>{
-    let g=boltModel(detail.face);g.position.set(...pt);scene.add(g);bolts.push({g,final:true})
+    let g=boltModel(detail.face,detail.part);g.position.set(...pt);scene.add(g);bolts.push({g,final:true})
    })
   }
   if(state.ok)return
@@ -72,7 +72,7 @@ export function workbench({canvas,cam,ren,scene,project,draw,queue}){
   if(step.kind==='screw'){
    box.hidden=true;driver=toolModel('driver');layer.add(driver);driver.visible=false
    step.points.forEach((pt,i)=>{
-    let g=boltModel(step.face);scene.add(g)
+    let g=boltModel(step.face,step.part);scene.add(g)
     let el=document.createElement('div');el.className='bolt';el.dataset.index=i
     el.innerHTML='<span>'+(i+1)+'</span>';marks.append(el)
     bolts.push({g,el,pt,i})
@@ -132,13 +132,30 @@ export function workbench({canvas,cam,ren,scene,project,draw,queue}){
     b.g.position.set(...b.pt);b.g.position[step.face==='roof'?'y':step.face==='front'||step.face==='rear'?'x':'z']+=(step.face==='rear'?-1:1)*lift
     b.g.rotation[step.face==='roof'?'y':step.face==='front'||step.face==='rear'?'x':'z']=(step.face==='rear'?1:-1)*rotation*Math.PI*2
     let [x,y]=project(vec(...b.pt))
+    const origin=[x,y]
+    if(step.part==='radfix'){
+     let near=Infinity,nx=0,ny=0
+     for(const pt of step.points){
+      if(pt===b.pt)continue
+      const [u,v]=project(vec(...pt)),d=Math.hypot(u-x,v-y)
+      if(d<near){near=d;nx=x-u;ny=y-v}
+     }
+     const gap=small?38:34
+     if(near<gap&&near>1){
+      const shift=(gap-near)/2
+      x+=nx*shift/near;y+=ny*shift/near
+     }
+     b.el.classList.toggle('offset',Math.hypot(origin[0]-x,origin[1]-y)>14)
+     b.el.style.setProperty('--dx',(origin[0]-x)+'px')
+     b.el.style.setProperty('--dy',(origin[1]-y)+'px')
+    }
     b.xy=[x,y];place(b.el,x,y)
     b.el.style.setProperty('--turn',(done?360:rotation*360)+'deg')
-    b.el.className='bolt'+(done?' tight':'')+(active?' turning':'')+((next===b.i||state.hint&&!done&&next<0)?' suggest':'')
+    b.el.className='bolt'+(step.part==='radfix'?' paired':'')+(done?' tight':'')+(active?' turning':'')+((next===b.i||state.hint&&!done&&next<0)?' suggest':'')
     b.el.firstChild.textContent=done?'✓':passed?'½':b.i+1
     b.el.hidden=x<0||x>w||y<0||y>h
     if(active){
-     driver.position.copy(screen(x,y));driver.scale.setScalar(1.45*unit)
+     driver.position.copy(screen(...origin));driver.scale.setScalar(1.45*unit)
      driver.rotation.set(.34,.57,-rotation*Math.PI*3,'YXZ')
      driver.visible=true
     }
@@ -202,7 +219,7 @@ export function workbench({canvas,cam,ren,scene,project,draw,queue}){
    const plug=obj.children[0],start=plug.localToWorld(vec(0,-19,-19))
    const tangent=plug.localToWorld(vec(0,-30,-18)).sub(start).normalize()
    const reach=clamp(h*.2,55,158)*unit
-   const startAt=step.route?project(vec(...state.trunk)):(k==='atx'||k==='sata')?[w+25,h*.32]:k==='eps'?[w*.36,-12]:['cpufan','pump'].includes(k)?[w*.53,h+10]:k==='sysfan'?[w*.23,-8]:k==='gpupwr'?[w*.77,h+12]:['usb','audio','panel','satapwr'].includes(k)?[w*.66,h+14]:[-20,h*.89]
+   const startAt=step.route?project(vec(...state.trunk)):(k==='atx'||k==='sata')?[w+25,h*.32]:k==='eps'?[w*.36,-12]:['cpufan','pump'].includes(k)?[w*.53,h+10]:k==='sysfan'?[w*.23,-8]:k==='gpupwr'?[w*.77,h+12]:['usb','usb2','typec','audio','panel','satapwr'].includes(k)?[w*.66,h+14]:[-20,h*.89]
    const end=screen(...startAt,1060)
    const wirePath=new T.CubicBezierCurve3(start,start.clone().addScaledVector(tangent,reach*.65),
     screen((pt[0]+startAt[0])*.5+8,(pt[1]+startAt[1])*.5+Math.min(h*.19,85),1040),end)
@@ -264,7 +281,8 @@ export function workbench({canvas,cam,ren,scene,project,draw,queue}){
   if(!state||state.ok||input||e.button!==0)return false
   let pt=local(e)
   if(step.kind==='screw'){
-   let b=bolts.filter(v=>v.xy).sort((a,b)=>distance(pt,a.xy)-distance(pt,b.xy))[0]
+   const score=v=>distance(pt,v.xy)+(step.part==='radfix'&&state.order.includes(v.i)?14:0)
+   let b=bolts.filter(v=>v.xy).sort((a,b)=>score(a)-score(b))[0]
    if(!b||distance(pt,b.xy)>25)return false
    if(state.order.filter(i=>i===b.i).length>=(step.stagger?2:1)){state.fail('Этот винт затянут. Не перетягивай резьбу. Выбери следующий винт.');return true}
    if(step.stagger&&b.i!==state.order.length%2){state.fail('Для равномерного прижима чередуй стороны. Сейчас очередь винта № '+(state.order.length%2+1)+'.');return true}

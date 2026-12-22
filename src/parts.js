@@ -3,6 +3,8 @@ import {storedImage} from './profile'
 import mapped from './index.json'
 import raw from './dns.json'
 import more from './more.json'
+import {applyClearances} from './catalogGeometry'
+import additional from './additional.json'
 import liquid from './aio.json'
 export const titles={case:'Корпус',board:'Материнская плата',cpu:'Процессор',cooler:'Охлаждение',ram:'Оперативная память',gpu:'Видеокарта',ssd:'SSD-накопитель',psu:'Блок питания',paste:'Термопаста',disk:'Диск SATA',fan:'Вентилятор корпуса'}
 export const keys=Object.keys(titles)
@@ -62,6 +64,7 @@ for(const [id,gb] of [['34_0',1000],['38_0',500],['31_0',2000]]) item('ssd',id,'
 for(const [id,name,watt,cert] of [['30_0','MSI MAG A650BN',650,'Bronze'],['32_0','DeepCool PK550D',550,'Bronze'],['36_0','MSI MAG A750GL PCIe5',750,'Gold'],['37_0','DeepCool PF450',450,'Standard']]) item('psu',id,name+' '+watt+' Вт',watt+' Вт · ATX · 80 PLUS '+cert,{watt,cert})
 import {isA4} from './chassis'
 export function dimensions(a){
+ if(a.type==='case')applyClearances(a)
  if(a.type==='board')a.itx=form(a)==='Mini-ITX'
  if(a.type==='case'&&isA4(a))Object.assign(a,{itxOnly:true,mini:true,unknownSize:false,limit:322,high:55,mounts:{top:[240],front:[]}})
 }
@@ -73,7 +76,7 @@ function form(a){
  return ''
 }
 const tooLarge=(c,b)=>c?.itxOnly?!!form(b)&&form(b)!=='Mini-ITX':c?.mini&&b?.atx
-const wrongPSU=(c,s)=>c?.itxOnly&&!!form(s)&&form(s)!=='SFX'
+const wrongPSU=(c,s)=>c?.itxOnly&&!c?.atxPower&&!!form(s)&&form(s)!=='SFX'
 export const storeExtra=(a)=>{
  if(!a||parts[a.id]||!keys.includes(a.type))return
  dimensions(a)
@@ -82,6 +85,7 @@ export const storeExtra=(a)=>{
 for(let a of [...more,...liquid])storeExtra(a)
 const originals=new Set(Object.values(parts).map(a=>a.url.split('/')[4]))
 for(let row of mapped)if(!originals.has(row[0]))storeExtra(toPart(row))
+for(const [id,slug,type] of additional)if(!originals.has(id))storeExtra(toPart([id,slug],type))
 for(let a of Object.values(parts)){
  const pic=storedImage(a)
  if(a.mapped&&pic?.name&&!a.tracker){
@@ -96,17 +100,34 @@ for(let a of Object.values(parts)){
  }
 }
 for(let a of catalog.board)dimensions(a)
-for(let a of catalog.case){
- dimensions(a)
- if(/CC560 .*V2|CH360/i.test(a.name)){a.mounts={top:[120,140,240],front:[120,140,240,280,360]}}
- if(/^Montech XR (Black|White)$/i.test(a.name))a.mounts={top:[120,140,240,360],front:[]}
+for(let a of catalog.case)dimensions(a)
+for(const a of catalog.cooler)if(a.aio){
+ const pic=storedImage(a),info=pic?.spec||a.spec||''
+ if(pic?.sockets?.length)a.sockets=pic.sockets
+ const count=info.match(/(92|120|140) мм\s*[-—]\s*(одна|две|три|четыре)/i)
+ if(count){a.fanSize=+count[1];a.mm=a.fanSize*({одна:1,две:2,три:3,четыре:4}[count[2].toLowerCase()])}
+ if(!a.mm){
+  const abbreviation=a.name.match(/\b(?:ae|[abmns]r|gl|[las])(24|36)\b/i)?.[1]
+  if(abbreviation)a.mm=+abbreviation*10
+  if(/\bh100i\b/i.test(a.name))a.mm=240
+  if(/\bh150i\b|xc998|tryx stage/i.test(a.name))a.mm=360
+ }
+ if(/\blr(?:360|480)[sd]\b/i.test(a.name)){
+  a.mm=/480/.test(a.name)?480:360;a.fanSize=120
+  a.sockets=['LGA 3647','LGA 4677','sTRX4','sWRX8','TR4','SP3','TR5','SP5','SP6']
+  a.spec='Серверная СЖО · '+a.mm+' мм · '+(/0D\b/i.test(a.name)?'два водоблока':'один водоблок')
+ }
+ if(/tryx stage/i.test(a.name))a.sockets=['AM4','AM5','LGA 1200','LGA 1700','LGA 1851']
+ if(a.mm)a.fanSize=[140,280,420].includes(a.mm)?140:a.mm%92===0?92:120
+ if(a.mm&&/^Из карты товаров/.test(a.spec))a.spec=['СЖО '+a.mm+' мм',...(a.sockets||[])].join(' · ')
+ if(/argb|rgb/i.test(info))a.rgb=true
 }
 for(let a of catalog.cooler)if(!a.sockets)a.sockets=a.old?['AM4','LGA 1700','LGA 1851']:['AM4','AM5','LGA 1700','LGA 1851']
 export const defaultSet=keys.map((k,i)=>i>=8?null:catalog[k][0].id)
 export function uncertain(p){
  const list=[]
  if(p.case?.itxOnly&&p.board&&!form(p.board))list.push('формат платы — требуется Mini-ITX')
- if(p.case?.itxOnly&&p.psu&&!form(p.psu))list.push('формат блока питания — требуется SFX или SFX-L')
+ if(p.case?.itxOnly&&!p.case.atxPower&&p.psu&&!form(p.psu))list.push('формат блока питания — требуется SFX или SFX-L')
  if(p.case&&p.gpu&&(!p.case.limit||!p.gpu.length))list.push('длина видеокарты и запас места в корпусе')
  if(p.cooler?.aio){
   if(!p.case?.mounts||!p.cooler.mm)list.push('совместимость корпуса с радиатором в выбранном положении')
@@ -132,7 +153,7 @@ export function check(p){
  function err(a,b,why){errors.push({a,b,why})}
  const {case:c,board:b,cpu:t,cooler:h,ram:r,gpu:g,psu:s}=p
  if(wrongPSU(c,s))err('psu','case','У A4-H2O передний кронштейн под SFX или SFX-L. Выбранный блок не подходит по размеру и расположению отверстий.')
- if(tooLarge(c,b))err('board','case',c.itxOnly?'В A4-H2O предусмотрены четыре стойки под Mini-ITX (170 × 170 мм). Плата '+form(b)+' перекроет отсек блока питания.':'В этом корпусе доступен формат Micro-ATX. Выбранная плата ATX слишком большая.')
+ if(tooLarge(c,b))err('board','case',c.atxPower?'Для CH160 нужна плата Mini-ITX. Формат '+form(b)+' не совпадает с расположением стоек.':c.itxOnly?'В A4-H2O предусмотрены четыре стойки под Mini-ITX (170 × 170 мм). Плата '+form(b)+' перекроет отсек блока питания.':'В этом корпусе доступен формат Micro-ATX. Выбранная плата ATX слишком большая.')
  if(r?.count>2&&b?.itx)err('ram','board','В выбранной плате Mini-ITX два слота. В наборе '+r.count+' модулей. Выбери комплект из одной или двух планок.')
  if(t?.socket&&b?.socket&&t.socket!==b.socket)err('cpu','board','Процессору нужен сокет '+t.socket+', а на плате стоит '+b.socket+'.')
  if(r?.mem&&b?.mem&&r.mem!==b.mem)err('ram','board','На плате слоты '+b.mem+'. Модули '+r.mem+' в них не поместятся из-за другого положения выреза.')
@@ -142,7 +163,8 @@ export function check(p){
   err('cooler','case','У корпуса нет крепления '+side+' под радиатор '+h.mm+' мм. '+(c.mounts[other].includes(h.mm)?'Перенеси его '+(h.front?'на верхнюю панель.':'на переднюю панель.'):'Выбери корпус или радиатор другого размера.'))
  }
  if(h&&!h.aio&&c?.high&&h.height>c.high)err('cooler','case','Высота кулера '+h.height+' мм, до крышки только '+c.high+' мм. Боковина не закроется.')
- if(g&&c?.limit&&g.length>c.limit)err('gpu','case','Длина видеокарты '+g.length+' мм, в корпусе доступно '+c.limit+' мм. Карта упрётся в переднюю панель.')
+ const gpuLimit=c?.atxPower&&form(s)==='ATX'?230:h?.aio&&h.front&&c?.gpuWithRadiator?c.gpuWithRadiator:c?.limit
+ if(g&&gpuLimit&&g.length>gpuLimit)err('gpu','case','Длина видеокарты '+g.length+' мм, в этой конфигурации доступно '+gpuLimit+' мм. '+(h?.aio&&h.front&&c.gpuWithRadiator?'Место занял передний радиатор. Примерь верхнее крепление или выбери более короткую карту.':c.atxPower&&form(s)==='ATX'?'Место занимает блок ATX. С блоком SFX доступно до 305 мм.':'Карта упрётся в переднюю панель.'))
  if(g&&s?.watt&&g.power>s.watt)err('psu','gpu','Ориентир для этой видеокарты — от '+g.power+' Вт. Сейчас выбран блок на '+s.watt+' Вт.')
  return errors
 }
@@ -152,7 +174,7 @@ export function fix(arr,keep){
  const candidates={}
  for(let k of keys){
   if(!old[k]||keep===k||k==='ssd'||k==='paste'){candidates[k]=[old[k]];continue}
-  const sig=a=>JSON.stringify([a.socket,a.mem,a.atx,a.mini,a.high,a.limit,a.height,a.sockets,a.power,a.length,a.watt,a.itxOnly,a.mm,a.front,a.mounts,a.count,form(a)])
+  const sig=a=>JSON.stringify([a.socket,a.mem,a.atx,a.mini,a.high,a.limit,a.height,a.sockets,a.power,a.length,a.watt,a.itxOnly,a.atxPower,a.gpuWithRadiator,a.mm,a.front,a.mounts,a.count,form(a)])
   let seen=new Set()
   candidates[k]=catalog[k].slice().sort((a,b)=>cost(a)-cost(b)).filter(a=>{let id=sig(a);if(seen.has(id))return false;seen.add(id);return true})
  }
@@ -163,7 +185,7 @@ export function fix(arr,keep){
   for(let g of candidates.gpu){
    if(cost(g)>=scoreG)continue
    if(g&&c?.limit&&g.length>c.limit)continue
-   let ps=candidates.psu.find(s=>(!s||!c?.itxOnly||form(s)==='SFX')&&(!g||!s||s.watt>=g.power))
+   let ps=candidates.psu.find(s=>(!s||!c?.itxOnly||form(s)==='SFX'||c.atxPower&&form(s)==='ATX'&&!(g?.length>230))&&(!g||!s||s.watt>=g.power))
    if(ps===undefined)continue
    let score=cost(g)+cost(ps)
    if(score<scoreG){scoreG=score;graphics={gpu:g,psu:ps}}
@@ -178,7 +200,7 @@ export function fix(arr,keep){
    for(let t of candidates.cpu){
     if(b&&t&&b.socket!==t.socket)continue
     let so=(t||b)?.socket
-    let h=candidates.cooler.find(h=>!h||((!so||h.sockets.includes(so))&&(h.aio?(!c?.mounts||c.mounts[h.front?'front':'top'].includes(h.mm)):(!c?.high||!h.height&&!c.itxOnly||h.height<=c.high))))
+    let h=candidates.cooler.find(h=>!h||((!so||h.sockets.includes(so))&&(h.aio?(!(h.front&&c?.gpuWithRadiator&&graphics.gpu?.length>c.gpuWithRadiator)&&(!c?.mounts||c.mounts[h.front?'front':'top'].includes(h.mm))):(!c?.high||!h.height&&!c.itxOnly||h.height<=c.high))))
     if(h===undefined)continue
     let price=baseScore+cost(t)+cost(h)
     if(price<best){

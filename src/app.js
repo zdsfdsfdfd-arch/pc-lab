@@ -1,3 +1,5 @@
+import {measured} from './catalogGeometry'
+import {liquidDesign} from './liquid'
 import {keys,titles,catalog,parts,byKey,amount,check,fix,defaultSet,info,storeExtra,uncertain} from './parts'
 import {picker,newFilters} from './picker'
 import {miniature,listenPhotos,updatePictures,pictureUrl} from './visuals'
@@ -185,7 +187,7 @@ function show(opt={}){
   if(p.cooler&&p.board&&p.cpu)visible.push('cpufan')
   if(p.board&&p.psu&&p.case)visible.push('atx','eps')
   if(p.disk){visible.push('sata','satapwr')}
-  if(p.board&&p.case){visible.push('panel','audio','usb');if(p.fan||p.case.total!==null&&p.case.total!==0)visible.push('sysfan')}
+  if(p.board&&p.case){const ports=design(p.case,scanOf(p.case)).switches;visible.push('panel',...['audio','usb2','usb','typec'].filter(key=>ports.includes(key)));if(p.fan||p.case.total!==null&&p.case.total!==0)visible.push('sysfan')}
   if(p.gpu&&p.gpu.pins!=='нет'&&p.psu&&p.case)visible.push('gpupwr')
  }
  app.build(p,{stage:desk?'desk':'normal',mode:build.mode,spread,labels,openPanel:openPanel&&!spread,visible:visible.filter(k=>!(build.omitted||[]).includes(k)),...opt})
@@ -212,6 +214,8 @@ function compatibility(){
 function caption(a){
  const rec=scanOf(a)
  if(a?.type==='case')return ({custom:'3D · по модели',reviewed:'3D · по фото DNS',scan:'3D · анализ фото',family:'3D · по серии',estimated:'3D · приблизительно'})[design(a,rec).build.source]
+ if(a?.aio&&liquidDesign(a).specific)return '3D · по модели'
+ if(a?.aio&&measured(a))return '3D · по фото DNS'
  if(rec?.canvas)return '3D по фото DNS'
  if(rec?.kind==='glass')return 'Рама по фото DNS'
  if(rec?.kind==='color')return 'Цвет по фото DNS'
@@ -237,7 +241,12 @@ function scanDetails(a){
   const basis={custom:'Геометрия для этой модели.',reviewed:'Видимые детали размечены по снимку DNS.',scan:'Программа оценила форму панелей по снимку DNS.',family:'За основу взята серия корпуса.',estimated:'Оценка по названию и доступным характеристикам.'}
   const side={holes:'перфорация',slots:'прорези',fabric:'ткань',glass:'стекло',metal:'металл',split:'стекло и металл'}[m.side]
   const placement={rail:'сбоку у нижнего края',column:'сбоку у фасада',bank:'на фасаде',fold:'на скосе',corner:'на углу',side:'сбоку',foot:'снизу',brow:'спереди',top:'сверху',dual:'на двух панелях'}[d.loc]
-  return [basis[m.source],side&&'Боковая панель — '+side+'.',placement&&'Управление '+placement+'.','Сверяй точные размеры и разъёмы с карточкой товара.'].filter(Boolean).join(' ')
+  return [basis[m.source],m.slots&&'Слотов расширения '+m.slots+'.',side&&'Боковая панель — '+side+'.',placement&&'Управление '+placement+'.','Разъёмы на модели: '+d.switches.filter(k=>!['power','led','reset','effect','color'].includes(k)).map(k=>({usb:'USB-A',usb2:'USB-A 2.0',typec:'USB-C',mic:'микрофон',audio:'аудио'})[k]).join(', ')+'.', 'Порядок кнопок и скрытые крепления могут отличаться. Сверь их с инструкцией.'].filter(Boolean).join(' ')
+ }
+ if(a?.aio){
+  const v=liquidDesign(a)
+  const kind={wrap:'изогнутый дисплей',screen:'дисплей',vrm:'вентилятор VRM',mirror:'зеркальная панель',frost:'матовая крышка',round:'круглая помпа',square:'прямоугольная помпа'}
+  return (v.dual?'У этой СЖО два водоблока. В упражнении одна процессорная площадка. ':'')+'Вентиляторы '+v.count+' × '+v.fan+' мм. Радиатор '+(v.specific?'':'около ')+v.length+' × '+v.fan+' × '+v.depth+' мм. На водоблоке — '+kind[v.block]+'. Точек крепления в упражнении — '+v.count*4+'. '+(['wrap','screen'].includes(v.block)?'На дисплее показана условная температура. ':'')+'Сверь длину винтов и схему питания с инструкцией к комплекту.'
  }
  let desc=shape?.label||({off:'Автоматическое построение выключено.',failed:'Фото не загрузилось или его не удалось разобрать. Пока показана учебная форма.',missing:'В каталоге пока нет снимка этой модели. Когда Windows-версия получит фото DNS, модель обновится автоматически.',loading:'Загружаем снимок и определяем контур детали.',waiting:'Ждём загрузки фото.'})[progressOf(a)]
  if(shape?.slats)desc+=' · реек на панели '+shape.slats
@@ -246,11 +255,11 @@ function scanDetails(a){
 }
 function scanControls(a){
  const source=a?'<div class="scanSource">'+(pictureUrl(a)?photoPanel(a):'')+'<div><strong>'+esc(a.name)+'</strong><p id="scanState" data-item="'+a.id+'">'+esc(scanDetails(a))+'</p></div></div>':''
- return source+(a?.type==='case'?'<p>Рама, передняя панель, вентиляторы и кнопки построены в 3D. Снимок DNS помогает подобрать оттенки и пропорции. Размеры и расположение элементов приблизительные.</p>':'<p>PC Lab определяет форму видимых поверхностей и цвета по фотографии DNS. Рельеф приблизительный. Скрытые стороны, разъёмы и крепления берутся из учебной модели.</p>')+note('Снимок обрабатывается на этом устройстве. Настройка действует на весь каталог, примерку и ручную сборку.')+'<div class="listrow">'+act('toggleScan',activated()?'Выключить 3D по фото':'Включить 3D по фото','secondary')+(activated()&&a&&progressOf(a)==='failed'?act('scanRetry:'+a.id,'Повторить','textlink'):'')+'</div>'
+ return source+(a?.type==='case'?'<p>Рама, передняя панель, вентиляторы и кнопки построены в 3D. Снимок DNS помогает подобрать оттенки и пропорции. Размеры и расположение элементов приблизительные.</p>':'<p>PC Lab определяет форму видимых поверхностей и цвета по фотографии DNS. Рельеф приблизительный. Скрытые стороны, разъёмы и крепления берутся из учебной модели.</p>')+note('Дополнительный анализ снимков выполняется на устройстве. Встроенная разметка корпуса и СЖО доступна и без сети.')+'<div class="listrow">'+act('toggleScan',activated()?'Выключить 3D по фото':'Включить 3D по фото','secondary')+(activated()&&a&&progressOf(a)==='failed'?act('scanRetry:'+a.id,'Повторить','textlink'):'')+'</div>'
 }
 function gallery(){
  const list=Object.entries(credits).map(([k,v])=>'<div class="listrow"><div>'+link(v.url,esc(v.title))+note(esc(v.author)+(k==='psu'?' / dhafintaufiqi21':''))+'</div>'+act('ref:'+k,'Осмотреть','textlink')+'</div>').join('')
- dialog('Библиотека 3D','<h3>Автоматические модели по фото DNS</h3>'+scanControls()+'<h3>Готовые 3D-модели</h3><p>В каталоге фильтр «Готовые 3D» показывает корпуса с индивидуальной геометрией и товары с файлом GLB. Ниже собраны десять образцов. Открой их для осмотра без изменения сборки.</p>'+list+note('Модели из '+link('https://github.com/Jacob-Baker-Git/CustomPc/blob/main/public/models/README.md','CustomPc')+' под лицензией '+link('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0')+'. В сцене меняются масштаб и поворот. Материалы корпуса осветлены. Геометрия в упражнениях учебная.'))
+ dialog('Библиотека 3D','<h3>Автоматические модели по фото DNS</h3>'+scanControls()+'<h3>Готовые 3D-модели</h3><p>В каталоге фильтр «Готовые 3D» показывает корпуса и СЖО с отдельной геометрией, а также товары с файлом GLB. «По фото» открывает модели с разметкой по снимку DNS. Форма невидимых частей и порядок портов приблизительны. Ниже собраны десять образцов. Открой их для осмотра без изменения сборки.</p>'+list+note('Модели из '+link('https://github.com/Jacob-Baker-Git/CustomPc/blob/main/public/models/README.md','CustomPc')+' под лицензией '+link('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0')+'. В сцене меняются масштаб и поворот. Материалы корпуса осветлены. Геометрия в упражнениях учебная.'))
 }
 async function study(k){
  const obj=credits[k]
@@ -329,7 +338,7 @@ function mountItem(draft,kind,oneStep=''){
  const chosenParts=byKey(draft.ids),p=byKey(defaultSet)
  for(let k of keys)if(chosenParts[k])p[k]=chosenParts[k]
  if(p.cooler?.aio)p.cooler={...p.cooler,front:!!draft.front}
- const jobs={fan:['fan','fanfix','sysfan'],disk:['disk','diskfix','sata','satapwr'],case:['case'],board:['board','mbfix','panel','audio','usb','sysfan'],cpu:['cpu'],ram:['ramA','ramB'],ssd:['ssd','m2fix'],cooler:['radiator','radfix',...((draft.applied&&!(build.omitted||[]).includes('paste'))?[]:['paste']),'cooler','coolfix','pump','cpufan'],gpu:['feedGPU','gpu','gpufix','gpupwr','video'],psu:['psu','psufix','feedCPU','feedATX','eps','atx'],paste:['paste']}
+ const jobs={fan:['fan','fanfix','sysfan'],disk:['disk','diskfix','sata','satapwr'],case:['case'],board:['board','mbfix','panel','audio','usb','usb2','typec','sysfan'],cpu:['cpu'],ram:['ramA','ramB'],ssd:['ssd','m2fix'],cooler:['radiator','radfix',...((draft.applied&&!(build.omitted||[]).includes('paste'))?[]:['paste']),'cooler','coolfix','pump','cpufan'],gpu:['feedGPU','gpu','gpufix','gpupwr','video'],psu:['psu','psufix','feedCPU','feedATX','eps','atx'],paste:['paste']}
  const targets=oneStep?[oneStep]:jobs[kind]
  const list=practice(p).filter(s=>targets.includes(s.part))
  if(!list.length){toast('Шаг не требуется для этой конфигурации');return}
@@ -430,7 +439,9 @@ function boot(stats=null){
   mains:['AC','Нет сетевого питания','Сетевой вход БП не подключён.'],
   video:['VIDEO','Экран останется чёрным','Монитор не подключён к выходу видеокарты. Сам компьютер при этом может работать.',true],
   audio:['AUDIO','Нет звука спереди','Не подключён HD AUDIO. Задние выходы будут работать.',true],
-  usb:['USB','Передние USB отключены','Подключи кабель USB корпуса к внутренней колодке.',true],
+  usb2:['USB2','Передний USB 2.0 отключён','Подключи кабель к девятиконтактной колодке USB 2.0.',true],
+  typec:['USB-C','Передний USB-C отключён','Подключи кабель к внутреннему разъёму Type-E.',true],
+  usb:['USB','Передние USB 3 отключены','Подключи кабель USB корпуса к внутренней колодке.',true],
   sata:['SATA','Диск не виден в системе','Провод питания не передаёт данные. Соедини узкий разъём SATA с платой.',true],
   satapwr:['SATA','Диск не получает питание','Подключи широкий разъём SATA Power от блока питания.',true],
   sysfan:['FAN','Вентилятор корпуса отключён','Проверь обдув и подключение к SYS_FAN.',true],
@@ -518,7 +529,7 @@ function refreshPrices(updated){
  }
 }
 function help(){
- dialog('Как пользоваться','<h3>Выбор и примерка</h3><p>Выбери товар и нажми «На стол». Для тренировки с отдельной деталью выбери «Монтаж». «Примерка» показывает будущий ПК. Нажми «Начать сборку», чтобы установить детали вручную.</p><h3>Поиск деталей</h3><p>«Готовые 3D» оставляет товары с индивидуальной геометрией или файлом GLB. «Упрощённые» показывает учебные формы по фото, серии и характеристикам. Переключатель «По моделям» объединяет варианты одного изделия. Нажми на модель, чтобы сравнить варианты. Стрелки переключают модели, а «К списку моделей» возвращает к фильтрам. Вкладка «Все товары» показывает все позиции отдельно. При наличии фото DNS его можно увеличить кнопкой с лупой. Отметка над названием показывает, как построена модель. Нажми на неё для настройки 3D по фото. Для корпуса нажми «Кнопки и порты». Нажми «Примерка», затем значок питания рядом с масштабом. Значок ярлыка скроет подписи. Если есть вторая панель, нажми «Другая панель». У LANCOOL III RGB кнопка C меняет цвет, M переключает режимы. Для выключения подсветки вентиляторов удерживай M три секунды. Кнопка питания на модели переключает подсветку при осмотре и запускает проверку в мастерской. Значок глаза в мастерской и при примерке снимает боковину корпуса. Без фотографии отображается схематичная иконка. Вращай деталь в 3D, чтобы осмотреть её со всех сторон. Левой кнопкой вращай модель, правой перемещай, колесом меняй масштаб. «В корпусе» покажет примерку. «Образец» открывает отдельную модель такого же типа. Значок загрузки позволяет сохранить свою модель GLB для осмотра.</p><h3>Сборка</h3><p>«Выбрать» меняет проект. «Монтаж» запускает монтаж только этой детали и её подключений. Пока комплект неполный, недостающее оборудование временно даёт стенд. В проект оно не попадёт. Пока держишь деталь, колесо поворачивает её на 90°. Отпусти в исходной ориентации, совместив ключи. Чтобы пройти всё по порядку, открой «Сборка» с первого шага. В процессе можно заменить деталь и пропускать кабели или термопасту.</p><h3>Пробный запуск</h3><p>Мастерская допускает любые сочетания. В режиме сборки учитываются пройденные шаги. В мастерской запуск проверяет весь выбранный проект. В реальном ПК не пытайся вставить несовместимую деталь или включать непроверенную сборку.</p><p>Размеры, расположение портов и проводов в учебных моделях упрощены. Для реальной сборки проверь инструкции именно своих компонентов. Импорт GLB привязан к конкретному товару. Модель подгоняется по размерам схемы и может требовать другой ориентации. В упражнениях, а также для помпы и шлангов СЖО в корпусе остаётся учебная геометрия.</p>'+act('gallery','Библиотека 3D','secondary')+act('prices','Каталог и цены DNS','secondary'))
+ dialog('Как пользоваться','<h3>Выбор и примерка</h3><p>Выбери товар и нажми «На стол». Для тренировки с отдельной деталью выбери «Монтаж». «Примерка» показывает будущий ПК. Нажми «Начать сборку», чтобы установить детали вручную.</p><h3>Поиск деталей</h3><p>«Готовые 3D» оставляет товары с индивидуальной геометрией или файлом GLB. «По фото» показывает геометрию по снимкам DNS. «Упрощённые» оставляет учебные модели по серии и характеристикам. Переключатель «По моделям» объединяет варианты одного изделия. Нажми на модель, чтобы сравнить варианты. Стрелки переключают модели, а «К списку моделей» возвращает к фильтрам. Вкладка «Все товары» показывает все позиции отдельно. При наличии фото DNS его можно увеличить кнопкой с лупой. Отметка над названием показывает, как построена модель. Нажми на неё для настройки 3D по фото. Для корпуса нажми «Кнопки и порты». Нажми «Примерка», затем значок питания рядом с масштабом. Значок ярлыка скроет подписи. Если есть вторая панель, нажми «Другая панель». У LANCOOL III RGB кнопка C меняет цвет, M переключает режимы. Для выключения подсветки вентиляторов удерживай M три секунды. Кнопка питания на модели переключает подсветку при осмотре и запускает проверку в мастерской. Значок глаза в мастерской и при примерке снимает боковину корпуса. Без фотографии отображается схематичная иконка. Вращай деталь в 3D, чтобы осмотреть её со всех сторон. Левой кнопкой вращай модель, правой перемещай, колесом меняй масштаб. «В корпусе» покажет примерку. «Образец» открывает отдельную модель такого же типа. Значок загрузки позволяет сохранить свою модель GLB для осмотра.</p><h3>Сборка</h3><p>«Выбрать» меняет проект. «Монтаж» запускает монтаж только этой детали и её подключений. Пока комплект неполный, недостающее оборудование временно даёт стенд. В проект оно не попадёт. Пока держишь деталь, колесо поворачивает её на 90°. Отпусти в исходной ориентации, совместив ключи. Чтобы пройти всё по порядку, открой «Сборка» с первого шага. В процессе можно заменить деталь и пропускать кабели или термопасту.</p><h3>Пробный запуск</h3><p>Мастерская допускает любые сочетания. В режиме сборки учитываются пройденные шаги. В мастерской запуск проверяет весь выбранный проект. В реальном ПК не пытайся вставить несовместимую деталь или включать непроверенную сборку.</p><p>Размеры, расположение портов и проводов в учебных моделях упрощены. Для реальной сборки проверь инструкции именно своих компонентов. Импорт GLB привязан к конкретному товару. Модель подгоняется по размерам схемы и может требовать другой ориентации. В упражнениях, а также для помпы и шлангов СЖО в корпусе остаётся учебная геометрия.</p>'+act('gallery','Библиотека 3D','secondary')+act('prices','Каталог и цены DNS','secondary'))
 }
 function expand(){
  let full=$('#stage').classList.toggle('expanded')
@@ -534,6 +545,12 @@ function manual(){
  exitExpanded();lesson=null;chosen='';palette=false
  let list=practice(data()),s=progress['hands:'+sig()]||{}
  let n=list.findIndex(x=>x.part===s.part)
+ if(n>=0&&list[n].kind==='screw'){
+  const step=list[n],passes=step.stagger?2:1
+  const saved=Array.isArray(s.order)?s.order:[]
+  s.order=saved.filter((v,i)=>Number.isInteger(v)&&v>=0&&v<step.points.length&&saved.slice(0,i).filter(u=>u===v).length<passes)
+  s.ok=s.order.length===step.points.length*passes
+ }
  session={list,n:Math.max(0,n),ok:n>=0&&!!s.ok,order:n<0?[]:(s.order||[]),skipped:s.skipped||[],attempts:s.attempts||0,hint:false,err:''}
  $('#empty')?.remove()
  document.body.classList.add('learning','practice')
@@ -640,7 +657,7 @@ document.addEventListener('click',e=>{
  case 'portLabels':app.portLabels?.();break
  case 'spin':button.classList.toggle('active',app.rotate());break
  case 'scanInfo':if(parts[v])dialog('Как построена модель',scanControls(parts[v]));break
- case 'toggleScan':setScanning(!activated());toast(activated()?'3D по фото DNS включено':'Показаны учебные модели');break
+ case 'toggleScan':setScanning(!activated());toast(activated()?'3D по фото DNS включено':'Дополнительный анализ фото выключен');break
  case 'scanRetry':if(parts[v]){prepare(parts[v],true);updateScanUI()}break
  case 'gallery':gallery();break
  case 'photo':{const a=parts[v],src=a&&pictureUrl(a,true);if(src)dialog(esc(a.name),'<div class="picZoom"><img referrerpolicy="no-referrer" crossorigin="anonymous" src="'+src+'" alt="'+esc(a.name)+'"></div>'+link(a.url,'Фото товара на DNS'));break}

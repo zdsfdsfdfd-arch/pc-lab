@@ -4,22 +4,51 @@ fs.mkdirSync(path.dirname(file),{recursive:true})
 require('esbuild').buildSync({
  stdin:{resolveDir:path.join(root,'src'),contents:[
  "export * from './parts.js'", "export * from './grouping.js'", "export * from './casekit.js'",
- "export * from './practice.js'", "export * from './model.js'", "export * as T from 'three'"
+ "export * from './practice.js'", "export * from './liquid.js'", "export * from './catalogGeometry.js'", "export * from './model.js'", "export * as T from 'three'"
  ].join('\n')},bundle:true,platform:'node',outfile:file
 })
-const {catalog,rowOf,filterRows,sortProducts,modelGroups,byKey,defaultSet,check,practice,design,caseTools,coords,T}=require(file)
+const {catalog,rowOf,filterRows,sortProducts,modelGroups,byKey,defaultSet,check,practice,design,caseTools,coords,T,seats,liquidDesign,measured,attachmentPoints}=require(file)
 const rows=Object.values(catalog).flat().map(rowOf)
 const defaults={q:'',quality:'',sort:'ready'}
 const ready=filterRows(rows,{...defaults,quality:'ready'})
+const photo=filterRows(rows,{...defaults,quality:'photo'})
+assert(photo.length>0&&photo.every(row=>row.photo&&!row.ready))
 const simple=filterRows(rows,{...defaults,quality:'simple'})
 assert(ready.length>0&&simple.length>0)
-assert.equal(ready.length+simple.length,rows.length)
-assert.equal(new Set([...ready,...simple].map(r=>r.a.id)).size,rows.length)
+assert.equal(ready.length+photo.length+simple.length,rows.length)
+assert.equal(new Set([...ready,...photo,...simple].map(r=>r.a.id)).size,rows.length)
 assert(ready.every(r=>r.ready));assert(simple.every(r=>!r.ready))
 for(const sort of ['ready','simple']){
  const ranked=sortProducts(rows,sort,[])
  assert(ranked.slice(0,sort==='ready'?ready.length:simple.length).every(x=>x.ready===(sort==='ready')))
 }
+assert(sortProducts(rows,'photo',[]).slice(0,photo.length).every(r=>r.photo))
+const coolers=catalog.cooler.filter(a=>a.aio)
+const desktop=byKey(defaultSet)
+for(const a of coolers){
+ const v=liquidDesign(a),holes=seats(v)
+ assert(v.span===a.mm&&v.length>v.span&&v.count>=1&&v.count<=4,a.name)
+ assert(rowOf(a).ready||measured(a)?.kind==='liquid',a.name)
+ assert.equal(holes.length,4*v.count)
+ assert.equal(new Set(holes.map(pt=>pt.join(','))).size,holes.length)
+ assert(holes.every(([x,z])=>Math.abs(x)<v.length/2&&Math.abs(z)<v.fan/2))
+ for(const front of [true,false]){
+  const cooler={...a,front},o=coords(desktop.case,desktop.board,desktop.gpu,cooler)
+  const points=attachmentPoints(o,front,v)
+  assert(points.every(pt=>pt.every(Number.isFinite)))
+  const step=practice({...desktop,cooler}).find(s=>s.part==='radfix')
+  assert.equal(step.points.length,holes.length,a.name)
+  assert(step.points.every(pt=>pt.every(Number.isFinite)),a.name)
+ }
+}
+const findCase=pattern=>catalog.case.find(a=>pattern.test(a.name))
+const ch360=findCase(/ch360/i),cc560=findCase(/cc560 argb v2/i)
+assert.deepEqual(design(cc560).switches,['power','reset','usb','usb2','audio'])
+assert.equal(design(ch360).count,2)
+assert(design(ch360).switches.includes('typec'))
+const testFit={...desktop,case:ch360,gpu:{...desktop.gpu,length:352},cooler:{...coolers.find(a=>a.mm===240),front:true}}
+assert(check(testFit).some(e=>e.a==='gpu'&&e.b==='case'))
+assert(!check({...testFit,cooler:{...testFit.cooler,front:false}}).some(e=>e.a==='gpu'&&e.b==='case'))
 const search=filterRows(ready,{...defaults,q:'A4H2O'})
 const groups=modelGroups(search,defaults,[])
 assert.equal(groups.length,1);assert.equal(groups[0].items.length,2)
@@ -42,6 +71,10 @@ const kit=caseTools(objects)
 let count=0
 for(const a of catalog.case){
  const o=coords(a),d=design(a),root=new T.Group()
+ assert(rowOf(a).ready||measured(a)?.kind==='case',a.name)
+ assert(d.build.dims.every(n=>Number.isFinite(n)&&n>0),a.name)
+ const actions=practice({...desktop,case:a}).map(s=>s.part)
+ for(const port of ['usb','usb2','typec'])assert.equal(actions.includes(port),d.switches.includes(port),a.name+' '+port)
  assert([o.W,o.H,o.D].every(n=>Number.isFinite(n)&&n>0))
  kit.io(root,o,d,0,0,true)
  const ports=root.userData.strips.flatMap(r=>r.ports)
@@ -53,4 +86,4 @@ for(const a of catalog.case){
  }
  count+=ports.filter(p=>p.key==='power').length
 }
-console.log({items:rows.length,ready:ready.length,schematic:simple.length,cases:catalog.case.length,powerButtons:count})
+console.log({items:rows.length,ready:ready.length,fromPhoto:photo.length,schematic:simple.length,cases:catalog.case.length,aio:coolers.length,powerButtons:count})

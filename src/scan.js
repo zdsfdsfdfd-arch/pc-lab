@@ -72,6 +72,7 @@ function fitsImage(src,kind){
 const avg=a=>a.reduce((s,v)=>s+v,0)/Math.max(1,a.length)
 function quant(a,f){a.sort((x,y)=>x-y);return a[Math.floor((a.length-1)*f)]||0}
 const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i))
+export {segment,corners,surface,project,quant}
 function segment(img){
  const scale=Math.min(1,maxSize/Math.max(img.width,img.height))
  const w=Math.round(img.width*scale),h=Math.round(img.height*scale)
