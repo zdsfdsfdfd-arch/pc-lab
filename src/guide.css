@@ -1,0 +1,56 @@
+.guideOpen #hud,.guideOpen #controls,.guideOpen #tip,.guideOpen #side,.guideOpen #stage.expanded .camtools,.guideOpen .camtools #full,.showAir #workshopBoard{visibility:hidden;pointer-events:none}
+.guideOpen .camtools #full{display:none}
+.guideOpen #stage{--top:58px;--bottom:22px}
+.guideOpen #stage #viewport{inset:var(--top) 0 var(--bottom)}
+.guideName{position:absolute;z-index:3;top:19px;left:24px;right:24px;color:white;font-weight:650;letter-spacing:-.3px;font-size:20px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;pointer-events:none}
+.guideOpen #stage:after{pointer-events:none}
+#boardPanel{position:fixed;inset:var(--bar) 0 0 auto;background:#202225;border-left:1px solid #3a3b3e;color:#efefed;width:var(--side);display:flex;flex-direction:column;z-index:15;--pad:21px;overflow:hidden}
+.guideHead,.guideNav{display:flex;align-items:center}
+.guideHead{padding:17px var(--pad) 13px;justify-content:space-between}
+.guideHead h2{font-size:21px;letter-spacing:-.5px;margin:0}
+.guideHead button{font-weight:400;line-height:1;font-size:25px;width:32px;height:32px;color:#c0c6cd;border-radius:50%;background:#303439}
+.guideHead button:hover,.guideList button:hover{background:#363a3e}
+.guideNav{margin:0 var(--pad);gap:5px;padding:4px;background:#15171a;border-radius:11px}
+.guideNav button{flex:1;height:34px;font-size:13px;font-weight:600;color:#c1c7ce;border-radius:8px}
+.guideNav button[aria-pressed=true]{background:#ffae6f;color:#262021}
+#boardPanel article{margin:14px var(--pad) 9px;padding:14px 15px;border-radius:12px;background:#2b3034;border-left:3px solid #ffad69;min-height:115px}
+#boardPanel article h3{margin:0 0 6px;font-size:16px;letter-spacing:-.3px;color:#ffb477}
+#boardPanel article p{margin:0;line-height:1.46;color:#e1e5e8;font-size:13px}
+.guideNote{color:#aeb3b8;border-top:1px solid #3b3e42;font-size:12px;padding:12px var(--pad) 16px;line-height:1.45}
+.guideList{padding:4px var(--pad) 11px;overflow:auto;flex:1;min-height:0;scrollbar-width:thin}
+.guideList button,.mapChip{display:flex;align-items:center;color:#e7eaee;font-size:13px;gap:12px;font-weight:540;border-radius:8px}
+.guideList button{width:100%;text-align:left;padding:8px 10px;min-height:37px}
+.guideList b,.mapChip b{font:500 11px monospace;color:#a6b3c3}
+.guideList button[aria-pressed=true]{background:#423329;color:#ffc08d}
+.guideList button[aria-pressed=true] b{color:#ffac68}
+.pinMap{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2}
+.pinMap path{fill:none;stroke:#b2cce1aa;stroke-width:1.1}
+.pinMap circle{fill:#fbfffe;stroke:#25344a;stroke-width:1.6}
+.pinMap path.current{stroke:#ffac68;stroke-width:2}
+.pinMap circle.current{fill:#ffac68;stroke:#683410}
+.mapChip{position:absolute;transform:translateY(-50%);padding:6px 9px;border:1px solid #72839390;white-space:nowrap;background:#1b2028f7;gap:7px;pointer-events:auto;box-shadow:0 2px 8px #0003}
+.mapChip:hover{border-color:#ffae79}
+.mapChip[aria-pressed=true]{color:#2a1c12;background:#ffae6f;border-color:#ffd1ad;z-index:1}
+.mapChip[aria-pressed=true] b{color:inherit}
+.pinMap.mini .mapChip span{display:none}
+.pinMap.mini .mapChip{padding:0;width:28px;height:27px;justify-content:center}
+.pinMap.mini b{color:inherit}
+.guideOpen .camtools{right:8px}
+@media(max-width:800px){
+ body.guideOpen{height:100dvh;overflow:hidden}
+ .guideOpen #stage{height:46dvh;min-height:0;--top:37px;--bottom:8px}
+ .guideName{font-size:15px;left:12px;right:12px;top:10px}
+ #boardPanel{inset:calc(var(--bar) + 46dvh) 0 0;width:100%;--pad:14px;border-top:1px solid #45474b}
+ .guideHead{padding-block:5px}.guideHead h2{font-size:16px}
+ .guideHead button{width:28px;height:28px}
+ .guideNav button{height:26px;font-size:12px}
+ #boardPanel article{margin-block:7px;padding:8px 11px;min-height:0}
+ #boardPanel article h3{font-size:14px;margin-bottom:3px}
+ #boardPanel article p{font-size:12px;line-height:1.4}
+ .guideList{display:grid;grid-template-columns:1fr 1fr;align-content:start;padding:2px 10px}
+ .guideList button{font-size:11px;gap:5px;min-height:33px;padding:5px}
+ .guideNote{font-size:10px;padding-block:6px}
+}
+@media(max-width:640px),(max-height:610px){.guideOpen .camtools{display:none}}
+@media(max-height:690px){.guideNote{display:none}#boardPanel article{min-height:0}}
+@media(max-height:570px){#boardPanel{display:block;overflow:auto}.guideList{overflow:visible}.mapChip{font-size:10px}}

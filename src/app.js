@@ -398,7 +398,7 @@ function pickModel(a,focus=false){
   if(v!==assetVersion||!chosen||!inspecting)return
   app.inspect(a,p,build.mode,g)
   hud.innerHTML='<div class="learnhud">'+(g?icon('Rotate3d')+(g.userData.source?'3D-модель изделия':'Файл GLB'):badge(a))+' · '+(a.aio?'Жидкостное охлаждение':titles[a.type])+'</div><h1 class="previewTitle">'+esc(a.name)+'</h1><div class="pspec">'+esc(a.spec)+'</div>'+info+'<div id="productPhoto">'+photoPanel(a)+'</div>'
-  toolbar.innerHTML='<div id="toolbar">'+act('spin',icon('RotateCw'),'','title="Автовращение" aria-label="Автовращение" id="spin"')+act('try',icon('PcCase')+'В корпусе','')+(!g&&a.type==='case'&&app.webgl?act('ioZoom',icon('Power')+'<span>Кнопки и порты</span>','','id="ioZoom" aria-label="Кнопки и порты" aria-pressed="false" title="Кнопки и порты"'):!g&&examples[a.type]&&(a.type!=='cooler'||a.aio)?act('ref:'+(a.type==='fan'&&a.white?'fan-white':examples[a.type]),icon('Boxes')+'Образец','','title="Посмотреть отдельный 3D-образец этого типа"'):act('gallery',icon('Boxes'),'','aria-label="Библиотека 3D" title="Библиотека 3D"'))+act('model',icon('Upload'),'','aria-label="Загрузить модель GLB" title="Загрузить собственную модель GLB"')+(g&&!g.userData.source?tool('forgetGLB','Trash2','Убрать модель GLB'):'')+'<span class="sep"></span>'+act(returnStep?'place:'+a.id:'set:'+a.id,icon('Check')+(returnStep?'Заменить':'На стол'),'active')+(!returnStep?act('place:'+a.id,icon('Wrench')+'<span>Монтаж</span>','','aria-label="Ручной монтаж" title="Ручной монтаж"'):'')+'</div>'
+  toolbar.innerHTML='<div id="toolbar">'+act('spin',icon('RotateCw'),'','title="Автовращение" aria-label="Автовращение" id="spin"')+act('try',icon('PcCase')+'В корпусе','')+(!g&&['case','board'].includes(a.type)&&app.webgl?act('ioZoom',icon(a.type==='board'?'CircuitBoard':'Power')+'<span>Кнопки и порты</span>','','id="ioZoom" aria-label="Кнопки и порты" aria-pressed="false" title="Кнопки и порты"'):!g&&examples[a.type]&&(a.type!=='cooler'||a.aio)?act('ref:'+(a.type==='fan'&&a.white?'fan-white':examples[a.type]),icon('Boxes')+'Образец','','title="Посмотреть отдельный 3D-образец этого типа"'):act('gallery',icon('Boxes'),'','aria-label="Библиотека 3D" title="Библиотека 3D"'))+act('model',icon('Upload'),'','aria-label="Загрузить модель GLB" title="Загрузить собственную модель GLB"')+(g&&!g.userData.source?tool('forgetGLB','Trash2','Убрать модель GLB'):'')+'<span class="sep"></span>'+act(returnStep?'place:'+a.id:'set:'+a.id,icon('Check')+(returnStep?'Заменить':'На стол'),'active')+(!returnStep?act('place:'+a.id,icon('Wrench')+'<span>Монтаж</span>','','aria-label="Ручной монтаж" title="Ручной монтаж"'):'')+'</div>'
   tip.innerHTML='<span>'+icon('Mouse')+'Потяни, чтобы повернуть</span><b></b><span>'+(!g&&a.type==='case'?icon('Power')+(a.itxOnly?'Кнопка включает индикатор питания':/lancool (iii|3) rgb/i.test(a.name)?'C меняет цвет, M меняет режим':'Кнопка на корпусе меняет подсветку'):icon('ZoomIn')+'Колесо меняет масштаб')+'</span>'
  }
  for(let el of document.querySelectorAll('.option'))el.classList.toggle('examining',el.dataset.item===a.id)
@@ -553,7 +553,7 @@ function airflowReport(report=''){
  if(modal.open)modal.close()
  document.body.classList.add('showAir')
  modal.classList.add('airReport')
- const header=report?'Пробный запуск':'Схема обдува'
+ const header=report?'Пробный запуск':'Обдув корпуса'
  modal.innerHTML='<div class="dhead"><h2>'+header+'</h2>'+tool('dismiss','X','Закрыть')+'</div><div class="body">'+
   (report?'<div class="postBadge">'+icon('Check')+' Самопроверка завершена</div>':'')+
   thermalPanel()+report+(!report?act('dismiss','Вернуться к деталям','secondary airDone'):'')+'</div>'
@@ -830,7 +830,7 @@ document.addEventListener('click',e=>{
  let button=e.target.closest('button[data-act]')
  if(!button){if(e.target===modal){let r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}return}
  let [a,v]=button.dataset.act.split(':')
- if(modal.classList.contains('airReport'))endAir()
+ if(modal.classList.contains('airReport')&&!['plus','minus','resetView'].includes(a))endAir()
  if(modal.open&&button.closest('dialog'))modal.close()
  switch(a){
  case 'dismiss':break
@@ -854,6 +854,14 @@ document.addEventListener('click',e=>{
   if(session.trial){let {draft,kind}=session.trial;draft.front=!draft.front;mountItem(draft,kind);break}let n=session.n;build.front=!build.front;session.list=practice(data());persist();jump(n);break}
  case 'peek':pickModel(parts[v],true);break
  case 'ioZoom':app.inspectIO?.();break
+ case 'boardView':{
+  const p=data()
+  if(!p.board||session)break
+  exitExpanded()
+  app.inspect(p.board,p,build.mode)
+  app.inspectBoard(()=>show())
+  break
+ }
  case 'portLabels':app.portLabels?.();break
  case 'spin':button.classList.toggle('active',app.rotate());break
  case 'scanInfo':if(parts[v])dialog('Как построена модель',scanControls(parts[v]));break
@@ -931,7 +939,7 @@ document.addEventListener('click',e=>{
  case 'palette':palette=!palette;controls();break
  }
 })
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('airReport')){endAir();return}if(e.key==='Escape'&&!modal.open){if($('#stage').classList.contains('expanded'))expand();else if(palette){palette=false;controls()}else if(chosen){cancelChoose()}else if(lesson||session||$('#mountView'))show()}})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#guideClose')&&!modal.open){$('#guideClose').click();return}if(e.key==='Escape'&&modal.classList.contains('airReport')){endAir();return}if(e.key==='Escape'&&!modal.open){if($('#stage').classList.contains('expanded'))expand();else if(palette){palette=false;controls()}else if(chosen){cancelChoose()}else if(lesson||session||$('#mountView'))show()}})
 initCurrency(oldRate=>{
  if(searchState.max)searchState.max=String(fromRub(+searchState.max/oldRate))
  if(chosen&&browserList)browserList.refresh()

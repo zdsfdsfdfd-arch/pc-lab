@@ -8,6 +8,7 @@ import {scanOf} from './scan'
 import {design,caseShape,caseSizes,caseTools} from './casekit'
 import {envelope} from './chassis'
 import {machine} from './mechanics'
+import {internals,rearConnectors} from './boardio'
 import {graphics,gpuPorts,supply,storage,processorSize,measurePart,air,motherboard,record} from './hardware'
 import {tint} from './surface'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -623,19 +624,7 @@ function board(g,b,o,loose=false){
  if(offset)box(p,grey,-offset/2,-ph/2-18,14,offset,ph-1,28)
  const io=group(p,-offset,-ph/2-18,14);io.rotation.y=-Q
  box(io,shield,0,0,0,29,ph,2.3,1.2)
- for(let i=0;i<(tiny?3:4);i++)for(let j=0;j<2;j++){
-  const px=-7+j*14,py=ph/2-10-i*19
-  box(io,black,px,py,1.7,9,14,1.8)
-  box(io,i===0?gun:i===3?0xb84b3c:0x1e6496,px-1.7,py,2.77,2.2,11,1)
-  for(let k=-1;k<=1;k++)box(io,gold,px,py+3*k,3,.9,.58,.59)
- }
- for(let i=0;i<3;i++){
-  const yy=-ph/2+8+10*i
-  torus(io,[0x60ab87,0xbd789b,0x6095aa][i],5,yy,1.6,3.4,1)
-  circ(io,black,5,yy,1.4,2.5,.9)
- }
- box(io,black,-7,-ph/2+18,1.2,11,17,2)
- for(let j=-3;j<=3;j++)box(io,gold,-9,-ph/2+18+j*1.75,2.4,4,.6,.35)
+ g.userData.boardPanels=[rearConnectors(io,o,b,offset,ph,{box,circ,torus,label}),internals(o,b)]
  if(quality||!tiny){
   box(p,shield,ioWidth/2+3,-ph/2-20,26,ioWidth,ph+2,13,1.8)
   for(let i=0;i<12;i++)box(p,i===2?accent:rib,ioWidth/2+3,-27-i*3.6,33,ioWidth-5,1.6,3).rotation.z=-.17
@@ -648,10 +637,15 @@ function board(g,b,o,loose=false){
   circ(p,0xaab0ad,x-(tiny?32:42),y+32-i*9,5,3.05,8,Q,0,12)
   circ(p,0x4f5959,x-(tiny?32:42),y+32-i*9,9.15,2.5,.3,Q,0,12)
  }
+ const auxCPU=/b650m? gaming plus/i.test(b.name)
+ if(auxCPU){
+  port(p,51,-10,21,11,4,6,'eps')
+  label(p,'CPU_PWR2',51,-21,1.35,19,3.6,ink)
+ }
  const vrm=group(p,x,-14,0)
  if(quality){
-  box(vrm,shield,0,0,10,tiny?54:91,20,17,1.7)
-  for(let j=-2;j<=2;j++)box(vrm,rib,0,j*3.9,20,tiny?52:89,1.55,5)
+  box(vrm,shield,0,0,10,tiny?43:80,20,17,1.7)
+  for(let j=-2;j<=2;j++)box(vrm,rib,0,j*3.9,20,tiny?41:78,1.55,5)
  }
  for(let i=-3;i<=3;i++)box(p,gun,x+i*9,y+36,5,7.45,7.2,7,1)
  // Socket key, contact field, latch and retention hardware.

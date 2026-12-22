@@ -5,6 +5,7 @@ import {runAirflow} from './airflow'
 import {roomKit} from './room'
 
 import {caseViewer} from './caseview'
+import {boardGuide} from './boardguide'
 import {colors3,effects3} from './lancool'
 import {onScan,prepare,scanOf} from './scan'
 import {workbench,frameFor} from './bench'
@@ -26,7 +27,7 @@ export function scene(pick){
  lights(s)
  const room=roomKit(s,ren)
  let groups={},layout,p,o,home={},angle=.63,tilt=.255,zoom=1,center=V(),mode=0,active,shadow,spreadOn=false,labelOn=false,stage='normal',spots=[],anim=null,labelList=[],selected=null
- let studio=null,spin=null,lastInspect,lastBuild,refreshTimer,revision=0
+ let studio=null,spin=null,lastInspect,lastBuild,refreshTimer,revision=0,guide=null,guideFrame=null
  function refreshScans(index){
   if(index&&p)for(const a of Object.values(p))if(a?.id&&index[a.id]?.photo&&a!==index[a.id])a.photo=index[a.id].photo
   if(lastInspect){if(!lastInspect[3])prepare(lastInspect[0]);return}
@@ -39,7 +40,7 @@ export function scene(pick){
   const current=revision
   clearTimeout(refreshTimer)
   function redraw(){
-   if(current!==revision)return
+   if(current!==revision||guide||airFrame)return
    if(bench.busy()||anim||pointers.size){refreshTimer=setTimeout(redraw,130);return}
    if(lastInspect){
     const was=spin!==null
@@ -99,8 +100,24 @@ export function scene(pick){
   }
  })
  let studioLit=0
+ function endBoardGuide(){
+  if(!guide)return
+  guide.dispose();guide=null;guideFrame=null
+ }
+ function inspectBoard(onClose){
+  const g=groups.single?.children[0]
+  if(!g?.userData.boardPanels)return
+  stopSpin();ports.leave()
+  const orient=(a,t,pt,w,h)=>{angle=a;tilt=t;zoom=1;center=pt;guideFrame={w,h};draw()}
+  guide=boardGuide(g,lastInspect[0].name,node,project,orient,()=>{
+   endBoardGuide();reset()
+   if(onClose)onClose()
+  })
+  guide.start()
+ }
  function inspectIO(){
   stopSpin();document.querySelector('#spin')?.classList.remove('active')
+  if(lastInspect?.[0]?.type==='board'){inspectBoard();return}
   if(!ports.next())reset()
  }
  function arrange(k,g){
@@ -134,6 +151,11 @@ export function scene(pick){
    angle=clamp(angle,-1.24,1.24)
   }
   if(studio)fit=Math.max(studio.span,studio.width/aspect)
+  if(guideFrame){
+   const pad=W<640||H<415?86:405
+   fit=Math.max(guideFrame.h*1.13,guideFrame.w*H/Math.max(W*.38,W-pad))
+  }
+  if(airFrame)fit=Math.max(o.H+195,(o.W+255)/aspect)
   if(home.span)fit=Math.max(home.span,home.width/aspect*(aspect<.97?1.01:1.45))
   sSpan=fit/zoom
   cam.left=-sSpan*aspect/2;cam.right=-cam.left;cam.top=sSpan/2;cam.bottom=-cam.top
@@ -233,12 +255,15 @@ export function scene(pick){
  const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)')
  function draw(){
   if(!W||!H)return
-  view();bench.showTool();ren.render(s,cam);bench.render();updateMarks();if(stage!=='studio'||groups.single)ports.annotate()
+  view();bench.showTool();ren.render(s,cam);bench.render();updateMarks()
+  if(guide)guide.draw()
+  else if(stage!=='studio'||groups.single)ports.annotate()
   clearTimeout(ledFrame)
   const chassis=groups.single?.children[0]||groups.case
   if(!reduceMotion.matches&&!spin&&chassis?.children.some(m=>m.material?.userData.moving))ledFrame=setTimeout(queue,47)
  }
  function reset(skip=false){
+  if(guide){guide.reset();return}
   ports.leave()
   angle=home.a??.64;tilt=home.t??.24;center=home.center?.clone()||V(0,-9,0);zoom=1;if(!skip)draw()
  }
@@ -254,11 +279,20 @@ export function scene(pick){
   const frame=t=>{angle+=Math.min(65,t-before)*.00068;before=t;draw();spin=requestAnimationFrame(frame)}
   spin=requestAnimationFrame(frame);return true
  }
- let stopFlow=null
+ let stopFlow=null,airFrame=false
  function stopAir(){if(stopFlow){stopFlow();stopFlow=null}}
  function airflow(el){
   stopAir();stopSpin()
-  stopFlow=runAirflow(s,groups,o,p,draw,el,reduceMotion.matches)
+  ports.leave()
+  const old={angle,tilt,center,zoom,home}
+  home={a:o.compact?.54:.31,t:.14,center:V(0,5,0)}
+  airFrame=true;reset(true)
+  const dispose=runAirflow(s,groups,o,p,draw,el,reduceMotion.matches)
+  stopFlow=()=>{
+   airFrame=false
+   ;({angle,tilt,center,zoom,home}=old)
+   dispose()
+  }
  }
  function inspect(a,all,mode,custom,keep=false){
   stopAir()
@@ -282,6 +316,7 @@ export function scene(pick){
   home={a:a0,t,center:V()};if(keep)draw();else reset()
  }
  function build(newP,opt={}){
+  endBoardGuide()
   stopAir()
   if(!opt.preservePanel&&!(ports.active()&&stage==='normal'&&opt.keep&&!opt.spread&&newP.case?.id===p.case?.id&&!opt.stage))ports.leave()
   revision++;lastInspect=null;lastBuild=[newP,opt]
@@ -289,6 +324,7 @@ export function scene(pick){
   p=newP;o=coords(p.case,p.board,p.gpu,p.cooler,p.disk,p.fan,opt.work?.step.layout,p)
   o.lighting3=caseLights.get(p.case?.id)
   stage=opt.stage||'normal';mode=opt.mode??0;spreadOn=stage==='normal'&&!!opt.spread
+  $('#workshopBoard').hidden=!(p.board&&['desk','normal'].includes(stage)&&!opt.selected)
   $('#stage').classList.toggle('exploded',spreadOn);labelOn=!!opt.labels;spots=opt.spots||[];selected=opt.selected
   refreshScans()
   let visible=opt.visible||keys
@@ -375,7 +411,8 @@ export function scene(pick){
  canvas.onpointerup=e=>{
   if(bench.end(e))return
   pointers.delete(e.pointerId);if(!pointers.size)canvas.classList.remove('moving')
-  if(ports.release()||drag||e.button)return
+  if(ports.release()||drag||e.button||airFrame)return
+  if(guide){guide.hit(e);return}
   if(ports.hit(e)||ports.active()||stage!=='normal'&&stage!=='desk')return
   let rect=canvas.getBoundingClientRect()
   ray.setFromCamera(new T.Vector2((e.clientX-rect.left)/W*2-1,1-(e.clientY-rect.top)/H*2),cam)
@@ -393,7 +430,7 @@ export function scene(pick){
  canvas.onkeydown=e=>{let k=e.key;if(!['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','+','-','Home'].includes(k))return;e.preventDefault()
   if(k==='Home')reset();else if(k==='+'||k==='-')magnify(k==='+'?1.22:.82);else{angle+=k==='ArrowLeft'?-.19:k==='ArrowRight'?.19:0;tilt=clamp(tilt+(k==='ArrowUp'?.14:k==='ArrowDown'?-.14:0),-1.48,1.48);draw()}}
  new ResizeObserver(size).observe(node);size()
- return {build,reset,airflow,stopAir,selectPalette,magnify,inspect,rotate,inspectIO,portLabels:ports.toggleLabels,refreshScans,coords:()=>o,grab:e=>bench.start(e,true),webgl:true}
+ return {build,reset,airflow,stopAir,selectPalette,magnify,inspect,rotate,inspectIO,inspectBoard,portLabels:ports.toggleLabels,refreshScans,coords:()=>o,grab:e=>bench.start(e,true),webgl:true}
 }
 function fallback(pick){
  return {inspect(){},rotate(){},build(p,opt){$('#no3d .flat').innerHTML=keys.map(k=>p[k]&&(!opt.visible||opt.visible.includes(k))?miniature(p[k],true):'').join('')

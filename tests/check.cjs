@@ -3,6 +3,7 @@ const root=path.resolve(__dirname,'..'),file=path.join(root,'dist','check.cjs')
 fs.mkdirSync(path.dirname(file),{recursive:true})
 require('esbuild').buildSync({
  stdin:{resolveDir:path.join(root,'src'),contents:[
+ "export * from './field.js'", "export * from './streams.js'", "export * from './boardio.js'",
  "export * from './parts.js'", "export * from './grouping.js'", "export * from './hardware.js'", "export * from './fit.js'", "export * from './casekit.js'",
  "export * from './practice.js'", "export * from './liquid.js'", "export * from './catalogGeometry.js'", "export * from './model.js'", "export * from './thermal.js'", "export * from './mounts.js'", "export * from './money.js'", "export * as T from 'three'"
  ].join('\n')},bundle:true,platform:'node',outfile:file
@@ -201,6 +202,30 @@ for(const {ids,front} of rigs){
  assert(o.rear.count*20.32+.81>=o.gDepth)
  assert.equal(o.video[0],o.L-2)
  const heat=thermalProfile(preset,o)
+ const {airField,streams,internals}=require(file)
+ const field=airField(o,heat,[],false)
+ assert(field.inlets.length&&field.outlets.length)
+ assert(field.solid(...o.gpu))
+ for(const port of internals(o,preset.board).items){
+  assert(port.detail&&port.point.every(Number.isFinite))
+  assert(Math.abs(port.point[0])<o.bw/2&&Math.abs(port.point[1])<o.bh/2)
+ }
+ const air=streams(o,heat,[])
+ for(const blocked of [false,true]){
+  air.update(1,1,blocked,true,2,.56,66)
+  const paths=air.root.children.filter(mesh=>mesh.visible&&mesh.geometry.attributes.signals)
+  assert.equal(paths.length,2)
+  const geo=paths[0].geometry
+  assert(geo.attributes.position.count>100)
+  assert(geo.attributes.position.array.every(Number.isFinite))
+  assert(geo.attributes.signals.array.every(Number.isFinite))
+  const pts=geo.attributes.position.array
+  for(let i=0;i<pts.length;i+=6){
+   const q=[pts[i],pts[i+1],pts[i+2]]
+   if(q.every((x,j)=>x>=field.low[j]&&x<=field.high[j]))assert(!field.solid(...q),'Stream through obstacle at '+q)
+  }
+ }
+ air.dispose()
  function simulate(load,blocked,state={cpu:26,gpu:25,ambient:23}){
   for(let s=0;s<180;s++)state=heatStep(state,heat,1,load,blocked)
   return state

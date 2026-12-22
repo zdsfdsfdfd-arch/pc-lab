@@ -39,7 +39,12 @@ export function thermalPanel(){
   <div class="airResult" data-level="normal"><strong>Вентиляторы набирают обороты</strong><p></p></div>
   <label><input type="checkbox" id="blockedAir"> Перекрыть приток воздуха в модели</label>
   <label><input type="checkbox" id="airArrows" checked> Показать воздушные потоки</label>
-  <div class="airLegend"><span>Вдув</span><span>Выдув</span></div>
-  <p class="small">Учебный расчёт при 23 °C в комнате. Нагрев ускорен в 6 раз. Температуры и порог перегрева 90 °C условны.</p>
+  <div class="flowControls">
+   <div class="loadMode" role="group" aria-label="Визуализация потока">
+    <button data-flow="0" aria-pressed="true">Линии тока</button><button data-flow="1" aria-pressed="false">Частицы</button><button data-flow="2" aria-pressed="false">Тепловой срез</button>
+   </div>
+   <div class="depthControl" hidden><label for="sliceDepth">Глубина среза</label><input id="sliceDepth" type="range" min="0" max="100" value="63"><div><span>У платы</span><span>У боковины</span></div></div>
+  </div>
+  <p class="small">Расчёт при 23 °C в комнате, время ×6. Цвет показывает относительный нагрев потока. Температуры и порог перегрева 90 °C — учебные оценки.</p>
  </section>`
 }

@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {graphics,gpuPorts,supply,record,storage,processorSize,memorySize,measurePart} from './hardware'
+import {psuBuilder} from './psu'
+import {graphics,gpuPorts,record,storage,processorSize,memorySize,measurePart} from './hardware'
 const PI=Math.PI,Q=PI/2,tau=2*PI
 const dark=0x14171c,black=0x080a0e,al=0xb5bbc3,gun=0x3e444b,gold=0xd3a154
 export function machine({group,box,plane,circ,torus,wire,label,mesh,screw,vent,rotor,light,rgbLine}){
@@ -125,75 +126,7 @@ export function machine({group,box,plane,circ,torus,wire,label,mesh,screw,vent,r
   }
   if(D>=31)for(let i=0;i<Math.floor((span-12)/5);i++)box(rail,black,-span/2+7+i*5,-8,1.13,2.61,Math.min(D-24,16),.41).rotation.z=-.36
  }
- function powerSupply(p,a,loose){
-  const {dims:[D,W,H],modular,fan:f,form}=supply(a)
-  const w=!!a.white,col=w?0xe2e3e7:0x24272c,trim=w?0xbdbfc1:0x393d41
-  const brand=a.brand||a.name.split(' ')[0],watts=a.watt?a.watt+'W':form
-  const side=group(p,0,0,0)
-  const bottom=group(p,0,-H/2,0);bottom.rotation.x=Q
-  box(p,col,0,6,0,D,H-12,W,2.4)
-  for(let i of [-1,1]){
-   box(p,col,i*(D/2-1.5),-H/2+7,0,3,14,W)
-   box(p,col,0,-H/2+7,i*(W/2-1.5),D-4,14,3)
-  }
-  const d=Math.min(f,D-9,W-10),r=d/2
-  face(bottom,0,0,-3,D-1,W-1,3,col,[[0,0,r]],2.3)
-  circ(bottom,black,0,0,-12,r,1,Q,0,64)
-  wheel(bottom,0,0,-6,d-4,{w:false,num:f<=92?7:9,mode:-1})
-  torus(bottom,trim,0,0,.05,r+.8,1.65)
-  if(/rm\d|corsair|rog|tuf/i.test(a.name)){
-   for(let x=-r+4;x<r;x+=4.5)box(bottom,trim,x,0,1.6,1.25,2*Math.sqrt(r*r-x*x),1.3)
-  }else{
-   for(let i=17;i<r;i+=5.3)torus(bottom,w?al:0x53585d,0,0,1.7,i,.88)
-   for(let i of [-1,1])box(bottom,trim,0,0,1.15,d*1.1,2.6,2).rotation.z=i*PI/4
-  }
-  circ(bottom,col,0,0,2.1,Math.min(15,d*.17),2.2)
-  torus(bottom,trim,0,0,3.3,Math.min(14,d*.16),.63)
-  label(bottom,brand,0,0,3.4,Math.min(21,d*.22),6,w?'#1f2126':'#ebedee')
-  for(let i of [-1,1])for(let j of [-1,1])screw(bottom,i*(D/2-8),j*(W/2-8),.63,2.6)
-  box(side,dark,0,0,W/2+.32,D-14,H-15,1,1.2)
-  const band=/gold/i.test(a.cert)?0xe3ae53:/bronze/i.test(a.cert)?0xb97a4a:0xa7aeb7
-  for(let j=0;j<6;j++)box(side,gun,-D/2+20+j*5,0,W/2+1,2,H*.54,.5).rotation.z=-.3
-  label(side,brand,D*.1,H*.14,W/2+1.3,D*.43,H*.14)
-  label(side,watts,D*.1,-H*.09,W/2+1.3,D*.45,H*.22,'#f5f6f7')
-  box(side,band,D*.1,-H*.27,W/2+1.4,D*.48,2,.5)
-  const rear=group(p,-D/2,0,0);rear.rotation.y=-Q
-  box(rear,black,-20,0,.57,W-46,H-10,1.2)
-  plane(rear,vent(Math.round((W-46)/4),Math.round((H-10)/4),w?'#b4b5b6':'#55575a'),-20,0,1.32,W-46,H-10)
-  const x=W/2-24
-  face(rear,x,H*.17,.55,33,20,2.1,black,[],4)
-  for(let j=-1;j<=1;j++)box(rear,al,x+j*8,H*.17+(j?0:4),3.44,1.5,5,2.2)
-  if(H>50){
-   box(rear,black,x,-H*.19,2,21,16,4,1.2)
-   box(rear,gun,x,-H*.19,4,18,13,2,1).rotation.y=.14
-   label(rear,'I   O',x,-H*.19,6.1,12,5)
-  }
-  for(const a of [-1,1])for(const b of [-1,1])screw(rear,a*(W/2-5),b*(H/2-5),1,2.1)
-  const sockets=group(p,D/2,0,0);sockets.rotation.y=Q
-  if(modular){
-   const nx=W<120?2:4
-   for(let i=0;i<nx;i++)for(let j=0;j<2;j++){
-    const px=(i-(nx-1)/2)*27,py=(j-.5)*24
-    box(sockets,black,px,py,1,24,13,3,1)
-    for(let k=0;k<5;k++)for(let h=0;h<2;h++){
-     box(sockets,gun,px-9+k*4.5,py-2.3+h*4.6,3,3.6,3.6,1)
-     box(sockets,black,px-9+k*4.5,py-2.3+h*4.6,3.6,2.35,2.35,.35)
-    }
-   }
-   label(sockets,'CPU    |    PCI-E',0,0,.33,W*.51,4.5)
-  }else{
-   const r=H>55?12:7
-   torus(sockets,black,W*.28,0,1,r,2.1)
-   circ(sockets,black,W*.28,0,1,r,1)
-   if(loose)for(let j=-2;j<=2;j++)wire(sockets,j%2?gun:dark,[[W*.28+j*3,0,1],[W*.28+j*3,-5,11],[-W*.05+j*4,0,14],[-W*.18+j*4,H*.18,9]],1.8)
-   if(loose)box(sockets,dark,W*.06,-1,14,3,10,9,.6)
-  }
-  const top=group(p,0,H/2+.4,0);top.rotation.x=-Q
-  box(top,trim,0,0,0,D*.8,W*.78,.6)
-  label(top,brand+'  '+watts,0,W*.24,.45,D*.58,10)
-  for(let i=-2;i<=2;i++)box(top,al,0,i*7,.39,D*.67,.54,.12)
-  for(let i=-2;i<=2;i++)box(top,al,i*D*.15,0,.39,.6,28,.12)
- }
+ const powerSupply=psuBuilder({box,group,circ,torus,face,screw,mesh,wire,wheel,label})
  function chip(g,a){
   const [W,H]=processorSize(a),amd=a.socket==='AM5'||/ryzen [3579] [789]\d\d\d/i.test(a.name)
   const pins=a.socket==='AM4'||!amd&&/ryzen/i.test(a.name)&&W===40,intel=W===37.5

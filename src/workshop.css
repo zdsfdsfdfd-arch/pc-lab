@@ -174,7 +174,7 @@ header nav button,.actions .outline{white-space:nowrap}
 #hud .airButton:hover{background:#204553}
 .airButton .ico{width:15px;height:15px}
 body.showAir #controls,body.showAir #tip,body.showAir #hud .airButton,body.showAir #hud .health,body.showAir #hud .backToBuild{display:none}
-#modal.airReport{position:fixed;inset:var(--bar) 0 0 auto;margin:0;width:var(--side);height:calc(100dvh - var(--bar));max-height:none;max-width:none;border-width:0 0 0 1px;border-color:#3a3e41;background:#202325;box-shadow:none;border-radius:0;z-index:22}
+#modal.airReport{position:fixed;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scroll-padding-top:58px;inset:var(--bar) 0 0 auto;margin:0;width:var(--side);height:calc(100dvh - var(--bar));max-height:none;max-width:none;border-width:0 0 0 1px;border-color:#3a3e41;background:#202325;box-shadow:none;border-radius:0;z-index:22}
 #modal.airReport .dhead{background:#202325;position:sticky;top:0;z-index:2}
 #modal.airReport .body{padding:14px 21px 24px}
 #modal .postBadge{display:flex;align-items:center;gap:7px;font-size:13px;color:#acdfb9;margin-bottom:14px}
@@ -201,10 +201,26 @@ body.showAir #controls,body.showAir #tip,body.showAir #hud .airButton,body.showA
 #thermal input{accent-color:#ffad70;width:16px;height:16px}
 #thermal .small{font-size:12px;color:#a9acb0;line-height:1.45;margin:12px 0}
 .airDone{width:100%}
-.airLegend{display:flex;gap:17px;align-items:center}
-.airLegend span{font-size:12px;color:#c9cccf}
-.airLegend span::before{content:"";display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px;background:#48dcff}
-.airLegend span+span::before{background:#ff8c42}
+.flowKey{position:absolute;z-index:2;bottom:5%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:10px 17px;background:#12171cdd;border:1px solid #ffffff24;color:#dce1e7;border-radius:12px;font-size:12px;pointer-events:none;white-space:nowrap}
+.flowKey i{height:5px;width:clamp(96px,14vw,215px);border-radius:6px;background:linear-gradient(90deg,#187afa,#24f6fa 28%,#ffd759 59%,#ff371b)}
+#thermal .flowControls button{font-size:12px;padding:0 3px;white-space:nowrap}
+#thermal .flowControls button[aria-pressed=true]{background:#94def3}
+#thermal #sliceDepth{width:100%;margin:0;accent-color:#94def3;cursor:ew-resize}
+#thermal .depthControl label{margin-bottom:5px}
+.depthControl div{display:flex;justify-content:space-between;font-size:11px;color:#abb5bd}
+.showAir #workshopPorts,.showAir #marks,.showAir #hud .rowname button,.showAir #full{display:none}
+@media(max-width:800px){
+ .flowKey{font-size:10px;bottom:5px;padding:5px 9px}
+ #thermal{display:flex;flex-direction:column}
+ #thermal>.loadMode,#thermal>.readouts{order:-3}
+ #thermal>.flowControls{order:-2;margin-top:12px}
+ #thermal>label{order:-1;margin:8px 0 0}
+ #thermal .flowControls button{font-size:clamp(10px,3vw,12px)}
+ #thermal .depthControl label{margin-block:7px 1px}
+ #thermal .graphBox{margin-top:12px}
+ .showAir #hud h1{font-size:15px}
+ .showAir .camtools{right:7px}
+}
 @media(max-width:800px){
  #stage:has(.airButton):not(.expanded){--top:82px}
  body.showAir #stage:has(.airButton){--top:38px}
