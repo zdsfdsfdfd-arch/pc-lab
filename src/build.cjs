@@ -28,5 +28,9 @@ if(process.argv[2]==='thumb'){
  write(web+'lab.js',bundle)
  write(web+'.nojekyll','')
  const startup='<div id="siteStart" style="position:fixed;inset:0;background:#191b1c;display:grid;place-content:center;text-align:center;z-index:5000"><strong style="font-size:30px;color:white">PC <span style="color:#ffa75e">Lab</span></strong><p id="siteHint" style="color:#c3c9cb;max-width:360px;padding:14px">Открываем мастерскую…</p><noscript>Для работы нужен JavaScript.</noscript></div>'
- write(web+'index.html',(head+startup+'<script defer src="./lab.js?v='+rev+'" onerror="document.getElementById(\'siteHint\').textContent=\'Не удалось загрузить мастерскую. Проверь соединение и обнови страницу.\'"></script>'+foot).replace(/\r\n/g,'\n'))
+ const mark=read('ui.html').match(/<svg\b[^>]*>[\s\S]*?<\/svg>/)[0]
+  .replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ').replace('currentColor','#ff9d49')
+ const favicon='<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,'+Buffer.from(mark).toString('base64')+'">'
+ const webHead=head.replace('</head>',favicon+'</head>')
+ write(web+'index.html',(webHead+startup+'<script defer src="./lab.js?v='+rev+'" onerror="document.getElementById(\'siteHint\').textContent=\'Не удалось загрузить мастерскую. Проверь соединение и обнови страницу.\'"></script>'+foot).replace(/\r\n/g,'\n'))
 }
