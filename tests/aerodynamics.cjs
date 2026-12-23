@@ -30,6 +30,20 @@ for(let a=0;a<3;a++)for(const drive of [0,1,-1,.5])for(const R of [2,8]){
  }
 }
 console.log('24 analytic channel cases OK')
+// Known mixtures at a junction. Deliberately no mixing with one inlet
+// or with a weak contribution below the 20% display threshold.
+for(const second of [0,.1,.3,.5]){
+ const grid=pressureGrid([1,1,1],[10,10,10],new Uint8Array(1))
+ const openings=[{axis:0,side:-1},{axis:1,side:-1},{axis:0,side:1}]
+ for(const [k,u] of [0,2,1].entries()){
+  grid.F[u]=[second-1,-second,1][k]*.001
+  grid.ports.push({f:openings[k],i:0,u})
+ }
+ const result=lab.transportDyes({grid,mask:[0],pos:()=>[0,0,0],source:[0],heat:[.2],cardHeat:[.35],
+  hot:[0],card:{},inlet:[],returnAir:[],openings,transfer:0})
+ assert.equal(result.mixed.length,Number(second>=.2))
+ if(result.mixed.length)near(result.mixed[0].share,second,1e-5)
+}
 const table=[]
 for(const {ids,front,title} of rigs){
  const p=byKey(ids)
@@ -82,6 +96,31 @@ for(const {ids,front,title} of rigs){
    near(arrow.array[j*4+2],Math.hypot(...normal.sample(q).slice(0,3)),.001)
   }
  }
+ for(const restricted of [false,true]){
+  const stats=flow.stats(restricted,false,1)
+  for(const key of ['cpu','gpu','flow']){
+   near(stats.paths[key].reduce((v,o)=>v+o.fraction,0),1,1e-6)
+  }
+  for(const channel of [0,1,2,3]){
+   flow.update(1,1,restricted,true,4,.6,55,65,1,0,false,1,28,false,2,channel,-1,true,true)
+   const [main,hidden]=flow.root.children.filter(m=>m.visible&&m.geometry.attributes.trail)
+   assert(main&&hidden&&main.geometry===hidden.geometry)
+   assert.equal(main.material.uniforms.channel.value,channel)
+   assert.equal(flow.root.children.filter(v=>v.visible&&v.isPoints).length,Number(channel===1))
+   assert(!flow.root.children.some(v=>v.visible&&v.geometry.attributes.arrow))
+   if(channel)continue
+   const geo=main.geometry,pts=geo.attributes.position,counts=geo.userData.counts
+   assert(counts.cpu>0&&counts.gpu>0&&counts.inlet>0&&counts.exit>0)
+   for(const item of Object.values(geo.attributes))assert(item.array.every(Number.isFinite))
+   for(let i=0;i<pts.count;i+=2){
+    const q=[pts.getX(i),pts.getY(i),pts.getZ(i)]
+    if(q.every((v,a)=>v>=normal.low[a]&&v<=normal.high[a]))
+     assert(!normal.solid(...q),title+' plume in solid at '+q)
+   }
+  }
+ }
+ flow.update(1,1,false,true,0,.5,55)
+ assert(!flow.root.children.some(v=>v.visible&&(v.isPoints||v.geometry.attributes.trail)))
  flow.dispose()
  if(o.compact)continue
  const site=(side,exhaust,rpm)=>({axis:0,side,pos:[side>0?o.R:o.L,side>0?-39:o.U-83,15],size:120,installed:true,rpm,exhaust,face:side>0?'front':'rear'})

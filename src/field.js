@@ -1,3 +1,4 @@
+import {transportDyes} from './airDyes'
 import {pressureGrid} from './pressure'
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b))
@@ -28,7 +29,7 @@ function cardDucts(o,m,fans){
  if(pass&&!compact)outlets.push({axis,center:[x+pass.x,y+16,z],r:pass.r,width:pass.r,through:true})
  return {axis,edge,face,intake,outlets,blower:m.blower}
 }
-export function airField(o,m,fans,blocked,idleGPU=false,spacing,duty=1){
+export function airField(o,m,fans,blocked,idleGPU=false,spacing,duty=1,paint=false){
  const {R,L,U,B,Z,cx,cy,compact}=o
  const card=cardDucts(o,m,fans)
  card.stopped=idleGPU&&m.alternate
@@ -210,18 +211,28 @@ export function airField(o,m,fans,blocked,idleGPU=false,spacing,duty=1){
   heat[i]=(h+source[i])/den
   cardHeat[i]=(g+gpuSource)/den
  }
- function sample(q){
+ const tracers=paint?transportDyes({grid,mask,pos,heat,cardHeat,source,hot,openings,card,transfer,inlet,returnAir}):null
+ if(tracers){
+  stats.paths=tracers.paths
+  stats.mixed=tracers.mixed.length
+  stats.intakes=tracers.intakes.map(({id,name,colour,flux})=>({id,name,colour,rate:flux*3600}))
+ }
+ function sample(q,colour=false){
   const pos=q.map((x,a)=>clamp((x-low[a])/delta[a]-.5,0,size[a]-1.00001))
   const [x,y,z]=pos.map(Math.floor),i=x+y*nx+z*plane
   const a=pos[0]-x,b=pos[1]-y,c=pos[2]-z
-  let vx=0,vy=0,vz=0,h=0,g=0,total=0
+  let vx=0,vy=0,vz=0,h=0,g=0,total=0,red=0,green=0,blue=0
   for(let u=0;u<8;u++){
    const t=i+(u&1)+(u&2?nx:0)+(u&4?plane:0)
    if(mask[t])continue
    const w=(u&1?a:1-a)*(u&2?b:1-b)*(u&4?c:1-c)
    vx+=v[0][t]*w;vy+=v[1][t]*w;vz+=v[2][t]*w;h+=heat[t]*w;g+=cardHeat[t]*w;total+=w
+   if(colour&&tracers){red+=tracers.dyes[3*t]*w;green+=tracers.dyes[3*t+1]*w;blue+=tracers.dyes[3*t+2]*w}
   }
-  return [vx/(total||1),vy/(total||1),vz/(total||1),h/(total||1),g/(total||1)]
+  total||=1
+  const result=[vx/total,vy/total,vz/total,h/total,g/total]
+  if(colour)result.push(red/total,green/total,blue/total)
+  return result
  }
- return {sample,solid,inlets,outlets,low,high,blocked,card,psu,stats}
+ return {sample,solid,inlets,outlets,low,high,blocked,card,psu,stats,tracers}
 }

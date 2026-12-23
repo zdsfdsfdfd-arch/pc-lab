@@ -9,6 +9,7 @@ import {byKey} from './parts'
 import {caseRack} from './fanRack'
 import {thermalProfile,withFans} from './thermal'
 import {airField} from './field'
+import {plumeGeometry} from './plumes'
 import {Vector3} from 'three'
 import rigs from './rigs.json'
 window.check=()=>{
@@ -32,10 +33,21 @@ window.check=()=>{
   const {sites}=caseRack(g,o,p)
   const run=(blocked,spacing,slots=sites)=>{
    const profile=withFans(thermalProfile(p,o),slots,o)
-   const field=airField(o,profile,fans,blocked,false,spacing,.84)
+   const field=airField(o,profile,fans,blocked,false,spacing,.84,true)
    const {intake,imbalance,absoluteResidual,gpu}=field.stats
    if(!(imbalance<.001&&absoluteResidual<.05&&intake>=0&&gpu>0))
     throw Error(title+' continuity or card flow '+JSON.stringify(field.stats))
+   if(field.stats.intakes.length<2&&field.stats.mixed>0)throw Error('Mixing without two inlets')
+   for(const marker of field.tracers.mixed){
+    if(marker.id===marker.other||marker.share<.2-1e-6||marker.share>.501)throw Error('Invalid marker')
+   }
+   if(!spacing){
+    const trails=plumeGeometry(field)
+    const counts=trails.userData.counts
+    if(!counts.cpu||!counts.gpu)throw Error(title+' no cooling path')
+    if(!slots.some(s=>s.installed&&s.powered&&s.rpm&&!s.exhaust)&&counts.spin)throw Error('Spurious rotation')
+    trails.dispose()
+   }
    return intake
   }
   const normal=run(false),restricted=run(true),fine=run(false,o.compact?8:12)

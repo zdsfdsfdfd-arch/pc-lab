@@ -4,7 +4,7 @@ fs.mkdirSync(path.dirname(file),{recursive:true})
 require('esbuild').buildSync({
  stdin:{resolveDir:path.join(root,'src'),contents:[
  "export {viaHub} from './headers.js'", "export * from './fanParts.js'",
- "export * from './pressure.js'","export * from './field.js'", "export * from './streams.js'", "export * from './boardio.js'", "export * from './fanRack.js'",
+ "export {transportDyes} from './airDyes.js'", "export * from './pressure.js'","export * from './field.js'", "export * from './streams.js'", "export * from './boardio.js'", "export * from './fanRack.js'",
  "export * from './parts.js'", "export * from './grouping.js'", "export * from './hardware.js'", "export * from './fit.js'", "export * from './casekit.js'",
  "export * from './practice.js'", "export * from './liquid.js'", "export * from './catalogGeometry.js'", "export * from './model.js'", "export * from './thermal.js'", "export * from './mounts.js'", "export * from './money.js'", "export * as T from 'three'"
  ].join('\n')},bundle:true,platform:'node',outfile:file

@@ -123,12 +123,25 @@ export function thermalPanel(){
   <div class="readouts">${[['cpu','Процессор'],['gpu','Видеокарта'],['ambient','В корпусе']].map(([id,name])=>'<div><span>'+name+'</span><b data-temp="'+id+'">23°</b></div>').join('')}</div>
   <div class="flowControls">
    <div class="loadMode" role="group" aria-label="Визуализация потока">
-    <button data-flow="3" aria-pressed="true">Векторы</button><button data-flow="0" aria-pressed="false">Линии</button><button data-flow="1" aria-pressed="false">Частицы</button><button data-flow="2" aria-pressed="false">Нагрев</button>
+    <button data-flow="4" aria-pressed="true">3D</button><button data-flow="3" aria-pressed="false">Векторы</button><button data-flow="0" aria-pressed="false">Линии</button><button data-flow="1" aria-pressed="false">Частицы</button><button data-flow="2" aria-pressed="false">Нагрев</button>
    </div>
-   <div class="planeChoice" role="group" aria-label="Направление среза">
+   <div class="volume">
+    <div class="sourceChoice" role="group" aria-label="Источник воздуха или тепла">
+     <button data-trace="0" aria-pressed="true">Вместе</button>
+     <button data-trace="1" aria-pressed="false">Струи</button>
+     <button data-trace="2" aria-pressed="false">CPU</button>
+     <button data-trace="3" aria-pressed="false">GPU</button>
+    </div>
+    <div id="jetPicker" hidden></div>
+    <label id="mixToggle" hidden><input type="checkbox" id="mixing" checked> Зоны смешения</label>
+    <div class="traceRoute"><span id="routeTitle"></span><b id="routeOut"></b></div>
+    <div id="routeBars"></div>
+    <div class="swirlTools"><label><input id="swirlArrows" type="checkbox" checked> Вращение потока</label><button type="button" id="jetView">Спереди</button></div>
+   </div>
+   <div class="planeChoice" hidden role="group" aria-label="Направление среза">
     <button data-slice="2" aria-pressed="true">Сбоку</button><button data-slice="0" aria-pressed="false">Спереди</button><button data-slice="1" aria-pressed="false">Сверху</button>
    </div>
-   <div class="depthControl"><label for="sliceDepth">Глубина среза <output id="depthValue" for="sliceDepth"></output></label><input id="sliceDepth" type="range" min="0" max="100" value="63"><div><span>У платы</span><span>У боковины</span></div></div>
+   <div class="depthControl" hidden><label for="sliceDepth">Глубина среза <output id="depthValue" for="sliceDepth"></output></label><input id="sliceDepth" type="range" min="0" max="100" value="63"><div><span>У платы</span><span>У боковины</span></div></div>
    <details class="flowData">
     <summary>Воздухообмен <b id="flowRate"></b></summary>
     <div><span>Приток</span><b id="flowIn"></b></div>
@@ -136,7 +149,9 @@ export function thermalPanel(){
     <div><span>Через кулер GPU</span><b id="flowCard"></b></div>
     <div><span>Расчётная сетка</span><b id="flowMesh"></b></div>
     <div><span>Невязка баланса</span><b id="flowError"></b></div>
-    <p>Стрелки показывают проекцию потока на срез. Цвет в режиме «Векторы» показывает скорость в трёх измерениях. Наведи курсор на срез, чтобы увидеть скорость в точке. Положительные оси X, Y и Z направлены к передней стенке, крышке и боковине со стороны процессора. В остальных режимах цвет показывает относительный нагрев.</p>
+    <p>В режиме 3D отметки на струях движутся вдоль потока. Дуговые стрелки показывают направление вращения за вентиляторами. В «Струях» каждый вход получает свой цвет. Жёлтыми точками отмечены ячейки, в которых доля второго по величине вклада составляет хотя бы 20 % от суммы отслеживаемых потоков. Это оценка на расчётной сетке.</p>
+    <p>Доли выхода CPU и GPU рассчитаны по расходу и относительной концентрации тепловой метки на решётках. У СЖО воздух нагревается у радиатора. Продолжение струй за корпусом показано схематично.</p>
+    <p>В режиме «Векторы» стрелки показывают проекцию потока на срез. Цвет в режиме «Векторы» показывает скорость в трёх измерениях. Наведи курсор на срез, чтобы увидеть скорость в точке. Положительные оси X, Y и Z направлены к передней стенке, крышке и боковине со стороны процессора. В режимах «Линии», «Частицы» и «Нагрев» цвет показывает относительный нагрев.</p>
     <p>Расход через кулер GPU может включать повторно нагретый воздух. Канал БП рассматривается отдельно. Невязка показывает разницу притока и вытяжки, по ней нельзя судить о точности прогноза.</p>
     <p>Чтобы увидеть закрутку за передними вентиляторами, выбери «Спереди» и двигай срез от передней стенки вглубь. Доля вращения, переданная воздуху, задана приближённо.</p>
     <p>Учебная модель с приближёнными характеристиками вентиляторов и решёток. Не учитывает естественную конвекцию и мелкие вихри. Анимация замедлена.</p>

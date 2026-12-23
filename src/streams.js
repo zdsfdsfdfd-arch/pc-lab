@@ -1,3 +1,4 @@
+import {plumeGeometry,plumeLayer,mixedLayer} from './plumes'
 import * as T from 'three'
 import {vectorLayer,vectorPlot,speedRamp} from './vectors'
 import {airField} from './field'
@@ -213,7 +214,7 @@ export function streams(o,m,fans){
  })
  const root=new T.Group(),sets=new Map()
  const uniforms={phase:{value:0},gpuPhase:{value:0},heatScale:{value:1},gpuScale:{value:1},mode:{value:0},zCut:{value:0},focus:{value:0}}
- Object.assign(uniforms,{psuPhase:{value:0},psuScale:{value:0},psuStrength:{value:1}})
+ Object.assign(uniforms,{channel:{value:0},inletId:{value:-1},turns:{value:1},psuPhase:{value:0},psuScale:{value:0},psuStrength:{value:1}})
  const vectors=vectorLayer(uniforms)
  const size=110,map=new Uint8Array(size*size*4)
  const texture=new T.DataTexture(map,size,size)
@@ -241,7 +242,12 @@ export function streams(o,m,fans){
    }`
  }))
  slice.renderOrder=190;slice.material.forceSinglePass=true
- root.add(slice,vectors)
+ const shade=new T.Mesh(new T.BoxGeometry(o.R-o.L+1,o.U-o.B+1,2*o.Z+1),new T.MeshBasicMaterial({
+  transparent:true,depthWrite:false,color:0x071324,opacity:o.plan?.white?.51:.18
+ }))
+ shade.position.set((o.L+o.R)/2,(o.B+o.U)/2,0)
+ shade.renderOrder=189
+ root.add(slice,vectors,shade)
  let lastField,lastZ,lastFocus,lastMode,lastAxis
  function updateSlice(field,depth,focus,axis){
   // Work in the plane's local coordinates. The ray probe always samples
@@ -309,8 +315,8 @@ export function streams(o,m,fans){
   const duty=idleGPU&&m.gpuFans.count>0?0:load===1?2:1
   const regime=Number(blocked)+2*duty
   if(!sets.has(regime)){
-   const field=airField(o,m,openings,blocked,!duty,undefined,duty===1?.84:1)
-   sets.set(regime,{field,lines:[]})
+   const field=airField(o,m,openings,blocked,!duty,undefined,duty===1?.84:1,true)
+   sets.set(regime,{field,lines:[],plumes:[]})
   }
   return sets.get(regime)
  }
@@ -320,16 +326,31 @@ export function streams(o,m,fans){
   if(!hit||lastField.solid(...hit.point.toArray()))return
   return lastField.sample(hit.point.toArray()).slice(0,3)
  }
- return {root,probe,stats:(blocked,idle,load)=>resolve(blocked,idle,load).field.stats,update(time,load,blocked,visible,mode,depth,cpu,gpu=cpu,gpuTime=time,focus=false,idleGPU=false,psuTime=time,psuTemp=30,psuBlocked=false,sliceAxis=2){
+ return {root,probe,stats:(blocked,idle,load)=>resolve(blocked,idle,load).field.stats,update(time,load,blocked,visible,mode,depth,cpu,gpu=cpu,gpuTime=time,focus=false,idleGPU=false,psuTime=time,psuTemp=30,psuBlocked=false,sliceAxis=2,channel=0,inletId=-1,turns=true,mixing=true){
   root.visible=visible
   if(!visible)return
   const current=resolve(blocked,idleGPU,load)
-  if(mode!==3&&!current.geo){
+  if(mode===4&&!current.volume){
+   current.volume=plumeGeometry(current.field)
+   current.plumes=[plumeLayer(current.volume,uniforms,true),plumeLayer(current.volume,uniforms,false)]
+   current.mixed=mixedLayer(current.field,uniforms)
+   current.field.stats.swirls=current.volume.userData.counts.spin
+   root.add(...current.plumes,current.mixed)
+  }
+  if(mode<3&&!current.geo){
    current.geo=buildLines(current.field)
    current.lines=[ribbons(current.geo,uniforms,false),ribbons(current.geo,uniforms,true)]
    root.add(...current.lines)
   }
-  for(const set of sets.values())for(const line of set.lines)line.visible=mode!==3&&set===current
+  for(const set of sets.values()){
+   for(const line of set.lines)line.visible=mode<3&&set===current
+   for(const line of set.plumes)line.visible=mode===4&&set===current
+   if(set.mixed)set.mixed.visible=mode===4&&channel===1&&mixing&&set===current
+  }
+  shade.visible=mode===4
+  uniforms.channel.value=channel
+  uniforms.inletId.value=inletId
+  uniforms.turns.value=Number(turns)
   uniforms.phase.value=time*166
   uniforms.gpuPhase.value=gpuTime*143
   uniforms.focus.value=Number(focus)
@@ -344,10 +365,13 @@ export function streams(o,m,fans){
   if(slice.visible)updateSlice(current.field,depth,focus,mode===3&&!focus?sliceAxis:2)
  },dispose(){
   root.removeFromParent()
-  for(const {geo,lines} of sets.values()){
-   geo?.dispose();for(const l of lines)l.material.dispose()
+  for(const {geo,lines,volume,plumes,mixed} of sets.values()){
+   mixed?.geometry.dispose();mixed?.material.dispose()
+   volume?.dispose();geo?.dispose()
+   for(const l of [...lines,...plumes])l.material.dispose()
   }
   sets.clear()
+  shade.geometry.dispose();shade.material.dispose()
   vectors.geometry.dispose();vectors.material.dispose()
   slice.geometry.dispose();slice.material.dispose();texture.dispose()
  }}

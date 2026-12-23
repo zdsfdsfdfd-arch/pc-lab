@@ -291,7 +291,7 @@ export function scene(pick){
   stopAir();stopSpin()
   ports.leave()
   const old={angle,tilt,center,zoom,home}
-  home={a:o.compact?.54:.31,t:.14,center:V(0,5,0)}
+  home={a:o.compact?.56:.63,t:.24,center:V(0,5,0)}
   airFrame=true;reset(true)
   let full=null
   let visibility
@@ -313,7 +313,8 @@ export function scene(pick){
    }
   }
   function faceSlice(axis){
-   const a=axis===0?Math.PI/2:0,t=axis===1?Math.PI/2-.001:0
+   const a=axis===4?Math.PI-.49:axis===3?.63:axis===0?Math.PI/2:0
+   const t=axis>=3?.24:axis===1?Math.PI/2-.001:0
    home={a,t,center:V(0,0,0)}
    reset()
   }

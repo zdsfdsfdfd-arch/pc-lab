@@ -134,11 +134,18 @@ const {pathToFileURL}=require('node:url')
    await page.keyboard.press('Escape')
    await click('air')
    await page.locator('#thermal').waitFor()
-   assert.equal(await page.locator('[data-flow="3"]').getAttribute('aria-pressed'),'true')
+   assert.equal(await page.locator('[data-flow="4"]').getAttribute('aria-pressed'),'true')
+   assert(!(await page.locator('#sliceDepth').isVisible()))
+   for(const source of [1,2,3,0]){
+    await page.locator('[data-trace="'+source+'"]').click()
+    assert.match(await page.locator('#routeOut').innerText(),/%/)
+    if(source===1)assert(await page.locator('#jetPicker').isVisible())
+   }
    const flowRate=()=>page.locator('#flowRate').innerText()
    const initialRate=parseFloat((await flowRate()).replace(',','.'))
    assert(initialRate>0)
    if(i===0){
+    await page.locator('[data-flow="3"]').click()
     const slider=page.locator('#sliceDepth')
     for(const [axis,depth] of [[0,96],[1,95],[2,63]]){
      await page.locator('[data-slice="'+axis+'"]').click()
