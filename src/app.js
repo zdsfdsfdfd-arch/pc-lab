@@ -37,15 +37,18 @@ for(let x of Array.isArray(disk.custom)?disk.custom:[]){
   storeExtra(x);custom.push(x)
  }
 }
-for(let x of [disk.current,...(Array.isArray(disk.saved)?disk.saved:[])])if(Array.isArray(x?.ids)&&x.ids.length>=8)while(x.ids.length<keys.length)x.ids.push(null)
+for(let x of [disk.current,disk.restore,...(Array.isArray(disk.saved)?disk.saved:[])])if(Array.isArray(x?.ids)&&x.ids.length>=8)while(x.ids.length<keys.length)x.ids.push(null)
 function valid(x){return x&&Array.isArray(x.ids)&&x.ids.length===keys.length&&x.ids.every((k,i)=>!k||parts[k]?.type===keys[i])&&typeof x.name==='string'}
 const fresh=()=>({name:'Игровой ПК',ids:defaultSet.slice(),mode:0})
 let build=valid(disk.current)?disk.current:fresh(),saved=Array.isArray(disk.saved)?disk.saved.filter(valid):[]
 let desk=!build.assembled
 let lesson=null,progress=disk.progress||{},chosen='',spread=false,labels=false,palette=false,undo=[],lastChoice='',toastTimer
-const sig=()=>build.ids.join('|')+(build.front?'|front':'')
+const sig=(x=build)=>x.ids.join('|')+(x.front?'|front':'')
 let restore=valid(disk.restore)?disk.restore:null
-const persist=()=>{try{localStorage.setItem(key,JSON.stringify({current:build,restore,saved,progress,custom,onlyMatches}));persisted=true}catch{persisted=false}}
+// Older saves recorded a completed run on the configuration itself.
+let manualCompleted=disk.manualCompleted===true||[build,restore,...saved].some(x=>
+ x?.assembled===true&&x.ids.slice(0,8).every(Boolean)&&!x.omitted?.length&&(!x.mountedSet||x.mountedSet===sig(x)))
+const persist=()=>{try{localStorage.setItem(key,JSON.stringify({current:build,restore,saved,progress,custom,onlyMatches,manualCompleted}));persisted=true}catch{persisted=false}}
 const copy=x=>JSON.parse(JSON.stringify(x))
 const data=()=>{let p=byKey(build.ids);if(p.cooler?.aio)p.cooler={...p.cooler,front:!!build.front};return p},missing=()=>keys.slice(0,8).filter((k,i)=>!build.ids[i]),errors=()=>check(data())
 function toast(text){clearTimeout(toastTimer);$('#toast').textContent=text;$('#toast').classList.add('show');toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),3000)}
@@ -65,11 +68,16 @@ function dialog(title,content){
 }
 function note(t){return '<p class="small">'+t+'</p>'}
 function bootReady(){
- return !session&&!chosen&&!!build.assembled&&!missing().length&&!physicalProblem(data())&&(!build.mountedSet||build.mountedSet===sig())
+ return manualCompleted&&!session&&!chosen&&!missing().length&&!physicalProblem(data())
 }
 function updateStart(){
  const btn=$('#boot'),ready=bootReady()
- const hint=ready?'Пробный запуск':chosen&&build.assembled?'Вернись из каталога к собранному ПК':session?.trial?'Заверши тренировку и собери компьютер':session?'Пройди оставшиеся шаги сборки':missing().length?'Выбери все восемь деталей и собери ПК':'Сначала пройди ручную сборку'
+ const hint=ready?(build.assembled?'Пробный запуск':'Пробный запуск без повторной сборки')
+  :session?'Заверши тренировку или вернись в мастерскую'
+  :chosen?'Вернись из каталога в мастерскую'
+  :missing().length?'Выбери все восемь основных деталей'
+  :physicalProblem(data())?'Проверь, поместятся ли детали в корпус'
+  :'Один раз пройди ручную сборку без пропусков'
  btn.disabled=!ready
  btn.title=hint
  btn.setAttribute('aria-label',ready?hint:'Пробный запуск. '+hint)
@@ -311,7 +319,7 @@ function fitReport(){
 }
 function compatibility(){
  const miss=missing()
- dialog('Выбери остальные детали','<p>Для ручной сборки нужен полный комплект. Пробный запуск откроется после установки деталей вручную.</p>'+miss.map(k=>'<div class="listrow">'+titles[k]+act('choose:'+k,'Выбрать','textlink')+'</div>').join(''))
+ dialog('Выбери остальные детали','<p>Для сборки и запуска нужны все восемь основных деталей.</p>'+miss.map(k=>'<div class="listrow">'+titles[k]+act('choose:'+k,'Выбрать','textlink')+'</div>').join(''))
 }
 function caption(a){
  const rec=scanOf(a)
@@ -567,8 +575,15 @@ function boot(stats=null){
  if(!bootReady()&&!stats){
   if(session)toast('Сначала заверши все этапы сборки')
   else if(missing().length)compatibility()
-  else dialog('Сначала собери ПК','<p>В примерке можно посмотреть расположение деталей. Для запуска установи их вручную и подключи питание.</p><div class="cols">'+act('dismiss','Назад','secondary')+act('manual',progress['hands:'+sig()]?.part?'Продолжить сборку':'Начать сборку','primary')+'</div>')
+  else if(physicalProblem(data()))fitReport()
+  else dialog('Сначала собери ПК','<p>Один раз пройди ручную сборку без пропусков. После этого можно сразу запускать любой полный комплект.</p><div class="cols">'+act('dismiss','Назад','secondary')+act('manual',progress['hands:'+sig()]?.part?'Продолжить сборку':'Начать сборку','primary')+'</div>')
   return
+ }
+ // Audit the installed parts and cable routes, even when starting from the desk.
+ if(!session){
+  returnStep=null
+  desk=spread=labels=false
+  show({mode:-1})
  }
  const p=data(),miss=missing(),list=errors(),entries=[]
  let skips=new Set(stats?.skipped||(session?[]:build.omitted)||[])
@@ -623,13 +638,13 @@ function boot(stats=null){
  let hard=entries.some(e=>!e.warn),noteList=uncertain(p),pending=noteList.length
  let title=hard?'Запуск остановлен':entries.length?'Запуск с предупреждениями':pending?'Явных конфликтов нет':'Пробный запуск прошёл'
  let manualStats=stats?note('Винтов затянуто — '+stats.screws+' · Кабелей подключено — '+stats.wires+' · Повторных попыток — '+stats.attempts):''
+ if(stats?.unlocked)manualStats=note('Теперь можно сразу запускать другие сборки. Для повторной тренировки нажми «Сборка».')+manualStats
  let panel='<div class="post '+(hard?'fail':entries.length?'care':'')+'"><div>'+icon(hard?'TriangleAlert':'Power')+' '+(hard?'ПИТАНИЕ НЕ ПОДАНО':'СИМУЛЯЦИЯ POST')+'</div><strong>'+title+'</strong><p>'+(hard?'Перед включением устрани причины отказа. Физически несовместимые детали показаны вместе только для тренировки.':'По проверенным параметрам можно продолжить. Реальный результат зависит в том числе от версии BIOS и точной модели платы.')+'</p></div>'
  panel+=manualStats+entries.map(({id,title,body,k,warn})=>'<section class="fault '+(warn?'care':'')+'"><b>'+id+'</b><strong>'+esc(title)+'</strong><p>'+esc(body)+'</p>'+(k.startsWith('@')?act('repair:'+k.slice(1),'Вернуться к шагу'+icon('ArrowRight'),'textlink'):act('repair:'+k,'Заменить · '+titles[k]+icon('ArrowRight'),'textlink'))+'</section>').join('')
  if(!entries.length)panel+='<div class="bootchecks">'+['Питание','Сокет','Память','Видеокарта'].map(x=>'<span>'+icon('Check')+x+'</span>').join('')+'</div>'
  if(pending)panel+='<h3>Проверь по документации</h3><ul>'+noteList.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>'
  panel+='<div class="listrow"><span>Стоимость сборки</span><strong>'+totalPrice(build.ids)+'</strong></div><div class="cols">'+act('dismiss','Вернуться','secondary')+act('save','Сохранить','primary')+'</div>'
  dialog('Пробный запуск','<div id="selfcheck">'+icon('Power')+' Проверяем питание и компоненты…</div>')
- if(!session){returnStep=null;show({mode:-1});}
  let token=$('#selfcheck')
  setTimeout(()=>{
   if(token!==document.querySelector('#selfcheck')||!modal.open)return
@@ -674,7 +689,7 @@ function rigGallery(){
    '<span class="rigBottom"><b>'+totalPrice(ids)+'</b><span>Осмотреть '+icon('ArrowRight')+'</span></span></span>','rigTile')
  }).join('')
  dialog('Готовые сборки','<p class="rigIntro">Выбери ПК для осмотра в 3D. Можно снять крышку, заменить детали или собрать его самому.</p><div class="rigs">'+rows+'</div>'+
-  note('Свою конфигурацию можно вернуть кнопкой «К своей сборке». Пробный запуск откроется после ручной сборки.')+backToBuild())
+  note('Свою конфигурацию можно вернуть кнопкой «К своей сборке». '+(manualCompleted?'Для проверки ПК нажми «Пробный запуск».':'Для быстрого запуска один раз собери любой ПК вручную без пропусков.'))+backToBuild())
 }
 function viewRig(n){
  const rig=rigs[n]
@@ -718,7 +733,7 @@ function refreshPrices(updated){
  }
 }
 function help(){
- dialog('Как пользоваться','<p>В разделе «Готовые сборки» можно рассмотреть четыре ПК и менять любые детали. Кнопка «К своей сборке» вернёт сохранённую конфигурацию.</p><h3>Выбор и примерка</h3><p>«Только совместимые» подбирает детали под текущий комплект. Сними переключатель, чтобы сравнить все товары. Открой «Проверка совместимости» над списком сборки для разбора ограничений. Выбери товар и нажми «На стол». Для тренировки с отдельной деталью выбери «Монтаж». «Примерка» показывает будущий ПК. Нажми «Начать сборку», чтобы установить детали вручную. Пробный запуск откроется после последнего этапа. Замена детали потребует повторной сборки.</p><h3>Поиск деталей</h3><p>«Готовые 3D» оставляет товары с индивидуальной геометрией или файлом GLB. «По фото» показывает геометрию по снимкам DNS. «Упрощённые» оставляет учебные модели по серии и характеристикам. Переключатель «По моделям» объединяет варианты одного изделия. Нажми на модель, чтобы сравнить варианты. Стрелки переключают модели, а «К списку моделей» возвращает к фильтрам. Вкладка «Все товары» показывает все позиции отдельно. При наличии фото DNS его можно увеличить кнопкой с лупой. Отметка над названием показывает, как построена модель. Нажми на неё для настройки 3D по фото. Для корпуса нажми «Кнопки и порты». Нажми «Примерка», затем значок питания рядом с масштабом. Значок ярлыка скроет подписи. Если есть вторая панель, нажми «Другая панель». У LANCOOL III RGB кнопка C меняет цвет, M переключает режимы. Для выключения подсветки вентиляторов удерживай M три секунды. Кнопка питания на модели переключает подсветку при осмотре и запускает проверку в мастерской. Значок глаза в мастерской и при примерке снимает боковину корпуса. Без фотографии отображается схематичная иконка. Вращай деталь в 3D, чтобы осмотреть её со всех сторон. Левой кнопкой вращай модель, правой перемещай, колесом меняй масштаб. «В корпусе» покажет примерку. «Образец» открывает отдельную модель такого же типа. Значок загрузки позволяет сохранить свою модель GLB для осмотра.</p><h3>Сборка</h3><p>«Выбрать» меняет проект. «Монтаж» запускает монтаж только этой детали и её подключений. Пока комплект неполный, недостающее оборудование временно даёт стенд. В проект оно не попадёт. Пока держишь деталь, колесо поворачивает её на 90°. Отпусти в исходной ориентации, совместив ключи. Чтобы пройти всё по порядку, открой «Сборка» с первого шага. В процессе можно заменить деталь и пропускать кабели или термопасту.</p><h3>Пробный запуск</h3><p>Мастерская допускает любые сочетания. В режиме сборки учитываются пройденные шаги. В мастерской запуск проверяет весь выбранный проект. В реальном ПК не пытайся вставить несовместимую деталь или включать непроверенную сборку.</p><p>Размеры, расположение портов и проводов в учебных моделях упрощены. Для реальной сборки проверь инструкции именно своих компонентов. Импорт GLB привязан к конкретному товару. Модель подгоняется по размерам схемы и может требовать другой ориентации. В упражнениях, а также для помпы и шлангов СЖО в корпусе остаётся учебная геометрия.</p>'+act('gallery','Библиотека 3D','secondary')+act('prices','Каталог и цены DNS','secondary'))
+ dialog('Как пользоваться','<p>В разделе «Готовые сборки» можно рассмотреть четыре ПК и менять любые детали. Кнопка «К своей сборке» вернёт сохранённую конфигурацию.</p><h3>Выбор и примерка</h3><p>«Только совместимые» подбирает детали под текущий комплект. Сними переключатель, чтобы сравнить все товары. Открой «Проверка совместимости» над списком сборки для разбора ограничений. Выбери товар и нажми «На стол». Для тренировки с отдельной деталью выбери «Монтаж». «Примерка» показывает будущий ПК. Нажми «Начать сборку», чтобы установить детали вручную. Собери один ПК без пропусков. После этого в этом браузере можно сразу нажать «Пробный запуск» для любого полного комплекта, даже после замены деталей.</p><h3>Поиск деталей</h3><p>«Готовые 3D» оставляет товары с индивидуальной геометрией или файлом GLB. «По фото» показывает геометрию по снимкам DNS. «Упрощённые» оставляет учебные модели по серии и характеристикам. Переключатель «По моделям» объединяет варианты одного изделия. Нажми на модель, чтобы сравнить варианты. Стрелки переключают модели, а «К списку моделей» возвращает к фильтрам. Вкладка «Все товары» показывает все позиции отдельно. При наличии фото DNS его можно увеличить кнопкой с лупой. Отметка над названием показывает, как построена модель. Нажми на неё для настройки 3D по фото. Для корпуса нажми «Кнопки и порты». Нажми «Примерка», затем значок питания рядом с масштабом. Значок ярлыка скроет подписи. Если есть вторая панель, нажми «Другая панель». У LANCOOL III RGB кнопка C меняет цвет, M переключает режимы. Для выключения подсветки вентиляторов удерживай M три секунды. Кнопка питания на модели переключает подсветку при осмотре и запускает проверку в мастерской. Значок глаза в мастерской и при примерке снимает боковину корпуса. Без фотографии отображается схематичная иконка. Вращай деталь в 3D, чтобы осмотреть её со всех сторон. Левой кнопкой вращай модель, правой перемещай, колесом меняй масштаб. «В корпусе» покажет примерку. «Образец» открывает отдельную модель такого же типа. Значок загрузки позволяет сохранить свою модель GLB для осмотра.</p><h3>Сборка</h3><p>«Выбрать» меняет проект. «Монтаж» запускает монтаж только этой детали и её подключений. Пока комплект неполный, недостающее оборудование временно даёт стенд. В проект оно не попадёт. Пока держишь деталь, колесо поворачивает её на 90°. Отпусти в исходной ориентации, совместив ключи. Чтобы пройти всё по порядку, открой «Сборка» с первого шага. В процессе можно заменить деталь и пропускать кабели или термопасту.</p><h3>Пробный запуск</h3><p>Мастерская допускает любые сочетания. В режиме сборки учитываются пройденные шаги. В мастерской запуск проверяет весь выбранный проект. В реальном ПК не пытайся вставить несовместимую деталь или включать непроверенную сборку.</p><p>Размеры, расположение портов и проводов в учебных моделях упрощены. Для реальной сборки проверь инструкции именно своих компонентов. Импорт GLB привязан к конкретному товару. Модель подгоняется по размерам схемы и может требовать другой ориентации. В упражнениях, а также для помпы и шлангов СЖО в корпусе остаётся учебная геометрия.</p>'+act('gallery','Библиотека 3D','secondary')+act('prices','Каталог и цены DNS','secondary'))
 }
 function expand(){
  let full=$('#stage').classList.toggle('expanded')
@@ -818,10 +833,11 @@ function jump(n){
   let screws=list.filter(a=>a.kind==='screw').reduce((v,a)=>v+a.points.length,0),wires=list.filter(a=>a.cable&&!a.route).length
   wires-=session.skipped.filter(k=>k!=='paste').length
   const skipped=session.skipped.slice()
-  if(!skipped.length){delete progress['hands:'+sig()];build.omitted=[]}
+  const unlocked=!manualCompleted&&!skipped.length
+  if(!skipped.length){manualCompleted=true;delete progress['hands:'+sig()];build.omitted=[]}
   desk=spread=labels=false;build.assembled=!skipped.length;build.mountedSet=build.assembled?sig():null;persist()
-  if(!skipped.length)show()
-  boot({attempts,screws,wires,skipped})
+  if(!skipped.length)endManual()
+  boot({attempts,screws,wires,skipped,unlocked})
   return
  }
  session.skipped=session.skipped.filter(k=>session.list.slice(0,n).some(s=>s.part===k));Object.assign(session,{n,order:[],ok:false,hint:false,err:''});manualView()
