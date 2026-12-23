@@ -149,13 +149,13 @@ export function extraCaseFan(size,white,a){
  return batch(unit)
 }
 export function fanHarness(o,sites){
- const g=group(null)
+ const g=group(null),screws=group(null)
  for(const s of sites){
   const {points,face}=fasteners(s,o)
   points.forEach((q,i)=>{
    if(!(s.bolts&(1<<i)))return
    const bolt=boltModel(face,'fanfix')
-   bolt.position.set(...q);g.add(bolt)
+   bolt.position.set(...q);screws.add(bolt)
   })
  }
  if(o.hasBoard){
@@ -169,7 +169,7 @@ export function fanHarness(o,sites){
   for(let n=2;n<=(hub?13:3);n++){
    const {point:[x,y,z],name}=fanPort(o,n)
    port(g,x,y,14,6,4,z-4,'sysfan')
-   if(n<4)label(g,name,x,y-8,z-7,21,4)
+   if(n<4)label(g,name,x,y-5.4,z-7,19,3)
    else if(!used.has(n))label(g,String(n-3),x-8.5,y,z-5.8,2.9,4)
   }
   for(const s of sites){
@@ -200,7 +200,12 @@ export function fanHarness(o,sites){
    tube.userData.temp=true;mesh(g,tube,0x222935,0,0,0)
   }
  }
- return batch(g)
+ batch(g)
+ if(screws.children.length){
+  screws.userData.fanScrews=true
+  g.add(batch(screws))
+ }
+ return g
 }
 function rgbLine(mode,axis=0){
  return tex('line'+mode+axis,32,128,(c,w,h)=>{
@@ -726,10 +731,12 @@ function board(g,b,o,loose=false){
   port(p,51,-10,21,11,4,6,'eps')
   label(p,'CPU_PWR2',51,-21,1.35,19,3.6,ink)
  }
- const vrm=group(p,x,-14,0)
+ // Reserve the top strip for the two training fan headers.
+ const vrm=group(p,x,tiny?-19.5:-24,0)
  if(quality){
-  box(vrm,shield,0,0,10,tiny?43:80,20,17,1.7)
-  for(let j=-2;j<=2;j++)box(vrm,rib,0,j*3.9,20,tiny?41:78,1.55,5)
+  box(vrm,shield,0,0,10,tiny?43:80,tiny?11:20,17,1.7)
+  const count=tiny?1:2
+  for(let j=-count;j<=count;j++)box(vrm,rib,0,j*3.9,20,tiny?41:78,1.55,5)
  }
  for(let i=-3;i<=3;i++)box(p,gun,x+i*9,y+36,5,7.45,7.2,7,1)
  // Socket key, contact field, latch and retention hardware.

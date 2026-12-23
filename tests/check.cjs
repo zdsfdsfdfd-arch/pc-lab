@@ -214,6 +214,10 @@ const {withFans,vacantSites}=require(file)
  const {fanBill,billIds,fanOptions,fanSpec,pendingFans,amount,fasteners}=require(file)
  const list=fanOptions(),pack=list.find(a=>fanSpec(a).pack===3)
  assert(list.length>170&&pack)
+ assert(list.every(a=>fanSpec(a).size>=40))
+ assert.equal(fanSpec({type:'fan',spec:'122.1 x 120 мм, 4 pin'}).size,120)
+ assert.equal(fanSpec({type:'fan',spec:'120 x 122,1 мм, 3 pin / Molex'}).pin,3)
+ assert.equal(fanSpec({type:'fan',spec:'120 x 120 мм, Molex'}),null)
  assert.equal(fanSpec(list.find(a=>a.id==='d01193182763633c3')).max,2500)
  const b={ids:defaultSet,fanLayout:{slots:{}}},slots=b.fanLayout.slots
  for(let i=1;i<=4;i++){

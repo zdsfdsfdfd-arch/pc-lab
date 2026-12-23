@@ -4,10 +4,11 @@ import {parts,catalog} from './parts'
 export function fanSpec(a){
  if(a?.type!=='fan')return null
  const desc=a.spec||''
- const dims=desc.match(/(\d+)\s*[хx×]\s*(\d+)\s*мм/i)
- const size=a.custom?Number(a.size):dims&&Math.min(+dims[1],+dims[2])
+ const dims=desc.match(/(\d+(?:[.,]\d+)?)\s*[хx×]\s*(\d+(?:[.,]\d+)?)\s*мм/i)
+ const size=a.custom?Number(a.size):dims&&Math.min(...dims.slice(1).map(d=>Number(d.replace(',','.'))))
  const pin=Number(desc.match(/\b([34])\s*pin/i)?.[1])||(a.custom?4:0)
- if(!size||!pin||/molex|sata/i.test(desc))return null
+ // Some fans include an optional Molex adapter alongside a board plug.
+ if(!size||!pin||/sata/i.test(desc))return null
  const rpm=[...desc.matchAll(/(\d+)\s*об\/мин/g)].map(m=>Number(m[1]))
  return {size,pin,max:rpm.at(-1)||(size>=140?1600:2000),pack:Number(desc.match(/комплекте\s*-\s*(\d+)/)?.[1])||1}
 }
@@ -50,6 +51,6 @@ export function fasteners(s,o){
 export function fanPort(o,n){
  const {left,top,back,bw,tiny}=o
  if(n===1)return {name:'SYS_FAN1',point:o.sysfan}
- if(n<=3)return {name:'SYS_FAN'+n,point:[left+(tiny?60:66)+(n-2)*25,top-9,back+10]}
+ if(n<=3)return {name:'SYS_FAN'+n,point:[left+(tiny?59:73)+(n-2)*23,top-6,back+10]}
  return {name:'HUB '+(n-3)+' · SYS_FAN4',point:[left+bw-20-((n-4)%5)*21,top-o.bh+39+Math.floor((n-4)/5)*16,back+22]}
 }

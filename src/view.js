@@ -340,6 +340,7 @@ export function scene(pick){
    for(const [g,on] of mounted.vis)g.visible=bolt?on:[groups.case,groups.board,groups.cpu,groups.ssd].includes(g)
    if(!bolt&&!mounted.shell){
     mounted.shell=new Map(groups.case.children.filter(g=>!g.userData.fanWires).map(g=>[g,g.visible]))
+    groups.case.traverse(g=>{if(g.userData.fanScrews)mounted.shell.set(g,g.visible)})
     for(const child of mounted.shell.keys())child.visible=false
    }
    home=bolt?{a:fix.a,t:fix.t,center:V(...fix.center),span:slot.size+105,width:slot.size+74,tight:true}:
