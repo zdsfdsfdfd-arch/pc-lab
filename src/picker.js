@@ -1,3 +1,4 @@
+import {headerSummary} from './headers'
 import {keys,catalog,titles,parts,info,byKey,candidateFit} from './parts'
 import {pictureUrl} from './profile'
 import {natural,norm,products,models,variants} from './series'
@@ -50,6 +51,7 @@ export function picker({k,state,arr,front=false,onMode,head,tool,icon,thumb,esc,
  function productRow({a,ready,fit},position){
   const on=arr.includes(a.id),article=a.sku||a.full?.match(/\[(.+?)\]/)?.[1]
   let name=a.name,spec=a.spec==='Из карты товаров DNS'?'':a.spec
+  if(a.type==='board')spec=headerSummary(a)+(spec?' · '+spec:'')
   if(a.type==='case'&&!/белый|ч[её]рный|black|white/i.test(name))name+=a.white?' белый':a.url.includes('cernyj')?' чёрный':''
   if(a.type==='cpu'&&!/(?:OEM|BOX)\b/i.test(name))name+=' '+(a.full?.match(/\b(BOX|OEM)\b/i)?.[0]||'')
   return '<div data-item="'+a.id+'" class="option '+(on?'chosen':'')+(selectedId===a.id?' examining':'')+'">'+act('peek:'+a.id,thumb(a.id,position<5)+'<div>'+(all&&!active?'<div class="itemclass">'+titles[a.type]+'</div>':'')+'<strong>'+esc(name)+'</strong>'+(spec?'<p title="'+esc(spec)+'">'+esc(spec)+'</p>':'')+'<div class="modelkind '+(ready?'done':'')+'">'+shapeText(a)+'</div>'+why(fit)+(article?'<div class="sku">'+esc(article)+'</div>':'')+'</div>'+icon('Rotate3d'),'row','title="Осмотреть в 3D"')+'<div class="price"><span class="cost">'+(a.estimate?'≈ ':'')+rub(a.price)+'</span>'+(a.makerUrl?link(a.makerUrl,'Сайт')+link(a.estimate?a.priceURL:a.url,a.estimate?'Цена':'DNS'):link(a.url,'DNS'))+act('photo:'+a.id,icon('ZoomIn'),'photoLink','aria-label="Фото из DNS" title="Фото из DNS" '+(pictureUrl(a)?'':'hidden'))+act('set:'+a.id,on?icon('Check')+'Выбрано':'Выбрать',on?'chosenmark':'primary')+'</div><div class="sku itemtime">'+esc(priceInfo(a))+'</div></div>'

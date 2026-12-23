@@ -3,7 +3,7 @@ const root=path.resolve(__dirname,'..'),file=path.join(root,'dist','check.cjs')
 fs.mkdirSync(path.dirname(file),{recursive:true})
 require('esbuild').buildSync({
  stdin:{resolveDir:path.join(root,'src'),contents:[
- "export * from './fanParts.js'",
+ "export {viaHub} from './headers.js'", "export * from './fanParts.js'",
  "export * from './field.js'", "export * from './streams.js'", "export * from './boardio.js'", "export * from './fanRack.js'",
  "export * from './parts.js'", "export * from './grouping.js'", "export * from './hardware.js'", "export * from './fit.js'", "export * from './casekit.js'",
  "export * from './practice.js'", "export * from './liquid.js'", "export * from './catalogGeometry.js'", "export * from './model.js'", "export * from './thermal.js'", "export * from './mounts.js'", "export * from './money.js'", "export * as T from 'three'"
@@ -212,6 +212,25 @@ const rigs=require('../src/rigs.json')
 const {withFans,vacantSites}=require(file)
 {
  const {fanBill,billIds,fanOptions,fanSpec,pendingFans,amount,fasteners}=require(file)
+ const {viaHub,fanPort,hubProduct,lightType}=require(file)
+ const layouts=require('../src/headers.json')
+ assert(Object.keys(layouts).length>500)
+ for(const b of catalog.board){
+  const o=coords(null,b),h=o.headers
+  assert(h.fans.length&&h.cpu,b.name)
+  if(layouts[b.id])assert(/^https:\/\//.test(h.src),b.name)
+  for(const [i,entry] of h.fans.entries())assert.equal(fanPort(o,i+1),entry)
+  assert.equal(fanPort(o,h.fans.length+1),undefined)
+  for(const {point:[x,y,z]} of h.list){
+   assert(Number.isFinite(x+y+z)&&x>o.left&&x<o.left+o.bw&&y<o.top&&y>o.top-o.bh,b.name)
+  }
+ }
+ assert.deepEqual(coords(null,byKey(defaultSet).board).headers.fans.map(f=>f.name),['SYS_FAN1','SYS_FAN2','SYS_FAN3','SYS_FAN4'])
+ assert.equal(coords(null,catalog.board.find(b=>b.id==='7_0')).headers.fans.length,3)
+ assert.equal(lightType({name:'ARGB 120'}),'argb')
+ assert.equal(lightType({name:'120 RGB'}),'rgb')
+ assert.equal(lightType({name:'120 PWM'}),null)
+ assert(viaHub(101)&&viaHub(106)&&!viaHub(100)&&!viaHub(107))
  const list=fanOptions(),pack=list.find(a=>fanSpec(a).pack===3)
  assert(list.length>170&&pack)
  assert(list.every(a=>fanSpec(a).size>=40))
@@ -221,13 +240,28 @@ const {withFans,vacantSites}=require(file)
  assert.equal(fanSpec(list.find(a=>a.id==='d01193182763633c3')).max,2500)
  const b={ids:defaultSet,fanLayout:{slots:{}}},slots=b.fanLayout.slots
  for(let i=1;i<=4;i++){
-  slots['front'+i]={installed:true,product:pack.id,bolts:15,port:i+1}
+  slots['front'+i]={installed:true,product:pack.id,bolts:15,port:i,dark:true}
   assert.equal(fanBill(b)[0].quantity,Math.ceil(i/3))
   assert.equal(amount(billIds(b))-amount(defaultSet),Math.ceil(i/3)*pack.price)
  }
  assert(!pendingFans(b).length)
  slots.front1.port=null
  assert.equal(pendingFans(b).length,1)
+ const rgb=list.find(a=>fanSpec(a).light==='argb')
+ const ledBuild={ids:defaultSet,fanLayout:{slots:{$hub:{sata:false,port:null,led:null},top1:{installed:true,product:rgb.id,bolts:15,port:101,led:101}}}}
+ const hub=ledBuild.fanLayout.slots.$hub
+ assert.equal(pendingFans(ledBuild).length,2)
+ assert.equal(amount(billIds(ledBuild)),amount(defaultSet)+rgb.price+hubProduct.price)
+ hub.sata=true
+ assert.equal(pendingFans(ledBuild).length,2)
+ hub.port=2
+ assert.equal(pendingFans(ledBuild).length,1)
+ hub.led=1
+ assert.equal(pendingFans(ledBuild).length,0)
+ hub.rear=true
+ assert.equal(pendingFans(ledBuild).length,1)
+ hub.rearWired=true
+ assert.equal(pendingFans(ledBuild).length,0)
  const fixture={R:200,L:-200,U:210,B:-210,Z:103}
  for(const [axis,face] of ['front','top','side'].entries()){
   const {points}=fasteners({pos:[0,0,0],size:140,axis,face},fixture)

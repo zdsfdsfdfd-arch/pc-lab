@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {extraCaseFan,fanHarness,dispose} from './model'
-import {fanSpec,connected,fanPort} from './fanParts'
+import {fanSpec,connected,liveHub,lightType} from './fanParts'
+import {fanPort,viaHub,hubTarget} from './headers'
 import {parts} from './parts'
 
 const wall={
@@ -96,23 +97,43 @@ export function caseRack(groups,o,p,config={}){
    label:name+' '+order+(radiator?' · СЖО':'')+' · '+s.size+' мм',
    defaults:{installed:stock,exhaust,rpm:radiator?1400:1100}})
  }
- let harness,wireKey
+ let harness,wireKey,hub=null
+ const headers=o.headers
+ const accessories=[]
+ for(const [id,name,item] of [['$case','Корпус',p.case],['$cooler','Охлаждение CPU',p.cooler]]){
+  const light=lightType(item)
+  if(light)accessories.push({id,light,name,led:null})
+ }
+ const rear=sites.find(s=>s.id==='rear1')
+ const stockRear=()=>rear?.installed&&!rear.product&&!rear.radiator
+ const used=(kind,except)=>new Set([
+  ...(kind==='fan'&&stockRear()&&!hub?.rear?[1]:[]),
+  ...(hub&&hub!==except?[kind==='fan'?hub.port:kind==='argb'?hub.led:null]:[]),
+  ...(kind==='fan'&&hub?.rear?[101]:[]),
+  ...accessories.filter(a=>a!==except&&a.light===kind).map(a=>a.led),
+  ...sites.filter(s=>s!==except&&(kind==='fan'||s.light===kind)).map(s=>kind==='fan'?s.port:s.led)
+ ].filter(Boolean))
+ function options(s,kind='fan'){
+  if(!p.board)return []
+  const occupied=used(kind,s)
+  const board=kind==='fan'?headers.fans:headers[kind]
+  const ids=board.map((_,i)=>i+1)
+  if(s!==hub&&hub&&liveHub(hub)&&(kind==='fan'||kind==='argb'&&hub.led))
+   ids.push(101,102,103,104,105,106)
+  return ids.filter(n=>!occupied.has(n))
+ }
  function refreshWires(){
-  const key=sites.map(s=>s.product+'-'+s.port+'-'+s.bolts).join('|')
+  const key=JSON.stringify([hub,accessories,sites.map(s=>[s.product,s.port,s.bolts,s.led,!!s.installed])])
   if(wireKey===key)return
   wireKey=key
   if(harness)dispose(harness)
   harness=null
-  if(!sites.some(s=>s.product))return
-  harness=fanHarness(o,sites.filter(s=>s.product))
+  if(stockRear())rear.powered=!hub?.rear||!!hub.rearWired&&liveHub(hub)
+  if(groups.sysfan)groups.sysfan.visible=!!stockRear()&&!hub?.rear
+  if(!hub&&!accessories.some(a=>a.led)&&!sites.some(s=>s.product))return
+  harness=fanHarness(o,sites.filter(s=>s.product),hub,accessories)
   harness.userData.fanWires=true
   root.add(harness)
- }
- function nextPort(s){
-  const used=sites.filter(v=>v!==s).map(v=>v.port)
-  let n=s.id==='rear1'?1:2
-  while(used.includes(n))n++
-  return n
  }
  function apply(s,setting={},init=false){
   const {defaults:d}=s
@@ -129,14 +150,20 @@ export function caseRack(groups,o,p,config={}){
   s.size=product?spec.size:s.nominal
   s.max=product?spec.max:s.limit
   s.bolts=product?(setting.bolts||0)&15:0
-  s.port=product&&s.bolts===15&&Number.isInteger(setting.port)&&setting.port>0&&setting.port<=13&&
-   (setting.port!==1||s.id==='rear1')&&!sites.some(v=>v!==s&&v.port===setting.port)?setting.port:null
   s.installed=s.radiator||!!product||(s.stock&&!!(setting.installed??d.installed))
-  s.powered=s.installed&&(!product||connected(s))
+  s.light=product?spec.light:null
+  s.port=product&&s.bolts===15&&options(s).includes(setting.port)?setting.port:null
+  s.led=s.light&&s.port&&options(s,s.light).includes(setting.led)?setting.led:null
+  s.dark=!!s.light&&!s.led&&!!setting.dark
+  s.powered=s.installed&&(!product||connected(s,hub))
+  const lit=!!(s.powered&&s.led)
+  if(product&&s.unit&&s.lit!==lit){dispose(s.unit);s.unit=null}
+  s.lit=lit
   s.exhaust=!!(setting.exhaust??d.exhaust)
   s.rpm=clamp(Number.isFinite(setting.rpm)?Math.round(setting.rpm):d.rpm,0,s.max)
+  if(viaHub(s.port)&&s.pin===3)s.rpm=s.max
   if(!s.unit&&s.installed){
-   const unit=s.unit=extraCaseFan(s.size,a?.white??o.plan.white,a)
+   const unit=s.unit=extraCaseFan(s.size,a?.white??o.plan.white,a,lit)
    unit.userData.extraVent=true
    unit.position.set(...s.pos)
    if(s.originalPose)unit.quaternion.copy(s.originalPose.rotation)
@@ -153,15 +180,59 @@ export function caseRack(groups,o,p,config={}){
     s.unit.rotateY(Math.PI)
    }
   }
-  if(groups.sysfan&&s.id==='rear1')groups.sysfan.visible=s.installed&&!product
-  if(!init)refreshWires()
+  if(!init){
+   if(s===rear&&stockRear()&&!hub?.rear){
+    if(hub?.port===1)hub.rear=true
+    for(const other of sites)if(other.port===1)apply(other,{...other,port:null},true)
+   }
+   if(s===rear&&!stockRear()&&hub)hub.rear=hub.rearWired=false
+   if(viaHub(s.port)&&s.pin===4){
+    const duty=s.rpm/s.max
+    for(const other of sites)if(other!==s&&viaHub(other.port)&&other.pin===4)other.rpm=Math.round(other.max*duty)
+   }
+   refreshWires()
+  }
  }
- function reset(){for(const s of sites)apply(s)}
+ function setHub(next,init=false){
+  hub=next?{sata:!!p.psu&&!!next.sata,port:null,led:null,rear:!!next.rear&&!!stockRear(),rearWired:!!next.rearWired&&!!next.rear&&!!stockRear()}:null
+  if(hub){
+   if(options(hub).includes(next.port))hub.port=next.port
+   if(options(hub,'argb').includes(next.led))hub.led=next.led
+  }
+  if(!init){
+   for(const a of accessories)if(!options(a,a.light).includes(a.led))a.led=null
+   for(const s of sites)if(s.product)apply(s,{...s},true)
+   refreshWires()
+  }
+ }
+ function setLight(a,n){
+  a.led=options(a,a.light).includes(n)?n:null
+  refreshWires()
+ }
+ function reset(){
+  for(const a of accessories)a.led=null
+  hub=null
+  for(const s of sites)apply(s,{},true)
+  refreshWires()
+ }
  function settings(){
-  return Object.fromEntries(sites.filter(s=>s.product||['installed','exhaust','rpm'].some(k=>s[k]!==s.defaults[k]))
-   .map(({id,installed,exhaust,rpm,product,port,bolts})=>[id,{installed,exhaust,rpm,...(product?{product,port,bolts}:{})}]))
+  const slots=Object.fromEntries(sites.filter(s=>s.product||['installed','exhaust','rpm'].some(k=>s[k]!==s.defaults[k]))
+   .map(({id,installed,exhaust,rpm,product,port,bolts,led,dark,light})=>[id,{installed,exhaust,rpm,...(product?{product,port,bolts,...(light?{led,dark}:{})}:{})}]))
+  for(const a of accessories)if(a.led)slots[a.id]={led:a.led}
+  if(hub)slots.$hub={...hub}
+  return slots
  }
- for(const s of sites)apply(s,config?.[s.id],true)
+ // Restore reservations before validating wires. A saved port is never
+ // silently moved to a different physical header.
+ if(rear)apply(rear,config?.rear1,true)
+ if(config?.$hub)setHub(config.$hub,true)
+ for(const a of accessories){
+  const n=config?.[a.id]?.led
+  if(options(a,a.light).includes(n))a.led=n
+ }
+ for(const s of sites)if(s!==rear)apply(s,config?.[s.id],true)
  refreshWires()
- return {sites,apply,settings,reset,nextPort,hasBoard:!!groups.board,port:n=>fanPort(o,n)}
+ return {sites,apply,settings,reset,accessories,setLight,headers,options,used,hasBoard:!!p.board,hasPSU:!!p.psu,
+  get hub(){return hub},setHub,stockRear,port:(n,kind)=>fanPort(o,n,kind),
+  sata:()=>hubTarget(o,'sata'),nextPort:(s,kind)=>options(s,kind)[0]}
 }

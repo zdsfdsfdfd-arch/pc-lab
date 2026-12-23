@@ -30,7 +30,7 @@ function test(t,photo,index){
  const o=coords(p.case,p.board,p.gpu,p.cooler,p.disk,p.fan,null,p)
  o.installed=true
  let items=keys.filter(k=>p[k]&&k!=='paste'),g={}
- if(p.cooler.aio)items.push('radiator','hoses','pump')
+ if(p.cooler.aio)items.push('radiator','hoses',...(o.headers.pump?['pump']:[]))
  items.push('cpufan','atx','eps')
  if(p.disk)items.push('sata','satapwr')
  items.push('panel',...['audio','usb','usb2','typec'].filter(k=>o.plan.switches.includes(k)))

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {lead,psuPort,contact} from './wiring'
-import {fanPort,fasteners} from './fanParts'
+import {fasteners} from './fanParts'
+import {fanPort,hubCenter,hubTarget,placeHeaders,viaHub} from './headers'
 import {punch,rearLayout,rearHoles} from './rear'
 import {socketMount,coolerMounts} from './mounts'
 import {liquidDesign,seats,pipeEnd} from './liquid'
@@ -136,8 +137,7 @@ function fan(p,x,y,z,size,mode,white=false,rot=0,rx=0){
  bodyKit.rotor(g,0,0,0,size,{w:white,mode,num:9})
  return g
 }
-export function extraCaseFan(size,white,a){
- const rgb=!!a?.rgb||/RGB|halo/i.test(a?.name)
+export function extraCaseFan(size,white,a,rgb=false){
  const num=/arctic.*p1[24]\b/i.test(a?.name)?5:/thermalright|toughfan/i.test(a?.name)?7:9
  const unit=bodyKit.rotor(new T.Group(),0,0,0,size,{w:white,mode:rgb?0:-1,num,brand:a?.brand,rim:rgb})
  unit.removeFromParent()
@@ -148,7 +148,7 @@ export function extraCaseFan(size,white,a){
  }
  return batch(unit)
 }
-export function fanHarness(o,sites){
+export function fanHarness(o,sites,hub,accessories=[]){
  const g=group(null),screws=group(null)
  for(const s of sites){
   const {points,face}=fasteners(s,o)
@@ -158,33 +158,50 @@ export function fanHarness(o,sites){
    bolt.position.set(...q);screws.add(bolt)
   })
  }
+ const [hx,hy,hz]=hubCenter(o)
+ if(hub){
+  box(g,0x222631,hx,hy,hz,101,43,8,2)
+  label(g,'SC790',hx+8,hy,hz+4.4,25,5)
+  for(const kind of ['fan','argb'])for(let n=101;n<=106;n++){
+   const [x,y,z]=fanPort(o,n,kind).point
+   port(g,x,y,12,6,4,z-3,kind==='fan'?'sysfan':'argb')
+  }
+  const [x,y,z]=hubTarget(o,'sata').point
+  box(g,black,x,y,z-5,23,7,7,1)
+  box(g,gold,x,y,z-1.2,18,2,1)
+  if(hub.sata&&o.hasPSU){
+   box(g,metal,x,y,z+3,24,7,9,1)
+   const [a,b,c]=o.psu
+   wire(g,0x252a34,[[x,y,z+5],[x-4,y-2,z+14],[x-23,y-17,z+13],[x-28,b,z+10],[a,b,c]],2)
+  }
+ }
  if(o.hasBoard){
-  const used=new Set(sites.map(s=>s.port))
-  const hub=sites.length>2||sites.some(s=>s.port>=4)
-  if(hub){
-   const [x,y,z]=fanPort(o,4).point
-   box(g,0x1d2532,x-42,y+8,z-12,108,35,12,2)
-   label(g,'SYS_FAN4',x-42,y+8,z-5.8,24,4)
-  }
-  for(let n=2;n<=(hub?13:3);n++){
-   const {point:[x,y,z],name}=fanPort(o,n)
-   port(g,x,y,14,6,4,z-4,'sysfan')
-   if(n<4)label(g,name,x,y-5.4,z-7,19,3)
-   else if(!used.has(n))label(g,String(n-3),x-8.5,y,z-5.8,2.9,4)
-  }
+  const leads=[]
   for(const s of sites){
    if(!s.port)continue
-   const [x,y,z]=fanPort(o,s.port).point
-   box(g,0x3d4147,x,y,z+4,s.pin===3?10:13,6,10,1)
    const q=s.pos.slice(),b=(s.axis+1)%3,c=(s.axis+2)%3
    q[b]+=s.size*.42;q[c]-=s.size*.42
    if(s.axis===1){q[2]=s.pos[2]-s.size*.42;q[0]=s.pos[0]+s.size*.42}
-   const behind=Math.max(-o.Z+6,o.back-11-s.port*1.3)
-   const edge=s.port===1?o.left-6:x
-   const lift=s.port===1?y+9:s.port>3?o.top-o.bh-5:o.top+5+s.port*2
-   const bend=[edge,lift,behind]
-   const run=[...q];run[2]=behind
-   const path=[[x,y,z+8],[x,y,z+15],[edge,lift,z+15],bend,[run[0],lift,behind],run,q]
+   leads.push([s.port,'fan',q])
+   if(s.led){const v=q.slice();v[b]-=5;leads.push([s.led,s.light,v])}
+  }
+  for(const a of accessories)if(a.led){
+   const start=a.id==='$case'?[o.R-22,o.U-38,-o.Z+22]:[o.cx+15,o.cy+23,o.back+31]
+   leads.push([a.led,a.light,start])
+  }
+  if(hub?.port)leads.push([hub.port,'fan',[hx+47,hy+5,hz+5]])
+  if(hub?.led)leads.push([hub.led,'argb',[hx+47,hy-5,hz+5]])
+  if(hub?.rearWired)leads.push([101,'fan',[o.fan[0]+7,o.fan[1]-48,o.fan[2]-38]])
+  for(const [index,[n,kind,q]] of leads.entries()){
+   const [x,y,z]=fanPort(o,n,kind).point
+   const lighting=kind!=='fan'
+   box(g,lighting?0x423645:0x3d4147,x,y,z+4,12,6,10,1)
+   const behind=Math.max(-o.Z+4,o.back-9-(index%5)*2.4)
+   const edge=x<o.left+o.bw*.25?o.left-6:x>o.left+o.bw*.75?o.left+o.bw+5:x
+   const lift=y>o.top-o.bh*.34?o.top+6+index%4*3:y<o.top-o.bh*.67?o.top-o.bh-5-index%4*3:y
+   const run=[q[0],q[1],behind]
+   const path=viaHub(n)?[[x,y,z+8],[x,y+(lighting?-11:11),z+14],[x,y+(lighting?-16:16),behind],run,q]:
+    [[x,y,z+8],[x,y,z+15],[edge,lift,z+16],[edge,lift,behind],[run[0],lift,behind],run,q]
    // Route along the tray with short bends, avoiding overshoot into the fan.
    const route=new T.CurvePath()
    const v=path.map(t=>new T.Vector3(...t))
@@ -197,7 +214,7 @@ export function fanHarness(o,sites){
    }
    route.add(new T.LineCurve3(start,v.at(-1)))
    const tube=new T.TubeGeometry(route,128,1.32,7,false).toNonIndexed()
-   tube.userData.temp=true;mesh(g,tube,0x222935,0,0,0)
+   tube.userData.temp=true;mesh(g,tube,lighting?0x43394f:0x222935,0,0,0)
   }
  }
  batch(g)
@@ -297,6 +314,7 @@ export function coords(c,b,gpu,h,disk,extraFan,fixed,parts={}){
   const kit=liquidDesign(h)
   o.radiator=h.front?[R-kit.depth-11,Math.max(0,U-23-kit.length/2),0]:[0,U-kit.depth-(compact?3:5),compact?0:Z-kit.fan/2-4.5]
  }
+ placeHeaders(o,b)
  o.rear=rearLayout(o,card)
  return o
 }
@@ -662,14 +680,15 @@ function pcb(white){
  },{transparent:false,depthWrite:true,side:T.FrontSide})
 }
 function port(p,x,y,w,h,n,z,slot){
- const vertical=h>w,power=slot==='atx'||slot==='eps',fan=slot.endsWith('fan')||slot==='pump'
+ const vertical=h>w,power=slot==='atx'||slot==='eps',led=slot==='argb'||slot==='rgb',fan=led||slot.endsWith('fan')||slot==='pump'
  const dim=vertical?h:w,height=power?10:slot==='usb'?7:3
  const plastic=slot==='usb'?0x273a53:0x23282e
  box(p,plastic,x,y,z-4+height/2,w,h,height,.62)
  const top=z-4+height
- if(fan)box(p,plastic,x,y+2,top+2,w-3,1,5,.35)
+ if(fan&&!led)box(p,plastic,x,y+2,top+2,w-3,1,5,.35)
  if(power)box(p,grey,x+(vertical?w/2:0),y+(vertical?0:h/2),top-3,vertical?2:6,vertical?6:2,3)
  for(let i=0;i<n;i++)for(let j=0;j<(fan?1:2);j++){
+  if(slot==='argb'&&i===2)continue
   const pitch=(dim-1)/n,u=(i-(n-1)/2)*pitch,v=fan?0:(j-.5)*(power?4.6:3.1)
   const X=x+(vertical?v:u),Y=y+(vertical?u:v)
   if(power){
@@ -769,7 +788,7 @@ function board(g,b,o,loose=false){
   box(p,grey,px-31,-t,13,3,5,1)
   box(p,al,px+55,-t,10,10,10,12,1)
  }
- for(const [tag,slot,ww,hh,n] of [['USB 2','usb2',18,8,5],['HD_AUDIO','audio',18,8,5],['USB 3','usb',29,10,10],['TYPE-E','typec',18,8,0],[b.panel||'JFP1','panel',21,8,5],['SYS_FAN','sysfan',14,6,4],['PUMP','pump',14,6,4],['CPU_FAN','cpufan',14,6,4],['','eps',21,11,4],['','atx',12,52,12]]){
+ for(const [tag,slot,ww,hh,n] of [['USB 2','usb2',18,8,5],['HD_AUDIO','audio',18,8,5],['USB 3','usb',29,10,10],['TYPE-E','typec',18,8,0],[b.panel||'JFP1','panel',21,8,5],['','eps',21,11,4],['','atx',12,52,12]]){
   const [a,z]=o[slot],x=a-o.left,y=z-o.top
   if(n)port(p,x,y,ww,hh,n,6,slot)
   else{
@@ -778,6 +797,11 @@ function board(g,b,o,loose=false){
    box(p,grey,x,y,11,12,1,1,.4)
   }
   if(tag)label(p,tag,x,y+(y>-25?-10:9),1.35,Math.min(tag.length*3.22,26),4.6,ink)
+ }
+ for(const h of o.headers.list){
+  const [a,z]=h.point,x=a-o.left,y=z-o.top
+  port(p,x,y,12,6,4,6,['argb','rgb'].includes(h.kind)?h.kind:'sysfan')
+  label(p,h.name,x,y+(y>-25?-7:7),1.39,Math.min(h.name.length*2.1,21),3,ink)
  }
  const post=m2x-ml+2.75
  label(p,'M.2',post-14,-m2y,1.35,14,5,ink)
@@ -1189,6 +1213,7 @@ function cables(p,key,o){
   }
   return
  }
+ if(key==='pump'&&!o.headers.pump)return
  if(key==='pump'||key==='cpufan'||key==='sysfan'){
   box(p,metal,x,y,z+4,12,6,10,1)
   const [fx,fy,fz]=o.fan,[rx,ry,rz]=o.radiator,[cx,cy,cz]=o.cooler
@@ -1199,13 +1224,28 @@ function cables(p,key,o){
    const fan=liquidDesign(o.h).fan
    const anchor=o.h.front?[rx-17,ry+o.h.mm/2-9,rz-fan/2+1]:[rx-13,ry-17,rz-fan/2+1]
    const [u,v,w]=anchor
-   const steps=o.compact?[[x+9,55,z+12],[x+19,57,w+6],[u,58,w]]:
+   const steps=o.compact?[[x+7,o.top+1.7,z+14],[x+12,o.top+1.8,z+4],[x+15,o.top+1.8,w+15],[u,o.top-2,w]]:
     o.h.front?[[x+8,o.U-12,z+9],[u-29,o.U-12,w-8],[u-10,v+8,w-8]]:
     [[x+5,y+8,z+21],[x+6,Math.min(o.U-6,y+9),w-6],[u,Math.min(o.U-6,y+9),w-6],[u,v,w-6]]
    wire(p,black,[[x,y,z+7],[x,y,z+13],...steps,anchor],1.65)
    return
   }
-  const middle=key==='sysfan'?[x-10,y+24,z+19]:key==='pump'?[x-20,y-10,z+29]:
+  if(key==='sysfan'){
+   // Stay in the space above the top edge, around the DIMMs and the
+   // cooler rather than crossing diagonally over the CPU socket.
+   const rise=Math.min(o.U-6,o.top+6)
+   const rear=o.left+3
+   const over=x>o.left+o.bw*.45
+   const turns=over?[[x,rise,z+9],[rear,rise,z+9]]:[[rear,y+4,z+9]]
+   wire(p,black,[[x,y,z+7],[x,y,z+10],...turns,[rear,tip[1]+8,z+13],tip],1.65)
+   return
+  }
+  if(key==='pump'&&x>=o.left+o.dimm[0]-5){
+   const edge=o.top+3
+   wire(p,black,[[x,y,z+7],[x,y,z+12],[x,edge,z+14],[o.cx+40,edge,z+14],[o.cx+28,edge-14,z+22],tip],1.65)
+   return
+  }
+  const middle=key==='pump'?[x-20,y-10,z+29]:
    [x-6,y+8,z+30]
   wire(p,black,[[x,y,z+7],[x,y,z+15],middle,[tip[0]-4,tip[1]+5,tip[2]-3],tip],1.65)
   return
@@ -1379,6 +1419,12 @@ export function toolModel(k,p,o){
  }else if(k==='driver'){
   for(let [r,start,length,col] of [[1.4,0,7,metal],[2,7,43,silver],[5.8,50,10,cyan],[8,60,43,dark],[8.5,99,6,cyan],[7,105,4,metal]])circ(t,col,0,0,start+length/2,r,length)
   for(let n=0;n<9;n++)box(t,0x354056,8*Math.cos(n*tau/9),8*Math.sin(n*tau/9),80,2.5,2.5,31,1).rotation.z=n*tau/9
+ }else if(k==='satapwr'){
+  box(t,0x252831,0,0,-3,35,9,16,1)
+  box(t,black,0,0,5,32,6,3,.6)
+  box(t,grey,-15,-1,7,1.3,4,3)
+  for(let i=-7;i<=7;i++)box(t,gold,i*1.85,1.2,7,.95,1.3,2.3)
+  for(let i=-2;i<=2;i++)wire(t,dark,[[i*5,0,-10],[i*4,0,-15],[i*3,-10,-20],[i*1.6,-19,-20]],1.15)
  }else if(k==='typec'){
   box(t,dark,0,0,-2,20,10,17,1.6)
   box(t,silver,0,0,7,16,6.5,6,.82)
@@ -1388,7 +1434,7 @@ export function toolModel(k,p,o){
   wire(t,dark,[[0,0,-10],[0,-3,-15],[0,-8,-18],[0,-19,-19]],3.45)
  }else{
   let num=({usb2:5,atx:12,eps:4,sata:4,satapwr:7,sysfan:4,audio:5,usb:10,cpufan:4,panel:2,gpupwr:6,video:5,mains:3})[k]||4
-  if(k==='sysfan'&&o?.fanPins===3)num=3
+  if(k==='sysfan'&&o?.fanPins===3&&o.fanLight!=='argb')num=3
   if(k.startsWith('gpupwr')){
    const pins=o.ports.find(t=>t.id===k)?.pins||8
    num=pins===16?6:pins/2
@@ -1402,6 +1448,7 @@ export function toolModel(k,p,o){
    box(t,silver,0,0,7,w-4,h-4,6,1);box(t,black,0,0,10,w-6,h-6,1)
    box(t,gold,0,0,11,w-7,1,1)
   }else for(let i=0;i<num;i++)for(let y of h<9||k==='mains'?[0]:[-2.3,2.3]){
+   if(k==='sysfan'&&o.fanLight==='argb'&&i===2)continue
    let x=(k==='mains'?6:4.25)*(i-(num-1)/2)
    if(y>0&&((k==='audio'&&i===3)||(k==='usb2'&&i===4)||(k==='usb'&&i===9)||(k==='atx'&&i===7))){
     box(t,0x394252,x,y,7,3.8,3.8,2,.45)

@@ -1,9 +1,11 @@
+import {freeScene} from './free'
 import * as T from 'three'
 import {inspect as audit} from './inspection'
 import {register} from './wiring'
 import {runAirflow} from './airflow'
 import {caseRack} from './fanRack'
-import {fasteners,fanPort} from './fanParts'
+import {fasteners,fanSpec,lightType} from './fanParts'
+import {extraCaseFan} from './model'
 import {fanEditor} from './fanEditor'
 import {roomKit} from './room'
 
@@ -283,9 +285,9 @@ export function scene(pick){
   const frame=t=>{angle+=Math.min(65,t-before)*.00068;before=t;draw();spin=requestAnimationFrame(frame)}
   spin=requestAnimationFrame(frame);return true
  }
- let stopFlow=null,airFrame=false,rack=null,editor=null
+ let free=null,stopFlow=null,airFrame=false,rack=null,editor=null
  function stopAir(){if(stopFlow){stopFlow();stopFlow=null}}
- function airflow(el,{partial,editFans,save,offer,total,resume}){
+ function airflow(el,{partial,editFans,save,offer,total,resume,changeHeaders}){
   stopAir();stopSpin()
   ports.leave()
   const old={angle,tilt,center,zoom,home}
@@ -323,21 +325,21 @@ export function scene(pick){
    draw()
   }
   function mountFan(slot,onSuccess,onError){
-   const bolt=slot.bolts!==15
+   const bolt=!slot.target
    if(!mounted){
     const vis=new Map([...Object.values(groups),shadow].filter(Boolean).map(g=>[g,g.visible]))
     mounted={angle,tilt,center,zoom,home,vis}
    }
    simulation?.work(true)
-   const port=rack.nextPort(slot),target=fanPort(o,port)
-   const fix=fasteners(slot,o)
-   const order=[0,1,2,3].filter(i=>slot.bolts&(1<<i))
+   const target=slot.target
+   const fix=bolt&&fasteners(slot,o)
+   const order=bolt?[0,1,2,3].filter(i=>slot.bolts&(1<<i)):[]
    const step=bolt?{part:'fanfix',kind:'screw',points:fix.points,face:fix.face}:
-    {part:'sysfan',kind:'drag',goal:'fanPort',cable:true,to:target.name,point:target.point,
+    {part:target.kind==='sata'?'satapwr':'sysfan',kind:'drag',goal:'fanPort',cable:true,to:target.name,point:target.point,
      hint:'Совмести направляющую разъёма с ключом на штекере.',
      zones:[{id:'fanPort',name:target.name,pos:target.point},
-      ...['cpufan','pump','eps'].map(id=>({id,pos:o[id],name:id.toUpperCase(),why:'Эта колодка для другой цепи. Нужен '+target.name+'.'}))]}
-   for(const [g,on] of mounted.vis)g.visible=bolt?on:[groups.case,groups.board,groups.cpu,groups.ssd].includes(g)
+      ...o.headers.list.filter(t=>t!==target&&!slot.hub).map(t=>({id:t.name,pos:t.point,name:t.name,why:t.kind!==target.kind?'Другой тип разъёма. Нужен '+target.name+'.':'Выбран '+target.name+'. Смени разъём в списке, если хочешь подключить к другому.'}))]}
+   for(const [g,on] of mounted.vis)g.visible=bolt?on:slot.hub?g===groups.case:[groups.case,groups.board].includes(g)
    if(!bolt&&!mounted.shell){
     mounted.shell=new Map(groups.case.children.filter(g=>!g.userData.fanWires).map(g=>[g,g.visible]))
     groups.case.traverse(g=>{if(g.userData.fanScrews)mounted.shell.set(g,g.visible)})
@@ -345,13 +347,14 @@ export function scene(pick){
    }
    home=bolt?{a:fix.a,t:fix.t,center:V(...fix.center),span:slot.size+105,width:slot.size+74,tight:true}:
     {a:.08,t:.15,center:V(...target.point),span:157,width:211,tight:true}
-   if(mounted.phase!==step.kind){reset(true);mounted.phase=step.kind}
-   bench.setup({step,order,finished:[],hint:true,ok:false,title:bolt?'Винт':slot.pin+' pin',
-    fail:onError,success:i=>onSuccess(bolt?{bolts:slot.bolts|(1<<i)}:{port}),clear:()=>onError('')},p,{...o,fanPins:slot.pin})
+   const phase=target?.name||step.kind
+   if(mounted.phase!==phase){reset(true);mounted.phase=phase}
+   bench.setup({step,order,finished:[],hint:true,ok:false,title:bolt?'Винт':slot.title,
+    fail:onError,success:i=>onSuccess(bolt?{bolts:slot.bolts|(1<<i)}:{}),clear:()=>onError('')},p,{...o,fanPins:slot.pin,fanLight:target?.kind})
    draw()
   }
   editor=fanEditor(el.querySelector('#fanControls'),rack,pt=>project(V(...pt)),{
-   open:editFans,partial,draw,offer,total,resume,mountFan,stopMount,onOpen(){if(full)el.querySelector('.gpuSummary button[aria-pressed=true]').click()},
+   open:editFans,partial,draw,offer,total,resume,board:p.board,changeHeaders,mountFan,stopMount,onOpen(){if(full)el.querySelector('.gpuSummary button[aria-pressed=true]').click()},
    onEdit(slots,continuous,hardware){
     save(slots,continuous)
     if(hardware)return
@@ -394,6 +397,7 @@ export function scene(pick){
   endBoardGuide()
   stopAir()
   if(!opt.preservePanel&&!(ports.active()&&stage==='normal'&&opt.keep&&!opt.spread&&newP.case?.id===p.case?.id&&!opt.stage))ports.leave()
+  free=null;canvas.classList.remove('working')
   revision++;lastInspect=null;lastBuild=[newP,opt]
   stopSpin();studio=null
   p=newP;o=coords(p.case,p.board,p.gpu,p.cooler,p.disk,p.fan,opt.work?.step.layout,p)
@@ -416,7 +420,7 @@ export function scene(pick){
   // A cable that is reused from the mesh cache must still occupy its route.
   // Keep the order identical in practice and preview, regardless of insertion order.
   const rank=k=>['hoses','pump','cpufan','atx','eps','sata','satapwr','panel','audio','usb','usb2','typec','sysfan',...o.ports.map(t=>t.id)].indexOf(k)
-  const items=visible.filter(k=>!!p[k]||!keys.includes(k)).sort((a,b)=>rank(a)-rank(b))
+  const items=visible.filter(k=>(k!=='pump'||o.headers.pump)&&(!!p[k]||!keys.includes(k))).sort((a,b)=>rank(a)-rank(b))
   const routing=items.filter(k=>rank(k)>=0).join('/')
   const desk=stage==='desk'
   o.installed=!desk&&!spreadOn&&items.includes('case')
@@ -426,16 +430,21 @@ export function scene(pick){
   room.switchTo(desk,items)
   for(let k of items){
    let lit=stage==='normal'||opt.on,level=lit?mode:-1
+   if(stage==='normal'&&!spreadOn){
+    const source=k==='case'?'case':['cooler','radiator'].includes(k)?'cooler':null
+    if(source&&lightType(p[source])&&!opt.fanLayout?.slots?.['$'+source]?.led)level=-1
+   }
    let skin=scanOf(k.startsWith('ram')?p.ram:k==='radiator'?p.cooler:p[k])
-   let hash=[rank(k)>=0&&routing,desk,o.serviceMount,o.installed,o.hasBoard,o.hasGPU,o.hasPSU,o.W,o.H,o.D,skin?.stamp,k==='case'&&o.lighting3,k==='case'&&!!opt.openPanel,!!opt.work,k,k.startsWith('ram')?p.ram?.id:p[k]?.id,p.case?.id,p.board?.id,p.gpu?.id,p.cooler?.id,p.cooler?.front,p.fan?.id,p.disk?.id,p.psu?.id,p.ssd?.id,p.ram?.id,level,stage==='normal',spreadOn].join(':')
+   let hash=[p.board?.pinout&&JSON.stringify(p.board.pinout),rank(k)>=0&&routing,desk,o.serviceMount,o.installed,o.hasBoard,o.hasGPU,o.hasPSU,o.W,o.H,o.D,skin?.stamp,k==='case'&&o.lighting3,k==='case'&&!!opt.openPanel,!!opt.work,k,k.startsWith('ram')?p.ram?.id:p[k]?.id,p.case?.id,p.board?.id,p.gpu?.id,p.cooler?.id,p.cooler?.front,p.fan?.id,p.disk?.id,p.psu?.id,p.ssd?.id,p.ram?.id,level,stage==='normal',stage==='free',spreadOn].join(':')
    let g=old[k]
    o.traces=[]
    if(g?.userData.key===hash){
     for(const trace of g.userData.leads||[])register(o,trace)
-   }else{g=desk&&k==='paste'?toolModel('paste',p,o):make(k,k.startsWith('ram')?p.ram:p[k],o,level,(desk||spreadOn)&&k==='cooler'&&p.cooler?.aio?4:desk&&k==='case'?5:opt.work?3:stage!=='normal'||(k==='case'&&!!opt.openPanel),desk?'desk':'mounted');g.userData.key=hash;g.userData.leads=o.traces;s.add(g)}
+   }else{g=k.startsWith('extra_')?extraCaseFan(fanSpec(p[k]).size,p[k].white,p[k]):desk&&k==='paste'?toolModel('paste',p,o):make(k,k.startsWith('ram')?p.ram:p[k],o,level,(desk||spreadOn)&&k==='cooler'&&p.cooler?.aio?4:desk&&k==='case'?5:opt.work?3:stage!=='normal'||(k==='case'&&!!opt.openPanel),desk?'desk':'mounted');g.userData.key=hash;g.userData.leads=o.traces;s.add(g)}
    if(k==='case')o.strips=g.userData.strips
    // Let the metal panel occlude the interior. I/O plates must still be visible from behind.
    groups[k]=g;g.visible=true;g.rotation.set(0,0,0);g.scale.setScalar(1);g.position.set(...(o[k]&&(k==='radiator'||keys.includes(k)||k.startsWith('ram')||k==='paste')?o[k]:[0,0,0]))
+   if(k.startsWith('extra_'))g.position.set(...o.fan)
    if(desk)room.place(g,k,p[k],o)
    if(spreadOn){arrange(k,g);if(k==='cooler'&&p.cooler?.aio){g.rotation.set(.08,-.18,0);g.scale.multiplyScalar(.61);g.position.y-=26}}
   }
@@ -450,6 +459,7 @@ export function scene(pick){
    o.bundleCount=new Set(items.flatMap(k=>(groups[k].userData.leads||[]).map(t=>t.id))).size
    opt.onAudit?.(o)
   }
+  if(opt.free)free=freeScene({groups,canvas,cam,queue,...opt.free})
   bench.setup(opt.work,p,o)
   if(!opt.keep)reset(true)
   annotate()
@@ -473,9 +483,9 @@ export function scene(pick){
  }
  function magnify(r){zoom=clamp(zoom*r,stage==='desk'?.88:.52,ports.active()?10:3.8);queue()}
  canvas.oncontextmenu=e=>e.preventDefault()
- canvas.onpointerdown=e=>{if(bench.start(e)||bench.busy())return;stopSpin();document.querySelector('#spin')?.classList.remove('active');canvas.setPointerCapture(e.pointerId);if(!pointers.size){start=[e.clientX,e.clientY];drag=false;ports.press(e)}pointers.set(e.pointerId,[e.clientX,e.clientY]);canvas.classList.add('moving')}
+ canvas.onpointerdown=e=>{if(free?.start(e)||bench.start(e)||bench.busy())return;stopSpin();document.querySelector('#spin')?.classList.remove('active');canvas.setPointerCapture(e.pointerId);if(!pointers.size){start=[e.clientX,e.clientY];drag=false;ports.press(e)}pointers.set(e.pointerId,[e.clientX,e.clientY]);canvas.classList.add('moving')}
  canvas.onpointermove=e=>{
-  if(bench.move(e))return
+  if(free?.move(e)||bench.move(e))return
   if(!pointers.has(e.pointerId)){if(!pointers.size)ports.hover(e);return}
   let [x,y]=pointers.get(e.pointerId),dx=e.clientX-x,dy=e.clientY-y
   if(Math.hypot(e.clientX-start[0],e.clientY-start[1])>4||pointers.size>1){drag=true;ports.cancelPress()}
@@ -484,9 +494,9 @@ export function scene(pick){
   else{angle-=dx*.009;tilt=clamp(tilt+dy*.009,-1.48,1.48)}
   pointers.set(e.pointerId,[e.clientX,e.clientY]);queue()
  }
- canvas.onlostpointercapture=canvas.onpointercancel=e=>{ports.cancelPress();bench.cancel(e);pointers.delete(e.pointerId);if(!pointers.size)canvas.classList.remove('moving')}
+ canvas.onlostpointercapture=canvas.onpointercancel=e=>{free?.end(e);ports.cancelPress();bench.cancel(e);pointers.delete(e.pointerId);if(!pointers.size)canvas.classList.remove('moving')}
  canvas.onpointerup=e=>{
-  if(bench.end(e))return
+  if(free?.end(e)||bench.end(e))return
   pointers.delete(e.pointerId);if(!pointers.size)canvas.classList.remove('moving')
   if(ports.release()||drag||e.button||airFrame)return
   if(guide){guide.hit(e);return}
@@ -503,11 +513,11 @@ export function scene(pick){
    if(id==='radiator'||id==='hoses'){pick('part','cooler');return}
   }
  }
- canvas.addEventListener('wheel',e=>{e.preventDefault();if(bench.turn(e.deltaY))return;magnify(Math.exp(-clamp(e.deltaY,-150,150)*.0017))},{passive:false})
+ canvas.addEventListener('wheel',e=>{e.preventDefault();if(free?.wheel(e)||bench.turn(e.deltaY))return;magnify(Math.exp(-clamp(e.deltaY,-150,150)*.0017))},{passive:false})
  canvas.onkeydown=e=>{let k=e.key;if(!['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','+','-','Home'].includes(k))return;e.preventDefault()
   if(k==='Home')reset();else if(k==='+'||k==='-')magnify(k==='+'?1.22:.82);else{angle+=k==='ArrowLeft'?-.19:k==='ArrowRight'?.19:0;tilt=clamp(tilt+(k==='ArrowUp'?.14:k==='ArrowDown'?-.14:0),-1.48,1.48);draw()}}
  new ResizeObserver(size).observe(node);size()
- return {build,reset,airflow,stopAir,selectPalette,magnify,inspect,rotate,inspectIO,inspectBoard,portLabels:ports.toggleLabels,refreshScans,refreshFans:()=>editor?.prices(),coords:()=>o,grab:e=>bench.start(e,true),webgl:true}
+ return {build,free:()=>free,reset,airflow,stopAir,selectPalette,magnify,inspect,rotate,inspectIO,inspectBoard,portLabels:ports.toggleLabels,refreshScans,refreshFans:()=>editor?.prices(),coords:()=>o,grab:e=>bench.start(e,true),webgl:true}
 }
 function fallback(pick){
  return {inspect(){},rotate(){},build(p,opt){$('#no3d .flat').innerHTML=keys.map(k=>p[k]&&(!opt.visible||opt.visible.includes(k))?miniature(p[k],true):'').join('')

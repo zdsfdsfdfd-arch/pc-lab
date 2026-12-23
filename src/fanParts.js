@@ -1,5 +1,10 @@
 import {parts,catalog} from './parts'
+import {hubId,viaHub} from './headers'
+export {fanPort} from './headers'
+export const hubProduct=parts[hubId]={id:hubId,type:'hub',name:'DeepCool SC790',price:1590,estimate:true,
+ spec:'6 × PWM · 6 × ARGB 5 В · SATA Power',url:'https://global.deepcool.com/products/Accessories/accessories/SC790-2-in-1-PWMARGB-Hub/2022/6141.shtml'}
 
+export const lightType=a=>/A[ -]?RGB|addressable|D-RGB/i.test(a?.name)?'argb':/\bRGB\b/i.test(a?.name)?'rgb':null
 // Keep the product ID, never a snapshot of its price, in the saved build.
 export function fanSpec(a){
  if(a?.type!=='fan')return null
@@ -10,11 +15,19 @@ export function fanSpec(a){
  // Some fans include an optional Molex adapter alongside a board plug.
  if(!size||!pin||/sata/i.test(desc))return null
  const rpm=[...desc.matchAll(/(\d+)\s*об\/мин/g)].map(m=>Number(m[1]))
- return {size,pin,max:rpm.at(-1)||(size>=140?1600:2000),pack:Number(desc.match(/комплекте\s*-\s*(\d+)/)?.[1])||1}
+ const light=lightType(a)
+ return {size,pin,light,max:rpm.at(-1)||(size>=140?1600:2000),pack:Number(desc.match(/комплекте\s*-\s*(\d+)/)?.[1])||1}
 }
 export const fanOptions=()=>catalog.fan.filter(a=>a.price>0&&fanSpec(a))
-export const connected=s=>!!(s.product&&s.bolts===15&&s.port)
-export const pendingFans=b=>Object.values(b.fanLayout?.slots||{}).filter(s=>s?.installed&&s.product&&!connected(s))
+export const liveHub=h=>!!(h?.sata&&h?.port)
+export const connected=(s,h)=>!!(s.product&&s.bolts===15&&s.port&&(!viaHub(s.port)||liveHub(h)))
+export function pendingFans(b){
+ const slots=b.fanLayout?.slots||{},hub=slots.$hub
+ const pending=Object.values(slots).filter(s=>s?.installed&&s.product&&
+  (!connected(s,hub)||fanSpec(parts[s.product])?.light&&!s.dark&&(!s.led||viaHub(s.led)&&!hub?.led)))
+ if(hub&&(!liveHub(hub)||hub.rear&&!hub.rearWired))pending.push(hub)
+ return pending
+}
 export function fanBill(b){
  const orders=new Map()
  for(const [key,s] of Object.entries(b.fanLayout?.slots||{})){
@@ -25,6 +38,7 @@ export function fanBill(b){
   row.locations.push(key)
   row.quantity=Math.ceil(++row.count/row.pack)
  }
+ if(b.fanLayout?.slots?.$hub)orders.set(hubProduct,{a:hubProduct,count:1,quantity:1,pack:1,locations:['hub']})
  return [...orders.values()]
 }
 export function billIds(b){
@@ -45,12 +59,4 @@ export function fasteners(s,o){
   return q
  })
  return {face:face==='top'?'roof':face,points,center,a:axis===0?side*1.55:axis===2?Math.PI:0,t:axis===1?side*1.51:.02}
-}
-// SYS_FAN1 is used by the supplied rear fan. Two training headers sit on
-// the top edge. Additional fans use a powered training hub on the tray.
-export function fanPort(o,n){
- const {left,top,back,bw,tiny}=o
- if(n===1)return {name:'SYS_FAN1',point:o.sysfan}
- if(n<=3)return {name:'SYS_FAN'+n,point:[left+(tiny?59:73)+(n-2)*23,top-6,back+10]}
- return {name:'HUB '+(n-3)+' · SYS_FAN4',point:[left+bw-20-((n-4)%5)*21,top-o.bh+39+Math.floor((n-4)/5)*16,back+22]}
 }

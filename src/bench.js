@@ -13,7 +13,7 @@ export function frameFor(f,o){
   paste:[X,Y,Z,95,110,.05,.1],
   cool:[X,Y,Z,252,276,.14,.14],
   coolFix:[X,Y,Z,215,240,0,.08],
-  fanZoom:[L+115,T-45,Z,145,248,.04,.12],
+  fanZoom:[...o.cpufan,152,224,.04,.12],pumpZoom:[...o.pump,152,224,.04,.12],
   case:[0,-5,0,550,549,.16,.105],
   routing:[0,0,0,546,510,Math.PI,.018],
   drive:[o.disk[0],o.disk[1],o.disk[2],218,301,.2,.16],
@@ -26,7 +26,7 @@ export function frameFor(f,o){
   powerZoom:[L+107,T-68,Z,218,295,.035,.06],
   atxZoom:[L+179,T-92,Z,243,239,.02,.04],
   lowerZoom:[L+120,T-o.bh+(o.tiny?53:49),Z,142,279,.04,.035],
-  sysZoom:[L+83,T-143,Z,174,227,.068,.05],
+  sysZoom:[...o.sysfan,174,227,.068,.05],
   panelZoom:[L+o.bw-93,T-o.bh+(o.tiny?53:48),Z,157,231,.12,.04],
   gpuZoom:o.compact?[o.L+164,-28,-35,275,405,Math.PI,.084]:[L+146,slot-13,Z+60,289,393,.15,.135],
   gpuFix:o.compact?[o.L,48,-45,152,229,-1.53,.02]:[o.L,slot-8,9,138,232,-1.53,.02],
@@ -153,7 +153,7 @@ export function workbench({canvas,cam,ren,scene,project,draw,queue}){
     }
     b.xy=[x,y];place(b.el,x,y)
     b.el.style.setProperty('--turn',(done?360:rotation*360)+'deg')
-    b.el.className='bolt'+(step.part==='radfix'?' paired':'')+(done?' tight':'')+(active?' turning':'')+((next===b.i||state.hint&&!done&&next<0)?' suggest':'')
+    b.el.className='bolt'+(step.part==='radfix'?' paired':'')+(done?' tight':'')+(active?' turning':'')+(!state.hideGuide&&(next===b.i||state.hint&&!done&&next<0)?' suggest':'')
     b.el.firstChild.textContent=done?'✓':passed?'½':b.i+1
     b.el.hidden=x<0||x>w||y<0||y>h
     if(active){
@@ -176,7 +176,7 @@ export function workbench({canvas,cam,ren,scene,project,draw,queue}){
   let guided=step.cable?!state.hideGuide:state.hint
   let pt=press||[anchor[0],anchor[1]-9]
   aim=project(vec(...step.point))
-  guide.hidden=!guided&&!input&&step.part!=='case'
+  guide.hidden=!!state.hideGuide||!guided&&!input&&step.part!=='case'
   if(!guide.hidden){
    let near=input?.good;guide.className='aim'+(near?' match':'')+(input&&!near&&!guided?' tracking':'')
    let [x,y]=guided||near||!input?aim:pt

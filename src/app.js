@@ -1,3 +1,4 @@
+import {boardHeaders,headerSummary} from './headers'
 import {socketMount} from './mounts'
 import {diagnostic} from './inspection'
 import {thermalPanel} from './thermal'
@@ -47,11 +48,12 @@ let lesson=null,progress=disk.progress||{},chosen='',spread=false,labels=false,p
 const sig=(x=build)=>x.ids.join('|')+(x.front?'|front':'')
 let restore=valid(disk.restore)?disk.restore:null
 // Older saves recorded a completed run on the configuration itself.
+let advance=disk.advance!==false,quiet=disk.quiet===true,advanceTimer,sandboxMode=false
 let manualCompleted=disk.manualCompleted===true||[build,restore,...saved].some(x=>
  x?.assembled===true&&x.ids.slice(0,8).every(Boolean)&&!x.omitted?.length&&(!x.mountedSet||x.mountedSet===sig(x)))
-const persist=()=>{try{localStorage.setItem(key,JSON.stringify({current:build,restore,saved,progress,custom,onlyMatches,manualCompleted}));persisted=true}catch{persisted=false}}
+const persist=()=>{try{localStorage.setItem(key,JSON.stringify({current:build,restore,saved,progress,custom,onlyMatches,manualCompleted,advance,quiet}));persisted=true}catch{persisted=false}}
 const copy=x=>JSON.parse(JSON.stringify(x))
-const data=()=>{let p=byKey(build.ids);if(p.cooler?.aio)p.cooler={...p.cooler,front:!!build.front};return p},missing=()=>keys.slice(0,8).filter((k,i)=>!build.ids[i]),errors=()=>check(data())
+const data=()=>{let p=byKey(build.ids);if(p.board&&build.pinout)p.board={...p.board,pinout:build.pinout};if(p.cooler?.aio)p.cooler={...p.cooler,front:!!build.front};return p},missing=()=>keys.slice(0,8).filter((k,i)=>!build.ids[i]),errors=()=>check(data())
 function toast(text){clearTimeout(toastTimer);$('#toast').textContent=text;$('#toast').classList.add('show');toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),3000)}
 function endAir(){
  if(!modal.classList.contains('airReport'))return
@@ -69,12 +71,12 @@ function dialog(title,content){
 }
 function note(t){return '<p class="small">'+t+'</p>'}
 function bootReady(){
- return manualCompleted&&!session&&!chosen&&!missing().length&&!physicalProblem(data())&&!pendingFans(build).length
+ return manualCompleted&&!sandboxMode&&!session&&!chosen&&!missing().length&&!physicalProblem(data())&&!pendingFans(build).length
 }
 function updateStart(){
  const btn=$('#boot'),ready=bootReady()
  const hint=ready?(build.assembled?'Пробный запуск':'Пробный запуск без повторной сборки')
-  :session?'Заверши тренировку или вернись в мастерскую'
+  :sandboxMode?'Вернись в мастерскую для запуска ПК':session?'Заверши тренировку или вернись в мастерскую'
   :chosen?'Вернись из каталога в мастерскую'
   :missing().length?'Выбери все восемь основных деталей'
   :pendingFans(build).length?'Заверши монтаж вентиляторов'
@@ -119,9 +121,9 @@ function panel(){
  let rows=keys.map(k=>{
   if(k==='fan'&&p.case&&app.webgl){
    const orders=fanBill(build),ids=billIds(build).slice(10).filter(Boolean)
-   const n=orders.reduce((sum,r)=>sum+r.count,0)+Number(!!ids.length&&!!billIds(build)[10])
-   const text=n?n+' шт. · '+(pendingFans(build).length?'Завершить монтаж':orders[0]?.a.name||p.fan?.name):'Выбрать из каталога'
-   return act('fanLab','<span class="thumb-empty">'+icon('Fan')+'</span><div><p>Вентиляторы корпуса</p><strong>'+esc(text)+'</strong></div><span class="cost">'+(n?totalPrice(ids):'')+'</span>'+icon('ChevronRight'),'part')
+   const n=orders.filter(r=>r.a.type!=='hub').reduce((sum,r)=>sum+r.count,0)+Number(!!ids.length&&!!billIds(build)[10])
+   const text=n?n+' шт. · '+(pendingFans(build).length?'Завершить монтаж':orders[0]?.a.name||p.fan?.name):build.fanLayout?.slots?.$hub?'DeepCool SC790 · хаб':'Выбрать из каталога'
+   return act('fanLab','<span class="thumb-empty">'+icon('Fan')+'</span><div><p>Вентиляторы корпуса</p><strong>'+esc(text)+'</strong></div><span class="cost">'+(ids.length?totalPrice(ids):'')+'</span>'+icon('ChevronRight'),'part')
   }
   let a=p[k],err=conf.some(e=>[e.a,e.b].includes(k))
   return act('choose:'+k,(a?thumb(a.id):'<span class="thumb-empty">'+icon(({case:'PcCase',board:'CircuitBoard',cpu:'Cpu',cooler:'Fan',ram:'MemoryStick',ssd:'HardDrive',gpu:'CircuitBoard',psu:'PlugZap',paste:'Syringe',fan:'Fan',disk:'HardDrive'})[k])+'</span>')+'<div><p>'+titles[k]+'</p><strong>'+(a?esc(a.name):k==='paste'?'Своя паста':'Выбрать')+'</strong></div><span class="cost">'+(a?(a.estimate?'≈ ':'')+rub(a.price):k==='paste'?'Добавить':'')+'</span>'+icon(err?'TriangleAlert':'ChevronRight'),'part'+(err?' bad':''),'title="'+esc(a?.full||titles[k])+'"')
@@ -132,7 +134,7 @@ function panel(){
  const hard=conf.filter(e=>!e.uncertain).length
  const status=hard?'Конфликтов в сборке · '+hard:conf.length?'Проверь размеры':p.cooler?.aio&&p.case?'СЖО '+p.cooler.mm+' мм · '+(p.cooler.front?'спереди':'сверху'):count>1?'Проверка совместимости':'Подбор по совместимости'
  const badge=act('fitReport',icon(conf.length?'TriangleAlert':'Check')+'<span>'+status+'</span>'+icon('ChevronRight'),'fitReport '+(conf.length?'needsCheck':''))
- side.innerHTML=top+badge+'<div class="partlist">'+rows+'</div>'+footer
+ side.innerHTML=top+badge+'<div class="partlist">'+rows+'</div>'+(app.webgl&&build.ids.some(Boolean)?act('sandbox',icon('Box')+'Свободная сборка'+icon('ChevronRight'),'freeEntry'):'')+footer
  side.classList.add('overviewPanel')
 }
 const visibleName=k=>k==='paste'?'Термопаста':titles[k]
@@ -262,12 +264,18 @@ function show(opt={}){
 function change(x,{animate,reset=false,autoscroll=true,inspect=false}={}){
  undo.push(copy(build));if(undo.length>36)undo.shift()
  const altered=build.ids.join('|')!==x.ids.join('|')||!!build.front!==!!x.front
+ if(!reset&&x.ids[1]!==build.ids[1])delete x.pinout
  if(x.fanLayout&&x.fanLayout.caseId!==x.ids[0])delete x.fanLayout
  if(!reset&&x.fanLayout?.slots){
   x.fanLayout=copy(x.fanLayout)
+  if(x.ids[1]!==build.ids[1])delete x.fanLayout.slots.$case
+  if(x.ids[1]!==build.ids[1]||x.ids[3]!==build.ids[3])delete x.fanLayout.slots.$cooler
   if(x.ids[keys.indexOf('fan')]!==build.ids[keys.indexOf('fan')])delete x.fanLayout.slots.rear1
   for(const [key,slot] of Object.entries(x.fanLayout.slots)){
-   if(x.ids[1]!==build.ids[1]&&slot.product)slot.port=null
+   if(x.ids[1]!==build.ids[1]){
+    if(slot.product||key==='$hub'){slot.port=null;slot.led=null}
+   }
+   if(key==='$hub'&&x.ids[7]!==build.ids[7])slot.sata=false
    const h=parts[x.ids[3]]
    if(h?.aio&&key.startsWith(x.front?'front':'top')){
     if(slot.product)toast('Место занято радиатором. Вентилятор убран из сметы.')
@@ -275,7 +283,7 @@ function change(x,{animate,reset=false,autoscroll=true,inspect=false}={}){
    }
   }
  }
- if(altered&&!reset){x.assembled=false;delete x.mountedSet;delete x.omitted;delete x.applied}
+ if(altered&&!reset){delete x.free;x.assembled=false;delete x.mountedSet;delete x.omitted;delete x.applied}
  build=x
  if(reset||altered){desk=!x.assembled;spread=false;labels=false;openPanel=false;lastChoice=''}
  if(inspect){desk=spread=false;openPanel=true}
@@ -441,7 +449,9 @@ function pickModel(a,focus=false){
  const render=g=>{
   if(v!==assetVersion||!chosen||!inspecting)return
   app.inspect(a,p,build.mode,g)
-  hud.innerHTML='<div class="learnhud">'+(g?icon('Rotate3d')+(g.userData.source?'3D-модель изделия':'Файл GLB'):badge(a))+' · '+(a.aio?'Жидкостное охлаждение':titles[a.type])+'</div><h1 class="previewTitle">'+esc(a.name)+'</h1><div class="pspec">'+esc(a.spec)+'</div>'+info+'<div id="productPhoto">'+photoPanel(a)+'</div>'
+  const spec=a.type==='board'?boardHeaders(a):null
+  const pinout=spec?'<div class="boardSpec">'+headerSummary(a)+' · '+(spec.src?'<a target="_blank" rel="noopener" href="'+esc(spec.src)+'">'+spec.status+' ↗</a>':spec.status)+'</div>':''
+  hud.innerHTML='<div class="learnhud">'+(g?icon('Rotate3d')+(g.userData.source?'3D-модель изделия':'Файл GLB'):badge(a))+' · '+(a.aio?'Жидкостное охлаждение':titles[a.type])+'</div><h1 class="previewTitle">'+esc(a.name)+'</h1><div class="pspec">'+esc(a.spec)+'</div>'+pinout+info+'<div id="productPhoto">'+photoPanel(a)+'</div>'
   toolbar.innerHTML='<div id="toolbar">'+act('spin',icon('RotateCw'),'','title="Автовращение" aria-label="Автовращение" id="spin"')+act('try',icon('PcCase')+'В корпусе','')+(!g&&['case','board'].includes(a.type)&&app.webgl?act('ioZoom',icon(a.type==='board'?'CircuitBoard':'Power')+'<span>Кнопки и порты</span>','','id="ioZoom" aria-label="Кнопки и порты" aria-pressed="false" title="Кнопки и порты"'):!g&&examples[a.type]&&(a.type!=='cooler'||a.aio)?act('ref:'+(a.type==='fan'&&a.white?'fan-white':examples[a.type]),icon('Boxes')+'Образец','','title="Посмотреть отдельный 3D-образец этого типа"'):act('gallery',icon('Boxes'),'','aria-label="Библиотека 3D" title="Библиотека 3D"'))+act('model',icon('Upload'),'','aria-label="Загрузить модель GLB" title="Загрузить собственную модель GLB"')+(g&&!g.userData.source?tool('forgetGLB','Trash2','Убрать модель GLB'):'')+'<span class="sep"></span>'+act(returnStep?'place:'+a.id:'set:'+a.id,icon('Check')+(returnStep?'Заменить':'На стол'),'active')+(!returnStep?act('place:'+a.id,icon('Wrench')+'<span>Монтаж</span>','','aria-label="Ручной монтаж" title="Ручной монтаж"'):'')+'</div>'
   tip.innerHTML='<span>'+icon('Mouse')+'Потяни, чтобы повернуть</span><b></b><span>'+(!g&&a.type==='case'?icon('Power')+(a.itxOnly?'Кнопка включает индикатор питания':/lancool (iii|3) rgb/i.test(a.name)?'C меняет цвет, M меняет режим':'Кнопка на корпусе меняет подсветку'):icon('ZoomIn')+'Колесо меняет масштаб')+'</span>'
  }
@@ -619,12 +629,26 @@ function airflowReport(report='',editFans=false,offer=null,resume=false){
   (partial?'<section id="thermal"><section id="fanControls"></section><p class="small">Добавь все восемь основных деталей, чтобы увидеть нагрев процессора и видеокарты.</p></section>':thermalPanel())+report+(!report?act('dismiss','Вернуться к деталям','secondary airDone'):'')+'</div>'
  modal.show();modal.scrollTop=0
  const total=()=>totalPrice(billIds(build))
- app.airflow($('#thermal'),{partial,editFans,offer,resume,total,save:(slots,continuous)=>{
+ function changeHeaders(pins){
+  undo.push(copy(build));if(undo.length>36)undo.shift()
+  if(pins)build.pinout=pins
+  else delete build.pinout
+  const slots=build.fanLayout?.slots||{}
+  delete slots.$case;delete slots.$cooler
+  for(const s of Object.values(slots))if(s.product||s===slots.$hub){s.port=null;s.led=null}
+  delete progress['hands:'+sig()]
+  persist();airflowReport('',true)
+ }
+ app.airflow($('#thermal'),{partial,editFans,offer,resume,total,changeHeaders,save:(slots,continuous)=>{
   const prev=build.fanLayout?.slots||{}
-  if(!continuous&&Object.keys({...prev,...slots}).some(id=>prev[id]?.product!==slots[id]?.product)){
+  if(!continuous&&(!!prev.$hub!==!!slots.$hub||Object.keys({...prev,...slots}).some(id=>prev[id]?.product!==slots[id]?.product))){
    undo.push(copy(build));if(undo.length>36)undo.shift()
   }
+  const lightChange=['$case','$cooler'].some(k=>prev[k]?.led!==slots[k]?.led)
   build.fanLayout={caseId:p.case.id,slots}
+  if(lightChange)queueMicrotask(()=>{
+   if(modal.open&&modal.classList.contains('airReport'))airflowReport(report,true)
+  })
   persist()
   if(continuous)return
   updateStart()
@@ -705,7 +729,7 @@ function boot(stats=null){
  let hard=entries.some(e=>!e.warn),noteList=uncertain(p),pending=noteList.length
  let title=hard?'Запуск остановлен':entries.length?'Запуск с предупреждениями':pending?'Явных конфликтов нет':'Пробный запуск прошёл'
  let manualStats=stats?note('Винтов затянуто — '+stats.screws+' · Кабелей подключено — '+stats.wires+' · Повторных попыток — '+stats.attempts):''
- if(stats?.unlocked)manualStats=note('Теперь можно сразу запускать другие сборки. Для повторной тренировки нажми «Сборка».')+manualStats
+ if(stats?.unlocked)manualStats=note('Теперь можно сразу запускать другие сборки. В разделе «Сборка» включён автопереход. Там же можно отключить подсказки.')+manualStats
  let panel='<div class="post '+(hard?'fail':entries.length?'care':'')+'"><div>'+icon(hard?'TriangleAlert':'Power')+' '+(hard?'ПИТАНИЕ НЕ ПОДАНО':'СИМУЛЯЦИЯ POST')+'</div><strong>'+title+'</strong><p>'+(hard?'Перед включением устрани причины отказа. Физически несовместимые детали показаны вместе только для тренировки.':'По проверенным параметрам можно продолжить. Реальный результат зависит в том числе от версии BIOS и точной модели платы.')+'</p></div>'
  panel+=manualStats+entries.map(({id,title,body,k,warn})=>'<section class="fault '+(warn?'care':'')+'"><b>'+id+'</b><strong>'+esc(title)+'</strong><p>'+esc(body)+'</p>'+(k.startsWith('@')?act('repair:'+k.slice(1),'Вернуться к шагу'+icon('ArrowRight'),'textlink'):act('repair:'+k,'Заменить · '+titles[k]+icon('ArrowRight'),'textlink'))+'</section>').join('')
  if(!entries.length)panel+='<div class="bootchecks">'+['Питание','Сокет','Память','Видеокарта'].map(x=>'<span>'+icon('Check')+x+'</span>').join('')+'</div>'
@@ -768,7 +792,7 @@ function library(){
  dialog('Мои сборки',backToBuild()+'<p>Текущая сборка сохраняется автоматически в этом браузере. Создай копию, чтобы вернуться к ней после экспериментов.</p><div class="cols">'+act('save',icon('Bookmark')+'Сохранить','primary')+act('download',icon('Download')+'Список','secondary')+'</div><div class="cols">'+act('new',icon('Plus')+'С нуля','secondary')+act('rigs',icon('PcCase')+'Готовые сборки','secondary')+'</div>'+(!persisted?'<div class="err">Хранилище недоступно. Записи останутся только до закрытия страницы.</div>':'')+'<h3>Сохранённые копии</h3>'+(saved.length?saved.map((b,i)=>'<div class="saved"><strong>'+esc(b.name)+'</strong><p>'+totalPrice(billIds(b))+' · '+(b.ids.slice(0,8).filter(Boolean).length)+' из 8</p><p>'+b.ids.filter(id=>parts[id]&&['cpu','gpu'].includes(parts[id].type)).map(id=>parts[id].name).join(' + ')+'</p><div class="cols">'+act('load:'+i,'Открыть','secondary')+tool('delete:'+i,'Trash2','Удалить копию')+'</div></div>').join(''):'<p>Здесь появятся твои сборки.</p>'))
 }
 function download(){
- const content=['PC Lab — '+build.name,rateNote(),'Цены с пометкой «Ориентир» указаны для серии, включая б/у. Наличие и цена зависят от города.','',...keys.map((k,i)=>{let a=parts[billIds(build)[i]];return a?(a.custom?'[Вручную] ':'')+a.full+'  —  '+rub(a.price)+' · '+priceInfo(a)+'\r\n'+a.spec+'\r\n'+a.url+(a.estimate?'\r\n'+a.priceURL:'')+'\r\n':k==='paste'?'Термопаста — своя':titles[k]+' — не выбрано'}).filter((_,i)=>i!==10||billIds(build)[10]),...fanBill(build).map(({a,count,quantity,pack})=>'Вентилятор '+a.name+' · установлено '+count+' шт. · '+quantity+' × '+pack+' шт. — '+rub(a.price*quantity)+'\r\n'+a.spec+'\r\n'+a.url+'\r\n'),'Итого  '+totalPrice(billIds(build)),...errors().map(e=>e.why)].join('\r\n')
+ const content=['PC Lab — '+build.name,rateNote(),'Цены с пометкой «Ориентир» указаны для серии, включая б/у. Наличие и цена зависят от города.','',...keys.map((k,i)=>{let a=parts[billIds(build)[i]];return a?(a.custom?'[Вручную] ':'')+a.full+'  —  '+rub(a.price)+' · '+priceInfo(a)+'\r\n'+a.spec+'\r\n'+a.url+(a.estimate?'\r\n'+a.priceURL:'')+'\r\n':k==='paste'?'Термопаста — своя':titles[k]+' — не выбрано'}).filter((_,i)=>i!==10||billIds(build)[10]),...fanBill(build).map(({a,count,quantity,pack})=>(a.type==='hub'?'Хаб · ориентир ':'Вентилятор ')+a.name+' · установлено '+count+' шт. · '+quantity+' × '+pack+' шт. — '+rub(a.price*quantity)+'\r\n'+a.spec+'\r\n'+a.url+'\r\n'),'Итого  '+totalPrice(billIds(build)),...errors().map(e=>e.why)].join('\r\n')
  let anchor=document.createElement('a')
  anchor.href=URL.createObjectURL(new Blob(['\ufeff',content],{type:'text/plain;charset=utf-8'}))
  anchor.download='PC-Lab — '+build.name.replace(/[\\/:*?"<>|]/g,'')+'.txt';anchor.click();setTimeout(()=>URL.revokeObjectURL(anchor.href),2000)
@@ -786,9 +810,10 @@ function totalPrice(ids){
 function sources(){
  let known=Object.values(parts).filter(x=>x.price).length
  let tools=feed.available?'<p>Windows-версия раз в сутки проверяет карты товаров DNS. Для цен выбранной сборки сначала запрашиваются карточки DNS. Если магазин недоступен, приложение ищет публичные названия или артикулы на PCstonks. Повторная проверка через два часа. Если в списках DNS нет цен, в фоне проверяется история PCstonks по страницам. Прямые цены DNS за тот же день имеют приоритет.</p><div class="cols">'+act('sync:city','Открыть DNS','secondary')+act('sync:'+(feed.running||feed.tableActive?'pause':'now'),feed.running||feed.tableActive?'Пауза':'Обновить','primary')+'</div>':'<p>Открыт автономный каталог. Автоматические обновления доступны в PC-Lab.exe.</p>'
- dialog('Каталог и цены','<p>'+rateNote()+'</p><p>Исходные цены указаны в рублях. Пересчёт ориентировочный. <a href="https://cbu.uz/ru/arkhiv-kursov-valyut/" target="_blank" rel="noopener">Курсы валют</a></p><p>Знак ≈ означает ориентир по модели графического процессора. Это цена одного из исполнений, в том числе б/у. В карточке «Сайт» ведёт к спецификации производителя, «Цена» — к источнику оценки. Такие цены не обновляются автоматически.</p><div id="feedtext" class="ok">'+esc(feed.text)+(feed.city?' · '+esc(feed.city):'')+'</div>'+note('В каталоге '+Object.keys(parts).length+' позиций. Известны цены для '+known+'. '+(feed.tblCount?'Цены через PCstonks · '+(feed.tblPage||0)+' из '+feed.tblCount+' стр. · обновлено '+(feed.tblMatches||0)+'. ':'')+(feed.tblError?'Проверка истории приостановлена до следующей попытки. ':'')+(feed.gaps?'Не получилось дочитать разделы DNS ('+feed.gaps+'). ':'')+(feed.mapsPage?'Карты DNS загружены · '+feed.mapsPage+' из '+feed.mapsCount+'. ':'')+(feed.mapsError?'Обновить список DNS не удалось. ':'')+(feed.direct?'Карточки DNS недоступны ('+feed.direct+'). ':'')+(feed.priceChecked?'Цена по совпадению проверена '+fmt(feed.priceChecked)+'.':''))+tools+'<p>Данные '+link('https://pcstonks.com/catalog/','PCstonks')+' отражают наблюдения за ценами DNS на указанную дату. Товар может быть архивным, цена в твоём городе может отличаться. Без совпадения цена останется неизвестной.</p>'+build.ids.filter(Boolean).map(id=>'<div class="listrow"><div>'+link(parts[id].url,esc(parts[id].name))+note(esc(priceInfo(parts[id])))+(parts[id].refLink?link('https://pcstonks.com'+parts[id].refLink,'История цены'):'')+'</div><span class="cost">'+rub(parts[id].price)+'</span></div>').join('')+'<div class="listrow"><strong>'+sumLabel(billIds(build))+'</strong><strong>'+totalPrice(billIds(build))+'</strong></div><div class="cols">'+act('download',icon('Download')+'Скачать список со ссылками','secondary')+'</div>')
+ dialog('Каталог и цены','<p>'+rateNote()+'</p><p>Исходные цены указаны в рублях. Пересчёт ориентировочный. <a href="https://cbu.uz/ru/arkhiv-kursov-valyut/" target="_blank" rel="noopener">Курсы валют</a></p><p>Хаб оценён в 1 590 ₽. Знак ≈ у видеокарты означает ориентир по модели графического процессора. Это цена одного из исполнений, в том числе б/у. В карточке «Сайт» ведёт к спецификации производителя, «Цена» — к источнику оценки. Такие цены не обновляются автоматически.</p><div id="feedtext" class="ok">'+esc(feed.text)+(feed.city?' · '+esc(feed.city):'')+'</div>'+note('В каталоге '+Object.keys(parts).length+' позиций. Известны цены для '+known+'. '+(feed.tblCount?'Цены через PCstonks · '+(feed.tblPage||0)+' из '+feed.tblCount+' стр. · обновлено '+(feed.tblMatches||0)+'. ':'')+(feed.tblError?'Проверка истории приостановлена до следующей попытки. ':'')+(feed.gaps?'Не получилось дочитать разделы DNS ('+feed.gaps+'). ':'')+(feed.mapsPage?'Карты DNS загружены · '+feed.mapsPage+' из '+feed.mapsCount+'. ':'')+(feed.mapsError?'Обновить список DNS не удалось. ':'')+(feed.direct?'Карточки DNS недоступны ('+feed.direct+'). ':'')+(feed.priceChecked?'Цена по совпадению проверена '+fmt(feed.priceChecked)+'.':''))+tools+'<p>Данные '+link('https://pcstonks.com/catalog/','PCstonks')+' отражают наблюдения за ценами DNS на указанную дату. Товар может быть архивным, цена в твоём городе может отличаться. Без совпадения цена останется неизвестной.</p>'+build.ids.filter(Boolean).map(id=>'<div class="listrow"><div>'+link(parts[id].url,esc(parts[id].name))+note(esc(priceInfo(parts[id])))+(parts[id].refLink?link('https://pcstonks.com'+parts[id].refLink,'История цены'):'')+'</div><span class="cost">'+rub(parts[id].price)+'</span></div>').join('')+'<div class="listrow"><strong>'+sumLabel(billIds(build))+'</strong><strong>'+totalPrice(billIds(build))+'</strong></div><div class="cols">'+act('download',icon('Download')+'Скачать список со ссылками','secondary')+'</div>')
 }
 function refreshPrices(updated){
+ if(sandboxMode)return
  app.refreshFans?.()
  if(updated){app.refreshScans?.(parts);updateScanUI()}
  if($('#feedtext')&&modal.open){let pos=modal.scrollTop;sources();modal.scrollTop=pos}
@@ -809,8 +834,70 @@ function expand(){
  $('#full').setAttribute('aria-label',$('#full').title)
 }
 function exitExpanded(){if($('#stage').classList.contains('expanded'))expand()}
+function sandbox(){
+ if(!app.webgl||!build.ids.some(Boolean))return
+ endAir();endManual();exitExpanded()
+ sandboxMode=true;chosen='';palette=false;lesson=null;updateStart()
+ const p=data(),layout=build.free??={}
+ const names={},visible=[]
+ for(const k of keys){
+  if(!p[k]||k==='paste')continue
+  if(k==='fan'&&(build.fanLayout?.slots?.rear1?.product||build.fanLayout?.slots?.rear1?.installed===false))continue
+  if(k==='ram'){
+   names.ramA='Память · 1';p.ramA=p.ram
+   if((p.ram.count||2)>1){names.ramB='Память · 2';p.ramB=p.ram}
+  }else names[k]=titles[k]
+ }
+ if(p.cooler?.aio)names.radiator='Радиатор СЖО'
+ for(const [id,s] of Object.entries(build.fanLayout?.slots||{})){
+  if(s.product&&s.installed){p['extra_'+id]=parts[s.product];names['extra_'+id]=parts[s.product].name}
+ }
+ visible.push(...Object.keys(names))
+ hud.innerHTML='<div class="rowname"><h1>Свободная сборка</h1></div>'
+ tip.innerHTML='';toolbar.innerHTML=''
+ side.innerHTML=head('Детали',tool('design','X','Вернуться в мастерскую'))+
+  '<div id="freeList" class="scroll">'+visible.map(k=>'<button class="freePart" data-free="'+k+'"><span>'+esc(names[k])+'</span><b></b></button>').join('')+'</div>'+
+  '<div class="freeEditor" hidden><strong></strong>'+['x','y','z'].map(axis=>'<label>'+axis.toUpperCase()+'<input type="range" min="-700" max="700" step="1" data-axis="'+axis+'"><output></output><button data-turn="'+axis+'" title="Повернуть на 90°">↻ 90°</button></label>').join('')+
+  '<div class="cols"><button id="freeReset" class="secondary">На своё место</button><button id="freeRemove" class="secondary">Снять</button></div></div>'+
+  '<div class="foot"><div class="cols"><button id="freeCheck" class="secondary">Проверить</button>'+act('design','В мастерскую','primary')+'</div></div>'
+ const editor=$('.freeEditor'),buttons=[...side.querySelectorAll('[data-free]')]
+ function select(k,pos,rotation,mounted){
+  for(const b of buttons){
+   const id=b.dataset.free
+   b.setAttribute('aria-pressed',String(k===id))
+   b.lastChild.textContent=mounted.includes(id)?'●':'+'
+  }
+  editor.hidden=!k
+  if(!k)return
+  editor.querySelector('strong').textContent=names[k]
+  editor.querySelectorAll('input').forEach((input,i)=>{
+   input.value=pos[i]
+   input.nextElementSibling.value=pos[i]+' мм'
+   input.nextElementSibling.nextElementSibling.title='Поворот '+rotation[i]+'°'
+  })
+  $('#freeRemove').disabled=k==='case'
+ }
+ app.build(p,{stage:'free',visible,mode:-1,openPanel:true,free:{layout,select,save:persist}})
+ const api=()=>app.free()
+ for(const b of buttons){
+  b.onpointerdown=e=>{if(e.pointerType==='mouse')api()?.start(e,b.dataset.free)}
+  b.onclick=()=>api()?.pick(b.dataset.free)
+ }
+ editor.querySelectorAll('[data-turn]').forEach(b=>b.onclick=()=>api()?.edit('rotate',b.dataset.turn,90))
+ editor.querySelectorAll('input').forEach(b=>b.oninput=()=>api()?.edit('move',b.dataset.axis,+b.value))
+ $('#freeReset').onclick=()=>api()?.edit('reset')
+ $('#freeRemove').onclick=()=>api()?.edit('remove')
+ $('#freeCheck').onclick=()=>{
+  const off=api().inspect()
+  dialog('Положение деталей','<p>Сравнение с посадочными местами в модели. Крепёж и проводка проверяются в обычной сборке.</p>'+
+   (off.length?'<p>Сняты, смещены или повёрнуты</p>'+off.map(k=>'<div class="listrow">'+esc(names[k])+'</div>').join(''):'<p>Выбранные детали на своих местах.</p>')+
+   errors().map(e=>note(esc(e.why))).join('')+act('dismiss','Закрыть','secondary'))
+ }
+ persist()
+}
 let session=null
 function manual(){
+ if(sandboxMode)show()
  endAir()
  if(!missing().length&&pendingFans(build).length){airflowReport('',true,null,true);return}
  const p=data(),issue=physicalProblem(p)
@@ -823,6 +910,7 @@ function manual(){
  let list=practice(data()),s=progress['hands:'+sig()]||{}
  const rear=build.fanLayout?.slots?.rear1
  if(rear?.product||rear?.installed===false)list=list.filter(t=>!['sysfan','fan','fanfix'].includes(t.part))
+ if(build.fanLayout?.slots?.$hub?.rear)list=list.filter(t=>t.part!=='sysfan')
  let n=list.findIndex(x=>x.part===s.part)
  if(n>=0&&list[n].kind==='screw'){
   const step=list[n],passes=step.stagger?2:1
@@ -837,6 +925,7 @@ function manual(){
  manualView()
 }
 function endManual(){
+ clearTimeout(advanceTimer);sandboxMode=false
  session=null
  document.body.classList.remove('practice');$('#manual').classList.remove('active')
 }
@@ -865,6 +954,8 @@ function successful(i){
  manualView(true)
 }
 function manualView(keep=false){
+ clearTimeout(advanceTimer)
+ const auto=manualCompleted&&advance,silent=manualCompleted&&quiet
  updateStart()
  let {n,list,hint,ok,order,err}=session
  const step=list[n],p=session.trial?.p||data(),k=step.part,part=p[k.startsWith('ram')?'ram':k==='radiator'?'cooler':k],isScrew=step.kind==='screw',isPaste=step.kind==='paste',isCable=step.cable
@@ -875,24 +966,33 @@ function manualView(keep=false){
  hud.innerHTML='<div class="learnhud">'+icon('Wrench')+step.phase+(part&&!isScrew&&!isCable?' · '+badge(part):'')+'</div><h1>'+step.title+'</h1>'
  toolbar.innerHTML=''
  tip.innerHTML='<span>'+icon(ok?'CircleCheck':'Hand')+(ok?'Готово':action)+'</span><b></b><span>'+icon('Rotate3d')+'Тяни за фон для вращения</span>'+(!ok&&step.kind==='drag'?'<b></b><span>'+icon('RotateCw')+'Колесо вращает деталь</span>':'')
+ if(silent)tip.innerHTML=''
  let html=head((session.trial?'Монтаж · ':'Шаг ')+index+' из '+list.length,tool('mrestart','RotateCcw','Начать сборку заново')+tool('design','X','К конструктору'))
+ if(manualCompleted)html+='<div class="manualPrefs">'+act('advance','Автопереход'+icon(advance?'Check':'Plus'),'','aria-pressed="'+advance+'"')+act('quiet','Подсказки'+icon(quiet?'Plus':'Check'),'','aria-pressed="'+!quiet+'"')+'</div>'
  html+='<div class="scroll learnarea"><div class="progress">'+list.map((v,i)=>'<span class="'+(i<n||i===n&&ok?'lit':i===n?'now':'')+'"></span>').join('')+'</div>'
  html+='<div class="workcard '+(ok||isScrew?'static':'grab')+'" id="grip">'+(part?thumb(part.id):'<div class="toolIcon">'+icon(isCable?'Cable':isPaste?'Pipette':'Wrench')+'</div>')+'<div><div class="sub">'+(isScrew?'Инструмент':isCable?'Кабель':isPaste?'Расходный материал':titles[part?.type]||'Деталь')+'</div><strong>'+esc(title)+'</strong></div>'+icon(ok?'CircleCheck':isScrew?'RotateCw':'Hand')+'</div>'
- if(isCable)html+='<div class="routeInfo">'+icon('Cable')+'<span>'+esc(step.from)+'</span>'+icon('ArrowRight')+'<b>'+esc(step.to)+'</b></div>'
+ if(isCable&&!silent)html+='<div class="routeInfo">'+icon('Cable')+'<span>'+esc(step.from)+'</span>'+icon('ArrowRight')+'<b>'+esc(step.to)+'</b></div>'
  if(!ok&&!step.route&&(part||isCable||isPaste||k==='radiator'||k==='cooler'))html+='<div class="stepTools">'+(part?act('swapStep',icon('RefreshCw')+'Сменить деталь','textlink'):'')+(isCable||isPaste?act('skip','Пропустить шаг','textlink'):'')+(k==='radiator'?(radiatorFit(p.case,p.cooler,p.gpu,!p.cooler.front)?'<span class="mountNote">'+p.cooler.mm+' мм · '+(p.cooler.front?'спереди':'сверху')+'</span>':act('mount',p.cooler.front?'Спереди → наверх':'Сверху → вперёд','textlink')):'')+'</div>'
- html+='<h3 class="workHeading">'+(ok?'Готово':action)+'</h3><p class="learntext">'+step.desc+'</p>'
+ if(!silent)html+='<h3 class="workHeading">'+(ok?'Готово':action)+'</h3><p class="learntext">'+step.desc+'</p>'
  if(isScrew)html+='<div class="screwCount"><span>Затяжка</span><strong>'+order.length+' из '+count+'</strong><div>'+Array.from({length:count},(_,j)=>'<b class="'+(j<order.length?'done':'')+'"></b>').join('')+'</div></div>'
  if(session.trial?.fixtures.length)html+=note('Временный стенд · '+session.trial.fixtures.join(', ')+'. Эти детали не добавляются в смету.')
  if(n===0&&!ok)html+='<div class="safety">'+icon('ShieldCheck')+'<span>Отключи питание и вынь сетевой кабель. Работай на сухом столе, с защитой от статического электричества.</span></div>'
- if(!ok&&hint)html+='<div class="feedback good">'+step.hint+'</div>'
+ if(!silent&&!ok&&hint)html+='<div class="feedback good">'+step.hint+'</div>'
  html+='<div id="handfeedback" aria-live="polite" class="'+(ok?'feedback good':err?'feedback':'')+'">'+(ok?'<strong>'+icon('CircleCheck')+' '+(isScrew?'Крепление затянуто':isPaste?'Слой нанесён':step.route?'Кабель проложен':isCable?'Кабель подключён':'Деталь установлена')+'</strong><br>'+(step.done||(isScrew?'Все точки крепления зафиксированы.':isCable?'Провод уложен. Проверь, что он не задевает вентиляторы.':'Деталь заняла правильное положение.')):err)+'</div>'
- html+='</div><div class="foot learnfoot">'+act('mprev',icon('ChevronLeft'),'secondary','aria-label="Назад" title="Вернуться к предыдущему шагу"')+(ok?act('mnext',(n+1===list.length?(session.trial?'Завершить монтаж':'Включить ПК'):'Дальше')+icon(n+1===list.length?(session.trial?'Check':'Power'):'ArrowRight'),'primary'):act('mhint',icon('Lightbulb')+(hint?'Скрыть подсказку':'Показать подсказку'),'secondary','style="flex:1"'))+tool('mretry','RefreshCw','Повторить шаг')+'</div>'
+ html+='</div><div class="foot learnfoot">'+act('mprev',icon('ChevronLeft'),'secondary','aria-label="Назад" title="Вернуться к предыдущему шагу"')+(ok&&auto?'<span class="autoDone">Готово</span>':!ok&&silent?'<span class="autoDone"></span>':ok?act('mnext',(n+1===list.length?(session.trial?'Завершить монтаж':'Включить ПК'):'Дальше')+icon(n+1===list.length?(session.trial?'Check':'Power'):'ArrowRight'),'primary'):act('mhint',icon('Lightbulb')+(hint?'Скрыть подсказку':'Показать подсказку'),'secondary','style="flex:1"'))+tool('mretry','RefreshCw','Повторить шаг')+'</div>'
  side.innerHTML=html
  let insert=list.findIndex(x=>x.part==='board'),psuAt=list.findIndex(x=>x.part==='case')
- let work={step,ok,hint,order,title,trunk:step.trunk,length:graphics(p.gpu).dims[0],finished:list.slice(0,n+(ok?1:0)),reinsertAt:psuAt,onlyCase:n>=psuAt&&(n<insert||n===insert&&!ok),fail:failManual,success:successful,clear:()=>{session.err='';$('#handfeedback').innerHTML='';$('#handfeedback').className=''}}
+ let work={step,ok,hint:hint&&!silent,hideGuide:silent,order,title,trunk:step.trunk,length:graphics(p.gpu).dims[0],finished:list.slice(0,n+(ok?1:0)),reinsertAt:psuAt,onlyCase:n>=psuAt&&(n<insert||n===insert&&!ok),fail:failManual,success:successful,clear:()=>{session.err='';$('#handfeedback').innerHTML='';$('#handfeedback').className=''}}
  app.build(p,{onAudit:checkStep,stage:'manual',mode:-1,work,keep,fanLayout:build.fanLayout,visible:(ok?step.after:step.before).filter(k=>!session.skipped.includes(k)),animate:keep&&ok&&!isScrew&&!isPaste&&!isCable?k:null})
  if(!ok&&!isScrew)$('#grip').onpointerdown=e=>app.grab(e)
  saveManual()
+ if(ok&&auto){
+  const active=session
+  advanceTimer=setTimeout(()=>{
+   if(session===active&&session.n===n&&session.ok&&!modal.open)jump(n+1)
+   else if(session===active&&session.n===n&&session.ok)manualView(true)
+  },420)
+ }
  if(ok||hint||err) $('.learnarea').scrollTop=$('.learnarea').scrollHeight
  if(!keep&&innerWidth<=800)scrollTo(0,0)
 }
@@ -922,6 +1022,9 @@ document.addEventListener('click',e=>{
  switch(a){
  case 'dismiss':break
  case 'design':returnStep=null;exitExpanded();show();break
+ case 'sandbox':sandbox();break
+ case 'advance':advance=!advance;persist();manualView(true);break
+ case 'quiet':quiet=!quiet;session.hint=false;persist();manualView(true);break
  case 'manual':manual();break
  case 'mprev':jump(session.n-1);break
  case 'mnext':if(session.ok)jump(session.n+1);break
@@ -1027,7 +1130,7 @@ document.addEventListener('click',e=>{
  case 'palette':palette=!palette;controls();break
  }
 })
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#guideClose')&&!modal.open){$('#guideClose').click();return}if(e.key==='Escape'&&modal.classList.contains('airReport')){endAir();return}if(e.key==='Escape'&&!modal.open){if($('#stage').classList.contains('expanded'))expand();else if(palette){palette=false;controls()}else if(chosen){cancelChoose()}else if(lesson||session||$('#mountView'))show()}})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#guideClose')&&!modal.open){$('#guideClose').click();return}if(e.key==='Escape'&&modal.classList.contains('airReport')){endAir();return}if(e.key==='Escape'&&!modal.open){if($('#stage').classList.contains('expanded'))expand();else if(palette){palette=false;controls()}else if(chosen){cancelChoose()}else if(lesson||session||sandboxMode||$('#mountView'))show()}})
 initCurrency(oldRate=>{
  if(searchState.max)searchState.max=String(fromRub(+searchState.max/oldRate))
  if(chosen&&browserList)browserList.refresh()
