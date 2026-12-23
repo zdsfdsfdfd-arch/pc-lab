@@ -668,6 +668,57 @@ body.showAir:has(#fanLater:not([hidden])) #thermal:has(#fanJob:not([hidden]))>:n
  #modal.airReport .body{padding:8px 16px 20px}
  #modal.airReport .readouts{margin-top:10px}.graphBox svg{max-height:97px}
 }
+
+#hubPanel{font-size:12px;margin:9px 0;border-block:1px solid #454e50;line-height:1.5}
+#socketSummary{padding:9px 0;color:#cce2e6;cursor:pointer;font-weight:600}
+#socketInfo a{color:#9ddbd6}
+#socketInfo div{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
+#socketInfo b{color:#86d6bb;font-weight:500}
+#socketInfo .taken b{color:#c5cccf}
+#hubBody{margin:8px 0 12px;display:grid;gap:5px}
+#hubBody p{margin:0 0 4px;color:#b7c8cb}
+#thermal #buyHub{background:#95d9c5;color:#193731;font-weight:650}
+#thermal #removeHub{color:#f3bea8}
+#thermal #socketPick{background:#2c393d;border:1px solid #5c6b6e;color:inherit;width:100%;padding:7px;margin-bottom:8px;border-radius:6px}
+#fanCables,.manualPrefs{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}
+#fanCables button{flex:1;font-size:12px}
+.freeEntry,.manualPrefs button,.freePart,.freeEditor button{border-radius:8px;padding:10px 12px;background:var(--panel2,#242c36);display:flex;align-items:center;gap:8px;color:inherit}
+.freeEntry{margin:6px 16px 2px;flex:none;justify-content:center;font-size:13px}
+.freeEntry svg,.manualPrefs svg{width:16px;height:16px}
+.manualPrefs{margin:6px 16px}
+.manualPrefs button{font-size:12px;flex:1;justify-content:space-between}
+.manualPrefs button[aria-pressed=true],.freePart[aria-pressed=true]{color:#92e0cf;background:#213c3b}
+.autoDone{flex:1;align-self:center;text-align:center;color:#98daca}
+#freeList{padding:8px 16px;flex:1;min-height:70px;overflow:auto}
+.freePart{width:100%;justify-content:space-between;margin-bottom:4px;font-size:13px;text-align:left;touch-action:pan-y}
+.freePart b{font-size:14px;color:#95d8ce}
+.freeEditor{padding:10px 16px;border-top:1px solid #45505b;font-size:13px}
+.freeEditor label{display:grid;grid-template-columns:14px minmax(60px,1fr) 58px auto;align-items:center;margin:6px 0;gap:8px}
+.freeEditor input{width:100%;accent-color:#91d9c8}
+.freeEditor output{text-align:right;font-variant-numeric:tabular-nums}
+.freeEditor button{font-size:12px;min-height:30px;padding:6px 10px}
+.freeEntry:hover,.manualPrefs button:hover,.freePart:hover,.freeEditor button:hover{background:#34474c}
+
+#accessoryLights:not([hidden]){display:grid;grid-template-columns:1fr;gap:5px;margin-top:7px}
+#accessoryLights button{font-size:12px;text-align:left;color:#c8e9e5}
+.boardSpec{pointer-events:auto;font-size:12px;max-width:340px;line-height:1.5;padding-top:7px}
+.boardSpec a{color:#aae3da;text-decoration:underline}
+
+#editPins{width:100%;margin-top:6px}
+.pinEditor{padding:8px 0}
+.pinEditor label{display:grid;gap:4px}
+.pinEditor select,.pinEditor input{min-width:0;background:#253136;color:inherit;padding:6px;width:100%;border:1px solid #445459;border-radius:6px}
+.pinCounts,.pinXY{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0}
+.pinXY{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pinBoard{position:relative;width:87%;margin:16px auto;background:#253c38;border:1px solid #52756b;cursor:crosshair}
+.pinBoard i,.pinBoard b{position:absolute;border:1px solid #718f84;color:#abc3ba;display:grid;place-items:center;font:10px monospace;pointer-events:none}
+.pinBoard i{width:27%;height:24%;top:16%;left:30%}
+.pinBoard b{width:12%;height:49%;top:11%;left:71%;writing-mode:vertical-rl}
+#thermal .pinBoard button{position:absolute;transform:translate(-50%,-50%);width:15px;min-height:10px;height:10px;background:#8ae6c5;border:1px solid #182127;padding:0;border-radius:2px}
+#thermal .pinBoard .argb{background:#eab0f6}
+#thermal .pinBoard .rgb{background:#8cc7ff}
+#thermal .pinBoard .selected{outline:2px solid white;outline-offset:2px;z-index:1}
+.pinEditor>button{margin:3px}
 .moneyPick{display:flex;flex-shrink:0;position:relative}
 .moneyPick select{font:600 12px/1 "Onest Variable",system-ui;color:#ffe1bd;background:#2d2d2c;border:1px solid #54493d;border-radius:9px;padding:8px 23px 8px 10px;appearance:none;cursor:pointer;min-width:0;height:38px}
 .moneyPick:after{content:"";position:absolute;right:10px;top:44%;border:solid #f8b275;border-width:0 1.5px 1.5px 0;width:5px;height:5px;transform:translateY(-50%) rotate(45deg);pointer-events:none}
@@ -786,7 +837,7 @@ body[data-money=UZS] .rigBottom{flex-wrap:wrap}
 </main>
 <input id="modelInput" type="file" accept=".glb" hidden><dialog id="modal"></dialog>
 <div id="toast" role="status"></div>
-<div id="siteStart" style="position:fixed;inset:0;background:#191b1c;display:grid;place-content:center;text-align:center;z-index:5000"><strong style="font-size:30px;color:white">PC <span style="color:#ffa75e">Lab</span></strong><p id="siteHint" style="color:#c3c9cb;max-width:360px;padding:14px">Открываем мастерскую…</p><noscript>Для работы нужен JavaScript.</noscript></div><script defer src="./lab.js?v=87572e48e765" onerror="document.getElementById('siteHint').textContent='Не удалось загрузить мастерскую. Проверь соединение и обнови страницу.'"></script><!--The MIT License
+<div id="siteStart" style="position:fixed;inset:0;background:#191b1c;display:grid;place-content:center;text-align:center;z-index:5000"><strong style="font-size:30px;color:white">PC <span style="color:#ffa75e">Lab</span></strong><p id="siteHint" style="color:#c3c9cb;max-width:360px;padding:14px">Открываем мастерскую…</p><noscript>Для работы нужен JavaScript.</noscript></div><script defer src="./lab.js?v=710508b28381" onerror="document.getElementById('siteHint').textContent='Не удалось загрузить мастерскую. Проверь соединение и обнови страницу.'"></script><!--The MIT License
 
 Copyright © 2010-2025 three.js authors
 
