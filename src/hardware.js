@@ -36,6 +36,14 @@ export function graphics(a={}){
   brand:(a.brand||a.name?.split(' ')[0]||'GPU').toUpperCase(),label:/radeon|\brx/.test(t)?'RADEON':/arc/.test(t)?'intel ARC':/rtx/.test(t)?'GEFORCE RTX':'GEFORCE',
   exact:!!a.dim3||!!row,marked:!!m}
 }
+// Shared by the shroud cut-outs and the airflow solver. All distances in mm.
+export function gpuFanLayout({dims:[length,height],fans,blower,low}){
+ const count=blower?1:fans
+ const pitch=(length-12)/Math.max(count,1)
+ const diameter=Math.min(height-14,pitch-4,blower?78:low?68:108)
+ const offsets=Array.from({length:count},(_,i)=>blower?length/2-diameter*.67:(i-(count-1)/2)*pitch)
+ return {count,pitch,diameter,offsets}
+}
 export function motherboard(a={}){
  const t=name(a),r=record(a)
  const size=a.itx?'Mini-ITX':r.form||(/\be[ ]?atx\b/.test(t)?'E-ATX':a.atx?'ATX':'Micro-ATX')

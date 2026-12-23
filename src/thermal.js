@@ -1,3 +1,30 @@
+import {graphics,gpuFanLayout} from './hardware'
+
+// Nominal board power, NOT the PSU recommendation stored in part.power.
+// https://www.nvidia.com/en-us/geforce/graphics-cards/compare/
+const watts={
+ 2060:160,'2060SUPER':175,2070:185,'2070SUPER':215,2080:215,'2080SUPER':250,'2080TI':260,
+ 3050:130,3060:170,'3060TI':200,3070:220,'3070TI':290,3080:320,'3080TI':350,3090:350,'3090TI':450,
+ 4060:115,'4060TI':160,4070:200,'4070SUPER':220,'4070TI':285,'4070TISUPER':285,4080:320,'4080SUPER':320,4090:450,
+ 5050:130,5060:145,'5060TI':180,5070:250,'5070TI':300,5080:360,5090:575
+}
+function boardPower(a,card){
+ if(!a)return 0
+ if(a.tgp>0)return +a.tgp
+ const name=(a.rtx||a.name||'').toUpperCase().replace(/\s+/g,'')
+ const series=name.match(/(?:RTX|^)([2-5]0[5-9]0(?:TI)?(?:SUPER)?)/)?.[1]
+ if(watts[series])return series==='3050'&&/6\s*(GB|ГБ)/i.test(a.spec)?70:watts[series]
+ // Coarse tiers for products without known board power.
+ if(/L40S|SERVEREDITION/.test(name))return 330
+ if(/GT(710|730|1030)|GEFORCE210/.test(name))return 30
+ if(/7900|9070XT|XTX/.test(name))return 310
+ if(/9070|7800|7700|A770|A750/.test(name))return 235
+ return card.low?60:card.fans===1?105:card.fans>=3?205:165
+}
+export const gpuLoadFor=(load,enabled=true)=>(!enabled||load<=.12) ? .06 : load===1 ? 1 : .90
+// Teaching threshold shared with the chart. Limit work as the chip heats up.
+const throttle=temp=>Math.exp(-Math.max(0,temp-90)*.20)
+
 // A lumped teaching model with a single air volume and two heat sources.
 // Constants are illustrative, not manufacturer benchmarks or sensor data.
 export function thermalProfile(p,o){
@@ -8,28 +35,48 @@ export function thermalProfile(p,o){
  const intake=front?sections:compact?0:Math.min(3,Math.max(0,count-Number(!!plan?.rear)))
  const out=Number(exhaust)+(water&&!front?sections:0)
  const cpu=p.cpu?.tdp||(/i9-|9950|7950/.test(p.cpu?.name)?160:/i7-|7900|7700x|5800x/i.test(p.cpu?.name)?108:65)
- const gpu=/5090|4090/.test(p.gpu?.name)?480:/[2345]0[89]0/.test(p.gpu?.name)?320:/[2345]070/.test(p.gpu?.name)?225:/3050|4060/.test(p.gpu?.name)?115:165
- return {cpu,gpu,intake,out,compact,exhaust,front,water,sections,
+ const card=graphics(p.gpu),gpu=boardPower(p.gpu,card)
+ const gpuFans=gpuFanLayout(card)
+ return {cpu,gpu,gpuFans,blower:card.blower,intake,out,compact,exhaust,front,water,sections,
   sink:water ? .17+.27/sections:(p.cooler?.height||140)<90 ? .64:.44,
   restriction:['solid','plain'].includes(plan?.face)&&!compact ? .77:1}
 }
-export function heatStep(state,m,dt,load,blocked){
+export function heatStep(state,m,dt,load,blocked,gpuLoad=gpuLoadFor(load)){
+ // Keep the thermal controller stable on slow frames at 6x time.
+ if(dt>.25){
+  const n=Math.ceil(dt/.25)
+  for(let i=0;i<n;i++)state=heatStep(state,m,dt/n,load,blocked,gpuLoad)
+  return state
+ }
  const air=blocked ? .13:1
  const q=(.28+Math.max(m.intake,m.out)*.15+Math.min(m.intake,m.out)*.12)*m.restriction*air
- const packageW=m.cpu*load,cardW=m.gpu*load
- const dumped=cardW+packageW*(m.water&&!m.front ? .28:1)
+ const cpuLimit=throttle(state.cpu),gpuLimit=throttle(state.gpu)
+ const packageW=m.cpu*load*cpuLimit,cardW=m.gpu*gpuLoad*gpuLimit
+ const dumped=cardW*(m.blower?.18:1)+packageW*(m.water&&!m.front ? .28:1)
  const warm=23+dumped/(6+q*23)
  const approach=(t,goal,seconds)=>t+(goal-t)*(1-Math.exp(-dt/seconds))
  const ambient=approach(state.ambient,warm,21)
  const cpu=approach(state.cpu,(m.front?ambient*.35+23*.65:ambient)+6+packageW*m.sink*(blocked?1.62:1),12)
- const gpu=approach(state.gpu,ambient+5+cardW*(.072+11/(m.gpu+55))*(blocked?1.66:1),16)
- return {ambient,cpu,gpu}
+ const {count,diameter}=m.gpuFans
+ const demand=Math.min(1,.17+.35*gpuLoad+.011*Math.max(0,state.gpu-39))
+ const fan=count?approach(state.fan||0,demand,2.5):0
+ const area=count*(diameter/100)**2
+ const sink=count?(.072+11/(m.gpu+55))*Math.max(.84,1.22-.105*area)/(.49+.68*fan):.95
+ const gpu=approach(state.gpu,ambient+5+cardW*sink*(blocked?1.66:1),16)
+ return {ambient,cpu,gpu,fan,cpuLimit,gpuLimit}
 }
 export const heatStatus=({cpu,gpu})=>Math.round(Math.max(cpu,gpu))>=90?'hot':Math.round(Math.max(cpu,gpu))>=80?'warm':'normal'
 export function thermalPanel(){
  return `<section id="thermal">
   <div class="loadMode" role="group" aria-label="Режим нагрузки"><button data-load="0.12">Простой</button><button data-load="0.73" aria-pressed="true">Игра</button><button data-load="1">Пик</button></div>
   <div class="readouts">${[['cpu','Процессор'],['gpu','Видеокарта'],['ambient','В корпусе']].map(([id,name])=>'<div><span>'+name+'</span><b data-temp="'+id+'">23°</b></div>').join('')}</div>
+  <div class="gpuAir">
+   <div class="gpuSummary"><span id="cardName"></span><button type="button" id="gpuView" aria-pressed="false">Крупный план</button></div>
+   <div class="gpuMetrics">
+    <label title="Сними галочку, чтобы оставить видеокарту в простое"><input type="checkbox" id="gpuLoad" checked aria-label="Нагрузка на видеокарту"> Нагрузка GPU <b id="gpuPercent"></b></label>
+    <span id="gpuCooling"></span>
+   </div>
+  </div>
   <div class="graphBox"><svg viewBox="0 0 330 104" aria-label="Изменение расчётных температур" role="img">
    <path d="M0 22H300 M0 52H300 M0 82H300" stroke="#ffffff24" stroke-dasharray="4 4" fill="none"/>
    <g fill="#acaeae" font-size="10"><text x="304" y="25">90°</text><text x="304" y="55">60°</text><text x="304" y="85">30°</text></g>
@@ -45,6 +92,6 @@ export function thermalPanel(){
    </div>
    <div class="depthControl" hidden><label for="sliceDepth">Глубина среза</label><input id="sliceDepth" type="range" min="0" max="100" value="63"><div><span>У платы</span><span>У боковины</span></div></div>
   </div>
-  <p class="small">Расчёт при 23 °C в комнате, время ×6. Цвет показывает относительный нагрев потока. Температуры и порог перегрева 90 °C — учебные оценки.</p>
+  <p class="small">Сними галочку GPU, чтобы оставить видеокарту в простое при той же нагрузке на процессор. Цвет показывает нагрев потока. В комнате 23 °C, время ×6. Нагрузка, скорость вентиляторов, температуры и порог 90 °C — учебные оценки.</p>
  </section>`
 }

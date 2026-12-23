@@ -183,13 +183,67 @@ for(const {a,m,ready} of rtxRows){
   assert.equal(candidateFit({gpu:a},c).ok,ok,c.name+' / '+a.name)
  }
 }
-const {thermalProfile,heatStep,heatStatus,socketMount}=require(file)
+const {thermalProfile,heatStep,heatStatus,socketMount,gpuLoadFor}=require(file)
+assert.equal(gpuLoadFor(.73),.9)
+assert.equal(gpuLoadFor(1,false),gpuLoadFor(.12))
+// A GPU's recommended PSU is not its heat dissipation. Exercise every
+// catalogue cooling profile, including cards without a local fan.
+for(const gpu of catalog.gpu){
+ const heat=thermalProfile({gpu},{})
+ const fan=heat.gpuFans
+ assert(Number.isFinite(heat.gpu)&&heat.gpu>0&&fan.diameter>0,gpu.name)
+ assert.equal(fan.offsets.length,fan.count)
+ assert(fan.offsets.every(Number.isFinite))
+ let s={cpu:26,ambient:23,gpu:25}
+ for(let i=0;i<100;i++){
+  s=heatStep(s,heat,1.5,1,true)
+  assert(s.gpu>23&&s.gpu<104&&s.fan>=0&&s.fan<=1,gpu.name)
+ }
+ assert.equal(s.fan>0,fan.count>0)
+ if(s.gpu>91)assert(s.gpuLimit<1)
+}
 for(const [socket,pitch] of Object.entries({AM4:[54,90],AM5:[54,90],LGA1200:[75,75],LGA1700:[78,78],LGA1851:[78,78]})){
  const mount=socketMount(socket)
  assert.deepEqual(mount.pitch,pitch)
  assert.equal(new Set(mount.studs.map(p=>p.join())).size,4)
 }
 const rigs=require('../src/rigs.json')
+const {fix,airField:solveAir}=require(file)
+assert.deepEqual(fix(rigs[2].ids,'case'),rigs[2].ids)
+const compactRig=byKey(rigs[2].ids)
+const tightCard={...compactRig.gpu,dim3:[235,120,60]}
+const estimated={type:'gpu',name:'RTX 5080',length:300}
+assert.match(candidateFit(compactRig,estimated).issue.why,/Оценочный размер/)
+assert(candidateFit(compactRig,tightCard).ok)
+// Solve once per distinct cooler shape and position. The normalized velocity
+// field is shared by cards of equal geometry, regardless of their wattage.
+const solved=new Set()
+let airPairs=0
+for(const rig of [rigs[1],rigs[2]])for(const gpu of [...catalog.gpu,tightCard]){
+ const test={...byKey(rig.ids),gpu}
+ if(check(test).some(e=>e.b==='case'&&e.a==='gpu'||e.mount))continue
+ if(gpu!==tightCard)airPairs++
+ const o=coords(test.case,test.board,gpu,test.cooler,test.disk,test.fan,null,test)
+ const heat=thermalProfile(test,o)
+ const id=JSON.stringify([o.caseId,o.gpu,o.len,o.gHeight,o.gDepth,heat.gpuFans,heat.blower])
+ if(solved.has(id))continue
+ solved.add(id)
+ const field=solveAir(o,heat,[],false)
+ assert.equal(field.card.intake.length,heat.gpuFans.count)
+ for(const {center,axis} of field.card.intake){
+  const q=center.slice()
+  assert(q[axis]>field.low[axis],gpu.name)
+  q[axis]-=Math.min(8,(q[axis]-field.low[axis])*.6)
+  assert(!field.solid(...q)&&field.sample(q)[axis]>0,'Intake '+gpu.name)
+ }
+ for(const {center,axis} of field.card.outlets){
+  if(heat.blower){assert.equal(center[0],o.L);continue}
+  const q=center.slice()
+  q[axis]+=Math.min(10,(field.high[axis]-q[axis])*.7)
+  assert(!field.solid(...q)&&field.sample(q)[4]>0,'Exhaust '+gpu.name)
+ }
+}
+console.log({gpuProfiles:catalog.gpu.length,airPairs,fields:solved.size})
 for(const {ids,front} of rigs){
  const preset=byKey(ids)
  if(preset.cooler.aio)preset.cooler={...preset.cooler,front:!!front}
@@ -206,6 +260,23 @@ for(const {ids,front} of rigs){
  const field=airField(o,heat,[],false)
  assert(field.inlets.length&&field.outlets.length)
  assert(field.solid(...o.gpu))
+ assert.equal(field.card.intake.length,preset.gpu.fans)
+ assert.equal(field.card.axis,o.compact?2:1)
+ assert.equal(heat.gpu,{'3060 Ti':200,'5070':250,'4060':115,'4070':200}[preset.gpu.rtx])
+ const slow=airField(o,heat,[],false,true)
+ for(const f of field.card.intake){
+  const q=f.center.slice();q[f.axis]-=8
+  const active=field.sample(q)
+  assert(!field.solid(...q)&&active[f.axis]>.25)
+  assert(active[f.axis]>slow.sample(q)[f.axis])
+  assert(active[4]<.2,'Cool air at fan inlet')
+ }
+ for(const f of field.card.outlets){
+  const q=f.center.slice();q[f.axis]+=9
+  const exhaust=field.sample(q)
+  assert(!field.solid(...q)&&exhaust[f.axis]>.2)
+  assert(exhaust[4]>.4,'Heat leaves the edge of the card')
+ }
  for(const port of internals(o,preset.board).items){
   assert(port.detail&&port.point.every(Number.isFinite))
   assert(Math.abs(port.point[0])<o.bw/2&&Math.abs(port.point[1])<o.bh/2)
@@ -219,12 +290,21 @@ for(const {ids,front} of rigs){
   assert(geo.attributes.position.count>100)
   assert(geo.attributes.position.array.every(Number.isFinite))
   assert(geo.attributes.signals.array.every(Number.isFinite))
+  const channel=geo.attributes.gpuFlow.array
+  assert(channel.every(Number.isFinite))
+  assert(channel.some((v,i)=>i%2===0&&v>.75&&channel[i+1]===1))
+  assert(channel.some((v,i)=>i%2===0&&v<.2&&channel[i+1]===1))
   const pts=geo.attributes.position.array
   for(let i=0;i<pts.length;i+=6){
    const q=[pts[i],pts[i+1],pts[i+2]]
    if(q.every((x,j)=>x>=field.low[j]&&x<=field.high[j]))assert(!field.solid(...q),'Stream through obstacle at '+q)
   }
  }
+ air.update(2,.73,false,true,2,.63,43,62,1,true,true)
+ const slice=air.root.children[0]
+ if(o.compact)assert(slice.position.z<0)
+ const u=slice.material.uniforms
+ assert(u.gpuScale.value>u.heatScale.value&&u.focus.value===1)
  air.dispose()
  function simulate(load,blocked,state={cpu:26,gpu:25,ambient:23}){
   for(let s=0;s<180;s++)state=heatStep(state,heat,1,load,blocked)
@@ -232,6 +312,10 @@ for(const {ids,front} of rigs){
  }
  const idle=simulate(.12,false),peak=simulate(1,false),hot=simulate(1,true)
  const cooled=simulate(.12,false,hot)
+ let gpuIdle=peak
+ for(let i=0;i<180;i++)gpuIdle=heatStep(gpuIdle,heat,1,1,false,gpuLoadFor(1,false))
+ assert(gpuIdle.fan<peak.fan&&gpuIdle.gpu<peak.gpu-10)
+ assert(gpuIdle.ambient<peak.ambient&&gpuIdle.cpu<peak.cpu)
  for(const key of ['cpu','gpu','ambient']){
   assert(idle[key]<peak[key]&&peak[key]<hot[key])
   assert(Math.abs(idle[key]-cooled[key])<1)

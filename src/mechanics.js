@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {psuBuilder} from './psu'
-import {graphics,gpuPorts,record,storage,processorSize,memorySize,measurePart} from './hardware'
+import {graphics,gpuFanLayout,gpuPorts,record,storage,processorSize,memorySize,measurePart} from './hardware'
 const PI=Math.PI,Q=PI/2,tau=2*PI
 const dark=0x14171c,black=0x080a0e,al=0xb5bbc3,gun=0x3e444b,gold=0xd3a154
 export function machine({group,box,plane,circ,torus,wire,label,mesh,screw,vent,rotor,light,rgbLine}){
@@ -23,17 +23,16 @@ export function machine({group,box,plane,circ,torus,wire,label,mesh,screw,vent,r
   return u
  }
  function graphicsCard(p,a,mode){
-  const {dims:[L,H,D],fans,white:w,brand,label:title,finish:m,io,blower,low}=graphics(a)
+  const card=graphics(a)
+  const {dims:[L,H,D],white:w,brand,label:title,finish:m,io,blower,low}=card
   const top=16,base=top-D,mid=top-D/2
   const off=L/2,high=H/2
   const steel=m==='s'||m==='g',accent=m==='r'?0xb53026:m==='o'?0xbd8f50:m==='v'?0x909597:m==='i'?0x846bbd:steel?0x8a939e:w?0xced5dd:0x414853
   const col=w?0xe7e8ec:m==='s'?0x9ea3ac:m==='g'?0x434952:0x22252b
   const trim=w?0xbfc8cf:steel?0x363b45:0x333943
   const cover=group(p,0,base,0);cover.rotation.x=Q
-  const qty=blower?1:fans
-  const pitch=(L-12)/Math.max(qty,1)
-  const dia=Math.min(H-14,pitch-4,blower?78:low?68:108)
-  const holes=Array.from({length:qty},(_,i)=>[blower?off-dia*.67:(i-(qty-1)/2)*pitch,0,dia*.5+1])
+  const {count:qty,pitch,diameter:dia,offsets}=gpuFanLayout(card)
+  const holes=offsets.map(x=>[x,0,dia*.5+1])
   const sunk=Math.min(19,D*.44)
   // Bare PCB, power stages and parallel aluminium cooling fins.
   box(p,0x171d20,-2,top-5,0,L-9,1.7,H-8)

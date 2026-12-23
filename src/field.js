@@ -3,15 +3,41 @@
 // only changes with the assembly or intake restriction, not with every frame.
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b))
 const sq=x=>x*x
-export function airField(o,m,fans,blocked){
- const {R,L,U,B,Z,slot,cx,cy,compact}=o
- const bottom=compact?B+5:B+(o.hasDeck?18:99),back=compact?-Z+3:o.back+4
+// The impellers are recessed behind the shroud. Project their world-space
+// centres onto its intake face, and return heated air at the exposed fin edge.
+// In a sandwich case the same cooler faces the opposite side panel.
+function cardDucts(o,m,fans){
+ const {gpu:[x,y,z],compact,gDepth:d,gHeight:h,L}=o
+ const axis=compact?2:1,edge=compact?1:2
+ const face=o.gpu[axis]+16-d
+ const rotors=fans.filter(f=>f.key==='gpu')
+ const intake=m.gpuFans.offsets.map((offset,i)=>{
+  const rotor=rotors[i],center=rotor?.pos.slice()||[x+offset,y,z]
+  center[axis]=face
+  return {axis,center,r:rotor?.r||m.gpuFans.diameter*.48}
+ })
+ const outlets=(intake.length?intake:[{center:[x,y,z],r:o.len*.35}]).map(f=>{
+  const center=f.center.slice()
+  center[axis]=face+d*.60
+  center[edge]+=h/2
+  return {axis:edge,center,r:f.r,width:Math.max(9,d*.35)}
+ })
+ if(m.blower)outlets.splice(0,outlets.length,{axis:0,center:[L,compact?y:face+d*.5,compact?face+d*.5:z],r:h*.32,width:d*.4})
+ return {axis,edge,face,intake,outlets,blower:m.blower}
+}
+export function airField(o,m,fans,blocked,idleGPU=false){
+ const {R,L,U,B,Z,cx,cy,compact}=o
+ const card=cardDucts(o,m,fans)
+ const fanDrive=idleGPU?.32:1
+ const bottom=compact?B+5:B+(o.hasDeck?18:99),back=compact?-Z:o.back+4
  const low=[L,bottom,back],high=[R,U,Z-3]
  const step=compact?10:15
  const size=low.map((v,i)=>clamp(Math.round((high[i]-v)/step),6,40))
  const [nx,ny,nz]=size,delta=size.map((n,i)=>(high[i]-low[i])/n)
  const [dx,dy,dz]=delta,plane=nx*ny,n=plane*nz
  const arr=()=>new Float32Array(n),v=[arr(),arr(),arr()],heat=arr(),source=arr(),mask=arr(),pressure=arr(),div=arr()
+ const cardHeat=arr(),suction=arr(),discharge=arr()
+ let totalIn=0,totalOut=0
  const dirs=[-1,1,-nx,nx,-plane,plane]
  const links=new Int32Array(n*6).fill(-1)
  const inlets=[],outlets=[]
@@ -38,8 +64,9 @@ export function airField(o,m,fans,blocked){
   }
  }
  if(compact){
-  vent(2,1,[cx,cy,0],45);vent(2,-1,[o.gpu[0]-30,o.gpu[1],0],49)
-  vent(2,-1,[o.gpu[0]+64,o.gpu[1],0],46)
+  vent(2,1,[cx,cy,0],45)
+  if(!card.intake.length)vent(2,-1,o.gpu,52,false,true)
+  for(const f of card.intake)vent(2,-1,f.center,f.r,false,idleGPU)
  }
  if(!inlets.length){
   for(const y of [.22,.55,.82])vent(m.restriction<1?2:0,1,[R-42,bottom+(U-bottom)*y,18],46,false,true)
@@ -54,7 +81,7 @@ export function airField(o,m,fans,blocked){
   if(compact){
    if(Math.abs(z)<4&&y<U-48)return true
    if(Math.abs(x-px)<pw*.5&&Math.abs(y-py)<pd*.5&&Math.abs(z-pz)<ph*.5)return true
-   return Math.abs(x-gx)<o.len*.5&&Math.abs(y-gy)<o.gHeight*.5&&z<gz+14&&z>gz+16-o.gDepth
+   return Math.abs(x-gx)<o.len*.5&&Math.abs(y-gy)<o.gHeight*.5&&z<gz+16&&z>card.face
   }
   if(Math.abs(x-gx)<o.len*.5&&y<gy+16&&y>gy+16-o.gDepth&&Math.abs(z-gz)<o.gHeight*.5)return true
   if(Math.abs(x-px)<pd*.5&&Math.abs(y-py)<ph*.5&&Math.abs(z-pz)<pw*.5)return true
@@ -62,16 +89,33 @@ export function airField(o,m,fans,blocked){
   return m.water&&Math.abs(x-cx)<33&&Math.abs(y-cy)<33&&z<o.cooler[2]+43
  }
  for(let k=0,i=0;k<nz;k++)for(let j=0;j<ny;j++)for(let h=0;h<nx;h++,i++){
-  const x=L+dx*(h+.5),y=bottom+dy*(j+.5),z=back+dz*(k+.5)
+  const x=L+dx*(h+.5),y=bottom+dy*(j+.5)
+  // Sample the open portion of the first cell even when a thick vertical
+  // card leaves less than half a grid step between its fans and the grille.
+  const z=compact&&k===0?Math.min(back+dz*.5,(back+card.face)*.5):back+dz*(k+.5)
   if(solid(x,y,z)){mask[i]=1;continue}
   const q=[x,y,z],axial=blocked?.14:m.restriction
-  const card=compact?radial((x-gx)*.52,y-gy,z+46,44):radial((x-gx)*.44,y-slot+o.gDepth*.5,(z-o.gpu[2]-o.gHeight*.33)*.63,54)
+  const {axis,edge}=card,gap=card.face-q[axis]
+  if(gap>=0)for(const f of card.intake){
+   const s=Math.exp(-(sq((x-f.center[0])/(f.r*.85))+sq((q[edge]-f.center[edge])/(f.r*.85))))
+   suction[i]+=s*Math.exp(-sq(gap/step))*fanDrive
+   v[axis][i]+=s*Math.exp(-gap/f.r)*1.28*fanDrive
+  }
+  if(!card.blower)for(const f of card.outlets){
+   const dist=q[edge]-f.center[edge]
+   if(dist<0)continue
+   const s=Math.exp(-sq((x-f.center[0])/f.r)-sq((q[axis]-f.center[axis])/f.width))
+   discharge[i]+=s*Math.exp(-sq(dist/(step*1.25)))
+   const jet=s*Math.exp(-dist/32)*(card.intake.length?1.15*fanDrive:.16)
+   v[edge][i]+=jet
+   v[1][i]+=jet*.34
+  }
+  totalIn+=suction[i];totalOut+=discharge[i]
   const tower=radial(x-cx,y-cy,(z-o.cooler[2]-72)*.72,64)
   const rad=m.water?Math.exp(-sq((m.front?x-o.radiator[0]:y-o.radiator[1])/37)-sq((z-o.radiator[2])/69)-sq((m.front?y-o.radiator[1]:x-o.radiator[0])/(o.h.mm*.54))):0
-  source[i]=.174*card+(m.water?.21*rad:.14*tower)
-  v[0][i]=-(m.water||compact?0:.68*tower)
-  v[1][i]=.36*card+.17*tower+.053
-  v[2][i]=compact?0:.52*card
+  source[i]=m.water?.21*rad:.14*tower
+  v[0][i]-=m.water||compact?0:.68*tower
+  v[1][i]+=.17*tower+.053
   for(const f of openings){
    const a=f.axis,b=(a+1)%3,c=(a+2)%3,t=Math.abs(q[a]-f.center[a])
    const rb=q[b]-f.center[b],rc=q[c]-f.center[c],r=f.r+t*.22
@@ -91,8 +135,12 @@ export function airField(o,m,fans,blocked){
    else if(openings.some(f=>f.axis===a&&f.side===sign&&sq(q[(a+1)%3]-f.center[(a+1)%3])+sq(q[(a+2)%3]-f.center[(a+2)%3])<sq(f.r)))links[i*6+u]=-2
   }
  }
+ // Remove air at each fan and return the same flux at the heat sink.
+ // A centrifugal cooler exhausts through the slot directly to the room.
+ const flux=totalIn*(blocked?.47:.81)
  const count=arr()
  for(let i=0;i<n;i++)if(!mask[i]){
+  if(totalIn&&(totalOut||card.blower))div[i]+=flux*(suction[i]/totalIn-discharge[i]/(totalOut||1))
   for(let u=0;u<6;u++){
    const t=links[i*6+u],a=u>>1
    if(t>=0&&mask[t])links[i*6+u]=-1
@@ -116,32 +164,38 @@ export function airField(o,m,fans,blocked){
   const p=t=>t===-1?pressure[i]:t===-2?0:pressure[t]
   v[a][i]-=(p(r)-p(l))*.5
   if(l===-1&&v[a][i]<0||r===-1&&v[a][i]>0)v[a][i]=0
+  if(a===card.axis&&suction[i])v[a][i]=Math.max(v[a][i],suction[i]*1.06)
+  if(a===card.edge&&discharge[i])v[a][i]=Math.max(v[a][i],discharge[i]*(card.intake.length?1.18*fanDrive:.12))
  }
  // Upwind advection of a normalized heat tracer, not a measured temperature.
  for(let it=0;it<24;it++)for(let j=0;j<n;j++){
   const i=it%2?j:n-1-j
   if(!count[i])continue
-  let mixed=0,sum=0
+  let mixed=0,gpuMixed=0,sum=0
   for(let u=0;u<6;u++){
    const t=links[i*6+u]
    if(t===-1)continue
    const w=Math.max(0,v[u>>1][i]*(u%2?-1:1))+.032
-   mixed+=t<0?0:w*heat[t];sum+=w
+   if(t>=0){mixed+=w*heat[t];gpuMixed+=w*cardHeat[t]}
+   sum+=w
   }
-  heat[i]=Math.min(1,(mixed+source[i])/(sum+.012+source[i]))
+  const gpuSource=1.7*discharge[i]
+  const norm=sum+.012+source[i]+gpuSource
+  heat[i]=(mixed+source[i])/norm
+  cardHeat[i]=(gpuMixed+gpuSource)/norm
  }
  function sample(q){
   const pos=q.map((x,a)=>clamp((x-low[a])/delta[a]-.5,0,size[a]-1.00001))
   const [x,y,z]=pos.map(Math.floor),i=x+y*nx+z*plane
   const a=pos[0]-x,b=pos[1]-y,c=pos[2]-z
-  let vx=0,vy=0,vz=0,h=0,total=0
+  let vx=0,vy=0,vz=0,h=0,g=0,total=0
   for(let u=0;u<8;u++){
    const t=i+(u&1)+(u&2?nx:0)+(u&4?plane:0)
    if(mask[t])continue
    const w=(u&1?a:1-a)*(u&2?b:1-b)*(u&4?c:1-c)
-   vx+=v[0][t]*w;vy+=v[1][t]*w;vz+=v[2][t]*w;h+=heat[t]*w;total+=w
+   vx+=v[0][t]*w;vy+=v[1][t]*w;vz+=v[2][t]*w;h+=heat[t]*w;g+=cardHeat[t]*w;total+=w
   }
-  return [vx,vy,vz,h/(total||1)]
+  return [vx,vy,vz,h/(total||1),g/(total||1)]
  }
- return {sample,solid,inlets,outlets,low,high,blocked}
+ return {sample,solid,inlets,outlets,low,high,blocked,card}
 }

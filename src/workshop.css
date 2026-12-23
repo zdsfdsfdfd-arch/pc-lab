@@ -187,6 +187,16 @@ body.showAir #controls,body.showAir #tip,body.showAir #hud .airButton,body.showA
 .readouts span,.airClock span{font-size:12px;color:#bbc0c6}
 .readouts b{font-size:clamp(19px,1.64vw,26px);font-weight:610;font-variant-numeric:tabular-nums;color:#ffae70}
 .readouts [data-temp=gpu]{color:#6ad4ff}.readouts [data-temp=ambient]{color:#92c68b}
+.gpuAir{background:#192127;border:1px solid #344651;padding:9px 11px;border-radius:11px;margin-top:12px}
+.gpuSummary,.gpuMetrics{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
+.gpuSummary span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:560;color:#d8edf7}
+#gpuView{white-space:nowrap;border-radius:7px;padding:6px 9px;color:#aadff8;background:#283e4a;font:inherit}
+#gpuView:hover,#gpuView[aria-pressed=true]{background:#94def3;color:#15252d}
+.gpuMetrics{margin-top:7px;color:#cfdae2;font-variant-numeric:tabular-nums}
+#thermal .gpuMetrics label{margin:0;gap:6px;font-size:12px}
+#thermal .gpuMetrics input{margin:0;accent-color:#94def3}
+#gpuPercent{color:#90dcff;font-weight:600}
+#gpuCooling{text-align:right}
 .graphBox{background:#191c1f;padding:8px 11px 9px;border-radius:12px;margin:13px 0}
 .graphBox svg{width:100%;display:block}
 .airClock{display:flex;align-items:center;justify-content:flex-end;gap:7px}
@@ -208,9 +218,11 @@ body.showAir #controls,body.showAir #tip,body.showAir #hud .airButton,body.showA
 #thermal #sliceDepth{width:100%;margin:0;accent-color:#94def3;cursor:ew-resize}
 #thermal .depthControl label{margin-bottom:5px}
 .depthControl div{display:flex;justify-content:space-between;font-size:11px;color:#abb5bd}
-.showAir #workshopPorts,.showAir #marks,.showAir #hud .rowname button,.showAir #full{display:none}
+.showAir #workshopPorts,.showAir #workshopBoard,.showAir #marks,.showAir #hud .rowname button,.showAir #full{display:none}
 @media(max-width:800px){
  .flowKey{font-size:10px;bottom:5px;padding:5px 9px}
+ #thermal>.gpuAir{order:-3;margin-top:7px;padding:6px 10px}
+ #thermal .gpuMetrics,#thermal .gpuMetrics label{font-size:clamp(10px,3vw,12px)}
  #thermal{display:flex;flex-direction:column}
  #thermal>.loadMode,#thermal>.readouts{order:-3}
  #thermal>.flowControls{order:-2;margin-top:12px}

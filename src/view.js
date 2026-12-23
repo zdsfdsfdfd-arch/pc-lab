@@ -287,8 +287,25 @@ export function scene(pick){
   const old={angle,tilt,center,zoom,home}
   home={a:o.compact?.54:.31,t:.14,center:V(0,5,0)}
   airFrame=true;reset(true)
-  const dispose=runAirflow(s,groups,o,p,draw,el,reduceMotion.matches)
+  let full=null
+  const visibility=new Map([...Object.values(groups),shadow].filter(Boolean).map(obj=>[obj,obj.visible]))
+  function focusCard(on){
+   if(on&&!full){
+    full={angle,tilt,center,zoom,home}
+    for(const obj of visibility.keys())obj.visible=obj===groups.gpu
+    const [x,y,z]=o.gpu,offset=16-o.gDepth/2
+    home={a:o.compact?Math.PI-.26:.20,t:o.compact?.33:-.94,
+     center:o.compact?V(x,y,z+offset):V(x,y+offset,z),tight:true,span:o.gHeight+155,width:o.len+94}
+    reset(true)
+   }else if(!on&&full){
+    for(const [obj,visible] of visibility)obj.visible=visible
+    ;({angle,tilt,center,zoom,home}=full)
+    full=null
+   }
+  }
+  const dispose=runAirflow(s,groups,o,p,draw,el,reduceMotion.matches,focusCard)
   stopFlow=()=>{
+   focusCard(false)
    airFrame=false
    ;({angle,tilt,center,zoom,home}=old)
    dispose()

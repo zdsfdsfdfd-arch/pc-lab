@@ -2,7 +2,7 @@ import * as T from 'three'
 import {airField} from './field'
 
 function buildLines(field){
- const {low,high,solid,sample,inlets,outlets,blocked}=field
+ const {low,high,solid,sample,inlets,outlets,blocked,card}=field
  const step=(high[2]-low[2])<160?3.1:4.4
  const inside=q=>q.every((x,i)=>x>=low[i]&&x<=high[i])
  const advance=(q,v,s)=>q.map((x,i)=>x+s*v[i])
@@ -13,7 +13,7 @@ function buildLines(field){
    if(!inside(q)||solid(...q))break
    const v=sample(q),speed=norm(v)
    if(speed<.012)break
-   result.push({q,h:v[3],speed})
+   result.push({q,h:v[3],g:v[4],speed})
    const mid=advance(q,v,sign*.5*step/speed),d=sample(mid)
    let next=advance(q,d,step*sign/Math.max(.01,norm(d)))
    // Slide along a solid surface, preserving the tangential velocity.
@@ -32,20 +32,21 @@ function buildLines(field){
   }
   return result
  }
- const position=[],tangent=[],index=[],data=[],strand=[]
- function add(line,opacity){
-  if(line.length<9)return
+ const position=[],tangent=[],index=[],data=[],strand=[],gpu=[]
+ function add(line,opacity,local=false){
+  if(line.length<(local?3:9))return
   const phase=(strand.length*.312361)%1,base=position.length/3
   let time=0
   for(let i=0;i<line.length;i++){
    const {q,speed,h}=line[i],a=line[i-1]?.q||q,b=line[i+1]?.q||q
    const len=Math.hypot(...q.map((v,k)=>v-a[k]))
    time+=len/(.32+Math.min(1.8,speed)*.9)
-   const fade=Math.min(1,i/6,(line.length-1-i)/5)*opacity
+   const fade=Math.min(1,i/(local?2:6),(line.length-1-i)/(local?2:5))*opacity
    for(const side of [-1,1]){
     position.push(...q)
     tangent.push(...b.map((x,k)=>x-a[k]))
     data.push(side,time,phase,h)
+    gpu.push(line[i].g||0,local?1:0)
     strand.push(fade)
    }
    const v=base+2*i
@@ -67,9 +68,37 @@ function buildLines(field){
    for(let i=1;i<=far;i++){
     const outside=q.slice();outside[a]+=i*f.side*step
     outside[b]+=Math.cos(theta)*i*.26;outside[c]+=Math.sin(theta)*i*.26
-    traceIn.unshift({q:outside,speed:.8,h:f.exhaust?traceIn[0].h:0})
+    traceIn.unshift({q:outside,speed:.8,h:f.exhaust?traceIn[0].h:0,g:f.exhaust?traceIn[0].g:0})
    }
    add(f.exhaust?traceIn.reverse():traceIn,blocked&&!f.exhaust?.42:.91)
+  }
+ }
+ // Trace up to the impeller from the air side, then seed distinct hot
+ // streamlines along the fins. No segment traverses the solid card.
+ for(const f of card.intake)for(let j=0;j<13;j++){
+  const theta=j*2.399963,r=f.r*(.34+.48*Math.sqrt(j/13))
+  const q=f.center.slice()
+  q[0]+=Math.cos(theta)*r;q[card.edge]+=Math.sin(theta)*r
+  q[card.axis]-=.45
+  const line=trace(q,-1).slice(0,38)
+  if(card.axis===2&&line.length&&line.at(-1).q[2]-low[2]<step*1.2){
+   const at=line.at(-1).q
+   for(let i=1;i<=11;i++)line.push({q:[at[0],at[1],low[2]-step*i],speed:.8,h:0})
+  }
+  add(line.reverse(),1,true)
+ }
+ for(const f of card.outlets)for(let j=0;j<12;j++){
+  const q=f.center.slice(),s=(j+.5)/6-1
+  q[card.blower?card.edge:0]+=f.r*.88*s
+  q[card.axis]+=Math.sin(j*3.6)*f.width*.68
+  if(card.blower){
+   const line=Array.from({length:18},(_,i)=>({q:[q[0]-step*i,q[1]+i*.24,q[2]],h:0,g:1,speed:.9}))
+   add(line,1,true)
+  }else{
+   q[card.edge]+=.5
+   const line=trace(q,1).slice(0,48)
+   for(let i=0;i<line.length;i++)line[i].g=Math.max(line[i].g,.98*Math.exp(-i/22))
+   add(line,.94,true)
   }
  }
  // Interior tracers also reveal recirculation pockets which don't reach a vent.
@@ -81,6 +110,7 @@ function buildLines(field){
  const geo=new T.BufferGeometry()
  for(const [name,array,n] of [['position',position,3],['tangentFlow',tangent,3],['signals',data,4],['strength',strand,1]])
   geo.setAttribute(name,new T.Float32BufferAttribute(array,n))
+ geo.setAttribute('gpuFlow',new T.Float32BufferAttribute(gpu,2))
  geo.setIndex(index)
  return geo
 }
@@ -99,6 +129,8 @@ function ribbons(geo,uniforms,hidden){
   attribute vec3 tangentFlow;
   attribute vec4 signals;
   attribute float strength;
+  attribute vec2 gpuFlow;
+  varying vec2 card;
   varying vec4 flow;
   varying float alpha,depth;
   uniform float mode;
@@ -108,23 +140,24 @@ function ribbons(geo,uniforms,hidden){
    vec2 ortho=vec2(-dir.y,dir.x)/max(.01,length(dir));
    p.xy+=ortho*signals.x*(mode==1.?3.15:2.23);
    gl_Position=projectionMatrix*p;
-   flow=signals;alpha=strength;depth=position.z;
+   flow=signals;alpha=strength;depth=position.z;card=gpuFlow;
   }`,
   fragmentShader:ramp+`
   varying vec4 flow;
+  varying vec2 card;
   varying float alpha,depth;
-  uniform float phase,heatScale,weight,mode,zCut;
+  uniform float phase,gpuPhase,heatScale,gpuScale,weight,mode,zCut,focus;
   void main(){
    float particles=float(mode==1.);
-   float f=fract((phase-flow.y)/mix(152.,48.,particles)+flow.z);
+   float f=fract((mix(phase,gpuPhase,card.y)-flow.y)/mix(mix(152.,93.,card.y),48.,particles)+flow.z);
    float trace=pow(1.-f,mix(4.5,9.,particles));
    float dotGlow=exp(-20.*f);
    float edge=exp(-4.3*flow.x*flow.x);
    float body=mix(.24,0.,particles)+trace*.9+dotGlow*.62;
-   float a=edge*alpha*body*weight;
+   float a=edge*alpha*body*weight*mix(1.,card.y,focus);
    if(mode==2.)a*=1.-smoothstep(14.,44.,abs(depth-zCut));
    if(a<.012)discard;
-   gl_FragColor=vec4(mix(palette(flow.w*heatScale),vec3(1.),dotGlow*.6),min(a,1.));
+   gl_FragColor=vec4(mix(palette(flow.w*heatScale+card.x*gpuScale),vec3(1.),dotGlow*.6),min(a,1.));
   }`
  })
  material.forceSinglePass=true
@@ -136,10 +169,10 @@ function ribbons(geo,uniforms,hidden){
 export function streams(o,m,fans){
  const openings=fans.map(({mesh,key})=>{
   const axis=new T.Vector3(0,0,1).transformDirection(mesh.matrixWorld).toArray().map(Math.abs)
-  return {key,axis:axis.indexOf(Math.max(...axis)),pos:mesh.getWorldPosition(new T.Vector3()).toArray(),r:Math.min(85,mesh.getWorldScale(new T.Vector3()).x*55)}
+  return {key,axis:axis.indexOf(Math.max(...axis)),pos:mesh.getWorldPosition(new T.Vector3()).toArray(),r:Math.min(85,Math.abs(mesh.getWorldScale(new T.Vector3()).x)*55)}
  })
  const root=new T.Group(),sets=new Map()
- const uniforms={phase:{value:0},heatScale:{value:1},mode:{value:0},zCut:{value:0}}
+ const uniforms={phase:{value:0},gpuPhase:{value:0},heatScale:{value:1},gpuScale:{value:1},mode:{value:0},zCut:{value:0},focus:{value:0}}
  const size=90,map=new Uint8Array(size*size*4)
  const texture=new T.DataTexture(map,size,size)
  texture.magFilter=texture.minFilter=T.LinearFilter
@@ -148,10 +181,10 @@ export function streams(o,m,fans){
   uniforms:{...uniforms,tex:{value:texture}},
   vertexShader:'varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:ramp+`
-   varying vec2 st;uniform sampler2D tex;uniform float heatScale;
+   varying vec2 st;uniform sampler2D tex;uniform float heatScale,gpuScale;
    void main(){
     vec4 val=texture2D(tex,st);
-    float k=val.r*heatScale;
+    float k=val.r*heatScale+val.g*gpuScale;
     float d=abs(fract(k*8.)-.5);
     float ring=1.-smoothstep(0.,max(.01,fwidth(k)*8.),d);
     vec2 frame=min(st,1.-st);
@@ -162,37 +195,55 @@ export function streams(o,m,fans){
  }))
  slice.renderOrder=190;slice.material.forceSinglePass=true
  root.add(slice)
- let lastField,lastZ
- function updateSlice(field,depth){
-  const {low,high}=field
+ let lastField,lastZ,lastFocus
+ function updateSlice(field,depth,focus){
+  const low=field.low.slice(),high=field.high.slice()
+  if(focus){
+   const [gx,gy,gz]=o.gpu
+   low[0]=Math.max(low[0],gx-o.len/2-28)
+   high[0]=Math.min(high[0],gx+o.len/2+28)
+   low[1]=Math.max(low[1],gy-(o.compact?o.gHeight/2:o.gDepth)-55)
+   high[1]=Math.min(high[1],gy+(o.compact?o.gHeight/2:16)+55)
+   if(o.compact){
+    // The card sits behind the motherboard, with its fan face toward -Z.
+    high[2]=gz+16
+    depth=1-depth
+   }
+  }
   const z=low[2]+(high[2]-low[2])*depth
   uniforms.zCut.value=z
-  if(lastField===field&&lastZ===z)return
-  lastField=field;lastZ=z
+  if(lastField===field&&lastZ===z&&lastFocus===focus)return
+  lastField=field;lastZ=z;lastFocus=focus
   const w=high[0]-low[0],h=high[1]-low[1]
   slice.position.set((low[0]+high[0])/2,(low[1]+high[1])/2,z)
   slice.scale.set(w,h,1)
   for(let i=0;i<size*size;i++){
    const x=low[0]+w*((i%size)+.5)/size,y=low[1]+h*(Math.floor(i/size)+.5)/size
-   map[i*4]=Math.round(field.sample([x,y,z])[3]*255)
+   const v=field.sample([x,y,z])
+   map[i*4]=Math.round(v[3]*255)
+   map[i*4+1]=Math.round(v[4]*255)
    map[i*4+3]=field.solid(x,y,z)?0:255
   }
   texture.needsUpdate=true
  }
- return {root,update(time,load,blocked,visible,mode,depth,heat){
+ return {root,update(time,load,blocked,visible,mode,depth,cpu,gpu=cpu,gpuTime=time,focus=false,idleGPU=false){
   root.visible=visible
   if(!visible)return
-  if(!sets.has(blocked)){
-   const field=airField(o,m,openings,blocked)
+  const regime=Number(blocked)+2*Number(idleGPU&&m.gpuFans.count>0)
+  if(!sets.has(regime)){
+   const field=airField(o,m,openings,blocked,idleGPU)
    const geo=buildLines(field),lines=[ribbons(geo,uniforms,false),ribbons(geo,uniforms,true)]
-   root.add(...lines);sets.set(blocked,{field,geo,lines})
+   root.add(...lines);sets.set(regime,{field,geo,lines})
   }
-  for(const [state,{lines}] of sets)for(const line of lines)line.visible=state===blocked
+  for(const [state,{lines}] of sets)for(const line of lines)line.visible=state===regime
   uniforms.phase.value=time*166
+  uniforms.gpuPhase.value=gpuTime*143
+  uniforms.focus.value=Number(focus)
   uniforms.mode.value=mode
-  uniforms.heatScale.value=Math.min(1.55,.25+.34*load+.016*Math.max(0,heat-25))
+  uniforms.heatScale.value=Math.min(1.55,.18+.24*load+.017*Math.max(0,cpu-25))
+  uniforms.gpuScale.value=Math.min(1.45,.13+.024*Math.max(0,gpu-25))
   slice.visible=mode===2
-  if(slice.visible)updateSlice(sets.get(blocked).field,depth)
+  if(slice.visible)updateSlice(sets.get(regime).field,depth,focus)
  },dispose(){
   root.removeFromParent()
   for(const {geo,lines} of sets.values()){

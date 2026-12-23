@@ -203,9 +203,9 @@ export function check(p){
   else if(height>77&&!h.height)err('cooler','case','В Terra нужен низкопрофильный кулер высотой до 77 мм.')
   else if(height&&g&&!heights.some((x,i)=>height<=x&&gd<=allowed[i]-(gh>131?10:0)))err('cooler','gpu','В Terra кулер и видеокарта делят ширину корпуса. Перегородка не оставляет места для обоих компонентов.')
  }
- if(c?.a4h2o&&g&&graphics(g).exact){
-  const [,height,depth]=graphics(g).dims
-  if(depth>60||height>150)err('gpu','case','Для A4-H2O отведено три слота под карту. Размер по высоте и толщине '+height+' × '+depth+' мм превышает расчётный предел 150 × 60 мм.')
+ if(c?.a4h2o&&g){
+  const {dims:[,height,depth],exact}=graphics(g)
+  if(depth>60||height>150)err('gpu','case','Для A4-H2O отведено три слота под карту. '+(exact?'Размер карты':'Оценочный размер 3D-модели')+' по высоте и толщине '+height+' × '+depth+' мм превышает расчётный предел 150 × 60 мм.'+(exact?'':' Сверь габариты своей версии карты с документацией.'))
  }
  if(g&&s?.watt&&g.power>s.watt)err('psu','gpu','Ориентир для этой видеокарты — от '+g.power+' Вт. Сейчас выбран блок на '+s.watt+' Вт.')
  return errors
@@ -234,24 +234,24 @@ export function fix(arr,keep){
  const candidates={}
  for(let k of keys){
   if(!old[k]||keep===k||k==='ssd'||k==='paste'){candidates[k]=[old[k]];continue}
-  const sig=a=>JSON.stringify([a.socket,a.mem,a.atx,a.mini,a.high,a.limit,a.height,a.sockets,a.power,a.length,a.type==='gpu'&&graphics(a).exact?graphics(a).dims.slice(1):null,a.watt,a.itxOnly,a.atxPower,a.gpuWithRadiator,a.mm,a.front,a.mounts,a.count,form(a)])
+  const sig=a=>JSON.stringify([a.socket,a.mem,a.atx,a.mini,a.high,a.limit,a.height,a.sockets,a.power,a.length,a.type==='gpu'?graphics(a).dims.slice(1):null,a.watt,a.itxOnly,a.atxPower,a.gpuWithRadiator,a.mm,a.front,a.mounts,a.count,form(a)])
   let seen=new Set()
   candidates[k]=catalog[k].slice().sort((a,b)=>cost(a)-cost(b)).filter(a=>{let id=sig(a);if(seen.has(id))return false;seen.add(id);return true})
  }
  let best=Infinity,result=arr.slice()
  for(let c of candidates.case){
   if(cost(c)>=best)continue
-  let graphics,scoreG=Infinity
+  let gpuPair,scoreG=Infinity
   for(let g of candidates.gpu){
-   if(c?.a4h2o&&g&&graphics(g).exact&&(graphics(g).dims[1]>150||graphics(g).dims[2]>60))continue
+   if(c?.a4h2o&&g&&check({case:c,gpu:g}).length)continue
    if(cost(g)>=scoreG)continue
    if(g&&c?.limit&&g.length>c.limit)continue
    let ps=candidates.psu.find(s=>(!s||!c?.itxOnly||form(s)==='SFX'||c.atxPower&&form(s)==='ATX'&&!(g?.length>230))&&(!g||!s||s.watt>=g.power))
    if(ps===undefined)continue
    let score=cost(g)+cost(ps)
-   if(score<scoreG){scoreG=score;graphics={gpu:g,psu:ps}}
+   if(score<scoreG){scoreG=score;gpuPair={gpu:g,psu:ps}}
   }
-  if(!graphics)continue
+  if(!gpuPair)continue
   for(let b of candidates.board){
    if(tooLarge(c,b)||c?.itxOnly&&b&&!form(b))continue
    let r=candidates.ram.find(m=>!b||!m||m.mem===b.mem&&(motherboard(b).slots!==2||!(m.count>2)))
@@ -261,11 +261,11 @@ export function fix(arr,keep){
    for(let t of candidates.cpu){
     if(b&&t&&b.socket!==t.socket)continue
     let so=(t||b)?.socket
-    let h=candidates.cooler.find(h=>!h||((!so||h.sockets.includes(so))&&(h.aio?(!(h.front&&c?.gpuWithRadiator&&graphics.gpu?.length>c.gpuWithRadiator)&&(!radiatorFit(c,h,graphics.gpu,!!h.front))):(!c?.high||!h.height&&!c.itxOnly||h.height<=c.high))))
+    let h=candidates.cooler.find(h=>!h||((!so||h.sockets.includes(so))&&(h.aio?(!(h.front&&c?.gpuWithRadiator&&gpuPair.gpu?.length>c.gpuWithRadiator)&&(!radiatorFit(c,h,gpuPair.gpu,!!h.front))):(!c?.high||!h.height&&!c.itxOnly||h.height<=c.high))))
     if(h===undefined)continue
     let price=baseScore+cost(t)+cost(h)
     if(price<best){
-     const x={...old,case:c,board:b,ram:r,cpu:t,cooler:h,...graphics}
+     const x={...old,case:c,board:b,ram:r,cpu:t,cooler:h,...gpuPair}
      best=price;result=keys.map(k=>x[k]?.id||null)
     }
    }
