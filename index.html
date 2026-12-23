@@ -535,6 +535,30 @@ body.showAir #controls,body.showAir #tip,body.showAir #hud .airButton,body.showA
 #thermal #fanDefault{background:transparent;color:#bcc9cd;margin-left:auto}
 #thermal #fanDrag{display:flex;align-items:center;gap:6px;touch-action:none;cursor:grab;color:#97e9d3;background:#263e37}
 #thermal #fanHelp{font-size:12px;line-height:1.4;margin:8px 0 0;color:#bdc8ca}
+#fanSettings [hidden],#fanSettings[hidden]{display:none!important}
+.fanChosen,.fanFilter,.fanTotal{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.fanChosen strong{font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+#thermal #fanShop{font-weight:600;color:#a0e7ff}
+#fanQuery,#fanSize{font:inherit;font-size:13px;color:#e9eeee;background:#161c1e;border:1px solid #455254;border-radius:7px;padding:8px}
+#thermal #fanQuery{min-width:0;flex:1 1 auto;width:100%;height:36px}
+#thermal #fanSize{width:99px;flex:none;height:36px}
+#fanList{margin:8px 0;max-height:185px;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}
+#fanSettings #fanList button{display:flex;align-items:center;text-align:left;gap:8px;justify-content:space-between;line-height:1.25;width:100%;border:1px solid transparent;border-bottom-color:#354142;background:none}
+#fanList b,#fanList small{display:block}
+#fanList b{font-size:12px;font-weight:550}
+#fanList small{font-size:11px;color:#c4cecd;margin-top:4px}
+#fanList strong{white-space:nowrap;font-size:12px;font-weight:600;color:#ffbe91}
+#fanSettings #fanList button:hover{background:#2f393b}
+#fanSettings #fanList button[aria-pressed=true]{border-color:#64c5dc;color:white;background:#203a42}
+#thermal #fanControls #fanInstall,#thermal #fanControls #fanContinue{width:100%;background:#ffb575;color:#1c1916;font-weight:650}
+#thermal #fanControls :is(#fanInstall,#fanContinue):not(:disabled):hover{background:#ffc28b}
+#thermal #fanJob{font-size:13px;color:#ffd4b2;margin:10px 0;background:#182022;padding:10px;border-radius:8px}
+#thermal #fanJob p{font-size:12px;line-height:1.42;margin:6px 0 9px;color:#d9e4e6}
+#thermal #fanHelp.fanError{color:#ffb488}
+.fanTotal{font-size:12px;padding-top:9px;border-top:1px solid #394445;color:#c9d3d4}
+.fanTotal strong{color:white;font-size:14px}
+body.showAir:has(#fanLater:not([hidden])) #thermal:has(#fanJob:not([hidden]))>:not(#fanControls):not(.readouts){display:none}
+@media(max-width:800px){#fanList{max-height:141px}}
 #fanControls svg,.fanGhost{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .fanGhost{position:fixed;top:0;left:0;pointer-events:none;z-index:200;background:#182129dc;border:2px solid #a4ffe0;padding:7px;width:64px;height:64px;border-radius:12px;color:#b1faef}
 .fanTargets{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:4}
@@ -579,6 +603,14 @@ body.showAir #controls,body.showAir #tip,body.showAir #hud .airButton,body.showA
 #thermal .gpuMetrics input{margin:0;accent-color:#94def3}
 #gpuPercent{color:#90dcff;font-weight:600}
 #gpuCooling{text-align:right}
+.psuAir{background:#201f29;border:1px solid #433948;padding:9px 11px;border-radius:11px;margin-top:10px}
+.psuAir [data-temp]{color:#d6b7ff;white-space:nowrap;font-size:15px}
+.psuAir .gpuSummary span{color:#f2e8ff}
+#thermal .psuAir label{margin:7px 0;font-size:12px}
+#psuView{white-space:nowrap;border-radius:7px;padding:6px 9px;color:#e0c9ff;background:#433655;font:inherit}
+#psuView:hover,#psuView[aria-pressed=true]{background:#d2b1ff;color:#21172f}
+#thermal #psuPath{margin:0;font-size:12px;line-height:1.42;color:#cfc8d9}
+#thermal #psuPath.warn{color:#ffba92}
 .graphBox{background:#191c1f;padding:8px 11px 9px;border-radius:12px;margin:13px 0}
 .graphBox svg{width:100%;display:block}
 .airClock{display:flex;align-items:center;justify-content:flex-end;gap:7px}
@@ -604,6 +636,7 @@ body.showAir #controls,body.showAir #tip,body.showAir #hud .airButton,body.showA
 @media(max-width:800px){
  .flowKey{font-size:10px;bottom:5px;padding:5px 9px}
  #thermal>.gpuAir{order:-3;margin-top:7px;padding:6px 10px}
+ #thermal>.psuAir{order:-1;margin-top:7px;padding:6px 10px}
  #thermal .gpuMetrics,#thermal .gpuMetrics label{font-size:clamp(10px,3vw,12px)}
  #thermal{display:flex;flex-direction:column}
  #thermal>.loadMode,#thermal>.readouts{order:-3}
@@ -753,7 +786,7 @@ body[data-money=UZS] .rigBottom{flex-wrap:wrap}
 </main>
 <input id="modelInput" type="file" accept=".glb" hidden><dialog id="modal"></dialog>
 <div id="toast" role="status"></div>
-<div id="siteStart" style="position:fixed;inset:0;background:#191b1c;display:grid;place-content:center;text-align:center;z-index:5000"><strong style="font-size:30px;color:white">PC <span style="color:#ffa75e">Lab</span></strong><p id="siteHint" style="color:#c3c9cb;max-width:360px;padding:14px">Открываем мастерскую…</p><noscript>Для работы нужен JavaScript.</noscript></div><script defer src="./lab.js?v=fc6d63851a2a" onerror="document.getElementById('siteHint').textContent='Не удалось загрузить мастерскую. Проверь соединение и обнови страницу.'"></script><!--The MIT License
+<div id="siteStart" style="position:fixed;inset:0;background:#191b1c;display:grid;place-content:center;text-align:center;z-index:5000"><strong style="font-size:30px;color:white">PC <span style="color:#ffa75e">Lab</span></strong><p id="siteHint" style="color:#c3c9cb;max-width:360px;padding:14px">Открываем мастерскую…</p><noscript>Для работы нужен JavaScript.</noscript></div><script defer src="./lab.js?v=ba98a037a693" onerror="document.getElementById('siteHint').textContent='Не удалось загрузить мастерскую. Проверь соединение и обнови страницу.'"></script><!--The MIT License
 
 Copyright © 2010-2025 three.js authors
 
