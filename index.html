@@ -863,6 +863,181 @@ body[data-money=UZS] .rigBottom{flex-wrap:wrap}
 @media(max-width:640px),(max-height:610px){.guideOpen .camtools{display:none}}
 @media(max-height:690px){.guideNote{display:none}#boardPanel article{min-height:0}}
 @media(max-height:570px){#boardPanel{display:block;overflow:auto}.guideList{overflow:visible}.mapChip{font-size:10px}}
+/* Airflow inspector */
+#modal.airReport{
+ --pad:18px;--line:#ffffff14;--well:#23282e;--quiet:#aeb8c4;--accent:#8cdef9;
+ background:#171b20;border-color:#30373d;color:#f0f3f6;scrollbar-color:#414950 transparent;
+ scrollbar-width:thin;scroll-padding-top:66px
+}
+#modal.airReport .body{padding:14px var(--pad) 26px}
+#modal.airReport .dhead{background:#171b20;border-bottom:1px solid var(--line);padding:13px var(--pad);gap:8px;z-index:4}
+#modal.airReport .dhead h2{font-size:19px;font-weight:620;letter-spacing:-.45px;margin:0}
+.airGlyph{display:inline-block;flex-shrink:0;width:16px;height:16px}
+#modal.airReport .airClock{margin-left:auto;gap:5px}
+.airClock #airTime{margin:0 5px 0 0;font-size:12px;font-variant-numeric:tabular-nums}
+#modal.airReport .airClock button,.airReport .gpuSummary button{display:grid;place-items:center;width:31px;height:31px;border-radius:9px;background:#ffffff0b;color:#d0dae4;border:1px solid var(--line);padding:0}
+#modal.airReport .airClock button:hover,.airReport .gpuSummary button:hover{background:#39414c;color:#fff}
+#pauseAir:not(.paused) svg+svg,#pauseAir.paused svg:first-child{display:none}
+#modal.airReport button:focus-visible,#modal.airReport summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#thermal .loadMode{background:#111419;border:1px solid var(--line);gap:3px;border-radius:12px}
+#thermal .loadMode button{display:flex;justify-content:center;align-items:center;gap:6px;font-size:12px;color:#b7c2cf;height:31px;font-weight:510}
+#thermal .loadMode button:hover:not([aria-pressed=true]){background:#ffffff09;color:white}
+#thermal .powerMode button[aria-pressed=true]{color:#26180d;background:#ffb476}
+#thermal .readouts{margin:12px 0 0;gap:8px}
+#thermal .gauge{--tone:#ffad67;background:linear-gradient(165deg,color-mix(in srgb,var(--tone) 8%,var(--well)),var(--well) 70%);border-radius:13px;border:1px solid color-mix(in srgb,var(--tone) 14%,#292c32);min-width:0;padding:12px 10px 27px;gap:4px;position:relative;overflow:hidden}
+#thermal .gpu{--tone:#ff7498}
+#thermal .ambient{--tone:#78d5aa}
+#thermal .gauge span{display:flex;align-items:center;gap:6px;color:#d4dae1;font-weight:470;font-size:12px;white-space:nowrap}
+#thermal .gauge .airGlyph,#thermal .gauge b,.trend{color:var(--tone)}
+#thermal .gauge b{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:clamp(21px,1.85vw,27px);letter-spacing:-.7px;line-height:1.23}
+#thermal .gauge small{font-size:11px}
+.trend{position:absolute;bottom:-1px;left:0;width:100%;height:25px}
+#thermal .flowControls,#thermal .gpuAir,#thermal .psuAir,#thermal .graphBox{
+ border:1px solid var(--line);background:var(--well);border-radius:15px;margin:12px 0 0;padding:13px
+}
+.airSectionTitle{display:flex;align-items:center;font-size:14px;font-weight:570;gap:8px;margin:0 0 11px}
+.airSectionTitle .airGlyph{color:var(--accent);width:18px;height:18px}
+#thermal .flowControls .loadMode{background:#171b20;padding:3px;border-radius:10px}
+#thermal .flowControls .loadMode button{font-size:12px;gap:4px;height:29px}
+#thermal .flowControls .loadMode button[aria-pressed=true]{background:#91dff9;color:#102530;font-weight:620}
+#thermal .volume{margin-top:10px;background:none;border:0;padding:0}
+#thermal .sourceChoice{margin:0;gap:6px}
+#thermal .sourceChoice button{font-weight:490;height:30px;padding:4px 6px;background:#ffffff05;color:#c4cdd8;box-shadow:inset 0 0 0 1px var(--line)}
+#thermal .sourceChoice button[aria-pressed=true]{background:color-mix(in srgb,var(--ink,#b7d3e7) 13%,var(--well));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink,#b7d3e7) 42%,transparent);color:#fff}
+#thermal .traceRoute{display:block;margin:14px 0 10px;border-top:1px solid var(--line);padding:12px 0 1px;font-size:12px;color:#d8dee7}
+#thermal .traceRoute:has(#routeBars[hidden]){display:flex}
+#thermal #routeBars[hidden]+#routeOut{color:#ade5fc;font-weight:550}
+#thermal #routeTitle{font-weight:530}
+#thermal #routeBars:not([hidden]){height:7px;margin:8px 0 7px;border-radius:4px;overflow:hidden}
+#thermal #routeBars span{border-radius:0}
+#thermal #routeOut{display:flex;justify-content:space-between;align-items:center;gap:6px 10px;flex-wrap:wrap;color:#b7c1cd}
+#thermal #routeOut span{display:flex;gap:5px;align-items:center}
+#thermal #routeOut span:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--mark)}
+#thermal #routeOut strong{font:inherit;color:#f5f8ff;font-weight:600;font-variant-numeric:tabular-nums}
+#thermal .swirlTools{border:0;margin-top:8px}
+#thermal .swirlTools label{color:#d5dce4}
+#thermal #jetView,#thermal #gpuBack{display:flex;gap:6px;align-items:center;margin-left:auto;color:#9ee1fd;border-radius:8px;background:#85cbff13;padding:6px 10px;font:500 12px Onest,sans-serif;white-space:nowrap}
+#thermal .flowData{margin-top:11px;border-top:1px solid var(--line);color:var(--quiet)}
+.flowData summary{display:flex;align-items:center;gap:8px;padding:11px 0 0;font-weight:510;font-size:13px;list-style:none}
+.flowData summary::-webkit-details-marker{display:none}
+.flowData summary b{margin-left:auto;color:#ade5fc;font-weight:580}
+.flowData summary .airGlyph:first-child{color:#9bdaee}
+.flowData[open] summary{margin-bottom:10px}
+.flowData[open] summary svg:last-child{transform:rotate(180deg)}
+#thermal #fanControls{border:1px solid var(--line);border-radius:13px;margin-top:11px}
+#thermal #fanToggle{height:46px;background:var(--well);font-size:14px;padding:0 13px;gap:9px}
+#thermal #fanToggle svg{color:#9bd9f8}
+#thermal #fanToggle span{background:#91dff914;color:#ace3f9;padding:3px 9px;border-radius:8px}
+#thermal .gpuAir,#thermal .psuAir{--tint:#ff82a0;padding:13px 14px}
+#thermal .psuAir{--tint:#c9a2ff}
+.airReport .gpuSummary{display:grid;grid-template-columns:36px 1fr 31px;gap:10px}
+.airReport .gpuSummary i{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;color:var(--tint);background:color-mix(in srgb,var(--tint) 11%,transparent)}
+.gpuSummary i .airGlyph{width:21px;height:21px}
+.gpuSummary div{min-width:0}
+.gpuSummary small{display:block;color:var(--tint);font-weight:520;font-size:11px;margin-bottom:2px}
+#thermal .gpuSummary span{display:block;white-space:normal;color:#f4f7fa;overflow-wrap:anywhere;font-weight:520;line-height:1.34;font-size:13px}
+#thermal .gpuSummary button[aria-pressed=true]{color:#131820;background:var(--tint)}
+#thermal .gpuMetrics,.backRoute{border-top:1px solid var(--line);margin:11px 0 0;padding-top:11px;gap:7px;color:#c4ced9;font-size:12px}
+#thermal .backRoute{display:flex;align-items:center;justify-content:space-between;margin-top:9px;padding-top:8px}
+#gpuExit{line-height:1.42;color:#c3cdd9}
+#thermal #gpuBack[aria-pressed=true]{background:#9bdff9;color:#162631}
+#thermal #gpuPercent{color:var(--tint)}
+#thermal .psuAir label{margin:12px 0 9px}
+#thermal #psuPath{color:var(--quiet)}
+#thermal label input[type=checkbox]:not(#fanControls input){
+ appearance:none;position:relative;border-radius:20px;background:#4b545d;border:0;cursor:pointer;width:29px;height:17px;min-height:17px;padding:0;box-sizing:border-box;flex-shrink:0;vertical-align:middle;margin:0;transition:background .14s
+}
+#thermal label input[type=checkbox]:not(#fanControls input):before{content:"";position:absolute;width:13px;height:13px;border-radius:50%;top:2px;left:2px;background:#f1f6f9;transition:transform .14s}
+#thermal label input[type=checkbox]:not(#fanControls input):checked{background:var(--tint,#91defa)}
+#thermal label input[type=checkbox]:not(#fanControls input):checked:before{background:#15212c;transform:translateX(12px)}
+.graphBox .airSectionTitle .airGlyph{width:18px;height:18px}
+#chartRange{margin-left:auto;color:var(--quiet);font-size:12px;font-variant-numeric:tabular-nums;font-weight:450}
+#thermal .airResult{border:1px solid color-mix(in srgb,currentColor 13%,transparent);border-radius:14px}
+#thermal .gpuSummary button:hover,#thermal #gpuBack:hover,#thermal #jetView:hover{filter:brightness(1.18)}
+#thermal label:has(input[type=checkbox]){cursor:pointer}
+.chartLegend{display:flex;justify-content:center;gap:17px;font-size:11px;color:#c3cdd5}
+.chartLegend span:before{content:"";display:inline-block;width:8px;height:3px;vertical-align:3px;margin-right:5px;border-radius:3px;background:#ffae70}
+.chartLegend span:nth-child(2):before{background:#ff6389}
+.chartLegend span:nth-child(3):before{background:#92c68b}
+.chartLegend span:nth-child(4):before{background:#c6a2ff}
+@media(max-width:800px){
+ #modal.airReport{--pad:12px}
+ #modal.airReport .dhead{padding:8px 12px}
+ #modal.airReport .dhead h2{font-size:16px}
+ #thermal .gauge{padding:8px 8px 19px}
+ #thermal .gauge span{font-size:11px;gap:5px}
+ #thermal .gauge b{font-size:20px}
+ .trend{height:19px}
+ #thermal .readouts{gap:6px;margin-top:9px}
+ #thermal>.flowControls{order:-3}
+ #thermal .flowControls,#thermal .gpuAir,#thermal .psuAir{padding:10px;margin-top:9px}
+ #thermal .flowControls .loadMode button,#thermal .gpuMetrics,#thermal .gpuMetrics label{font-size:11px}
+ #thermal .gpuSummary{gap:8px}
+ #thermal .gpuSummary span{font-size:12px}
+ #thermal .gpuMetrics{flex-wrap:wrap}
+}
+@media(max-width:370px){
+ #modal.airReport .airClock #airTime,.gauge .airGlyph,.loadMode .airGlyph{display:none}
+ #thermal .gauge span{font-size:10px}
+ #thermal .flowControls .loadMode button{font-size:10px}
+}
+/* Game tests share the airflow clock, pause control and temperature history. */
+#thermal .gameBench{order:-3;border:1px solid var(--line);background:var(--well);border-radius:14px;margin:11px 0 0;color:#edf3f8;overflow-wrap:anywhere}
+.gameBench summary{list-style:none;cursor:pointer}
+.gameBench summary::-webkit-details-marker{display:none}
+#thermal .gameBench>summary{display:flex;align-items:center;gap:9px;min-height:45px;font-size:14px;font-weight:560;padding:0 13px;border-radius:13px}
+.gameBench>summary .airGlyph:first-child{color:#ffb577;width:19px;height:19px}
+.gameBench>summary:hover{background:#ffffff09}
+.gameBench[open]>summary .airGlyph:last-child{transform:rotate(180deg)}
+.gameTag{margin-left:auto;background:#f9a15319;color:#ffc28c;font-size:12px;padding:3px 9px;border-radius:8px;font-weight:520}
+.gamesBody{padding:0 12px 13px;font-size:12px}
+#thermal .gamesBody small{color:#adb9c7;font-size:11px;display:block;line-height:1.45;margin-top:5px}
+.gameGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#thermal .gameGrid button{font:510 12px Onest,sans-serif;line-height:1;padding:0 1px;color:#c7d2dc;background:#171c21;border-radius:8px;height:32px}
+#thermal .gameGrid button:hover{background:#414b56;color:white}
+#thermal .gameGrid button[aria-pressed=true]{color:#25180e;background:#ffb97b}
+.gameTest{padding:14px 0 12px;border-bottom:1px solid var(--line)}
+.benchLine{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-weight:550;line-height:1.35}
+.benchLine span{font-size:11px;color:#bcc8d6;font-weight:450}
+#thermal .gameTitle{font-size:16px;font-weight:610;letter-spacing:-.25px}
+.ownRig{margin:4px 0 10px;color:#c6cfdb;font-size:12px}
+#thermal .runGame{font:550 13px Onest,sans-serif;display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:36px;border-radius:9px;background:#473429;box-shadow:inset 0 0 0 1px #ffb77555;color:#ffcf9e}
+#thermal .runGame:hover{background:#563e2e;box-shadow:inset 0 0 0 1px #ffb775}
+.gameTrack{height:4px;margin:8px 0;border-radius:5px;background:#ffffff10;overflow:hidden}
+.gameTrack i{display:block;height:100%;background:#ffb577;border-radius:5px}
+.runResult{color:#ffcca1;font:530 12px/1.5 Onest,sans-serif}
+.benchFilter{margin:11px 0 0;color:#c1cbd7}
+#thermal .benchFilter select{width:110px;font:510 12px Onest,sans-serif;border:1px solid #ffffff1f;background:#191e24;color:#e7f3ff;padding:5px 8px;border-radius:7px;cursor:pointer}
+.benchTitle{font-size:14px;margin:15px 0 8px}
+.gameClip,.gameRun{padding:11px;background:#191e24;border-radius:11px;margin-top:7px}
+.gameClip>b,.gameRun>b{display:block;color:#edf3f8;font-size:12px;font-weight:550;margin:8px 0 0;line-height:1.45}
+#thermal .gameClip>small{margin:2px 0 0}
+.benchLine .matchGrade{font-size:11px;padding:3px 7px;border-radius:6px;color:#ced4da;background:#363c43;font-weight:530}
+.benchLine .same{background:#65d3a91a;color:#8ce5b6}
+.benchLine .one{background:#f0c36b17;color:#f4cb82}
+.chapters{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+#gameBench a{display:inline-flex;align-items:center;gap:5px;font:500 12px Onest,sans-serif;text-decoration:none;line-height:1.35;color:#a6dbf8}
+#gameBench .chapter{color:#e9edf3;background:#2b323a;border-radius:7px;padding:8px;gap:6px;font-size:11px;min-height:30px}
+#gameBench .chapter:hover{background:#3f4854}
+#gameBench .chapter b{font-weight:570;font-variant-numeric:tabular-nums}
+.chapter .airGlyph{color:#ff827d;fill:currentColor;width:11px;height:11px}
+#gameBench a:hover{color:white}
+#gameBench .searchClips{margin-top:10px}
+#gameBench .searchClips svg,#gameBench .runSource svg{width:14px;height:14px}
+#gameBench .gameMore{display:flex;align-items:center;gap:8px;margin:8px 0;font:500 11px Onest,sans-serif;color:#b5c2cf}
+.gameMore span{flex-shrink:0}
+#gameBench .gameMore select{min-width:0;width:100%;height:30px;color:#c2e6fc;background:#1b2026;border:1px solid var(--line);border-radius:7px;font:500 11px Onest,sans-serif;padding:0 5px;text-overflow:ellipsis;cursor:pointer}
+.fpsReadout{display:grid;grid-template-columns:1fr 1fr;margin:10px 0 8px;gap:10px;border-block:1px solid var(--line);padding:9px 0;color:#b6c3d0;font-size:11px}
+.fpsReadout strong{font-size:21px;line-height:1.15;color:#95e2ff;margin-right:3px;font-weight:610}
+.fpsReadout>div+div strong{color:#c2b2ff}
+#gameBench a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:800px){
+ #thermal .gameBench{margin-top:9px}
+ .gamesBody{padding:0 10px 10px}
+ #thermal .gameGrid button{font-size:11px}
+ #thermal .gameBench>summary{min-height:39px;font-size:13px;padding:0 10px}
+}
+@media(max-width:370px){#thermal .gameGrid button{font-size:10px}.fpsReadout strong{display:block}}
 </style><link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzNiAzOCIgd2lkdGg9IjM2IiBoZWlnaHQ9IjM4IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZjlkNDkiIHN0cm9rZS13aWR0aD0iMy4xIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTggMiAzMyAxMC41IDE4IDE5IDMgMTAuNVogTTMgMTAuNVYyN0wxOCAzNiAzMyAyN1YxMC41TTE4IDE5VjM2Ii8+PHBhdGggZD0ibTEwLjUgMTV2Ny42bDcuNSA0LjUgNy41LTQuNVYxNSIgc3Ryb2tlLXdpZHRoPSIyLjgiLz48L3N2Zz4="></head><body><header>
  <button class="brand" data-act="design" aria-label="PC Lab. Мастерская">
  <svg viewBox="0 0 36 38" width="36" height="38" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linejoin="round"><path d="M18 2 33 10.5 18 19 3 10.5Z M3 10.5V27L18 36 33 27V10.5M18 19V36"/><path d="m10.5 15v7.6l7.5 4.5 7.5-4.5V15" stroke-width="2.8"/></svg>
@@ -896,7 +1071,7 @@ body[data-money=UZS] .rigBottom{flex-wrap:wrap}
 </main>
 <input id="modelInput" type="file" accept=".glb" hidden><dialog id="modal"></dialog>
 <div id="toast" role="status"></div>
-<div id="siteStart" style="position:fixed;inset:0;background:#191b1c;display:grid;place-content:center;text-align:center;z-index:5000"><strong style="font-size:30px;color:white">PC <span style="color:#ffa75e">Lab</span></strong><p id="siteHint" style="color:#c3c9cb;max-width:360px;padding:14px">Открываем мастерскую…</p><noscript>Для работы нужен JavaScript.</noscript></div><script defer src="./lab.js?v=36b35114fee3" onerror="document.getElementById('siteHint').textContent='Не удалось загрузить мастерскую. Проверь соединение и обнови страницу.'"></script><!--The MIT License
+<div id="siteStart" style="position:fixed;inset:0;background:#191b1c;display:grid;place-content:center;text-align:center;z-index:5000"><strong style="font-size:30px;color:white">PC <span style="color:#ffa75e">Lab</span></strong><p id="siteHint" style="color:#c3c9cb;max-width:360px;padding:14px">Открываем мастерскую…</p><noscript>Для работы нужен JavaScript.</noscript></div><script defer src="./lab.js?v=66adcf5f393f" onerror="document.getElementById('siteHint').textContent='Не удалось загрузить мастерскую. Проверь соединение и обнови страницу.'"></script><!--The MIT License
 
 Copyright © 2010-2025 three.js authors
 
