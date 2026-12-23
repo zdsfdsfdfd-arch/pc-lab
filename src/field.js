@@ -1,6 +1,6 @@
 // Coarse finite-volume teaching model. Velocities have relative units.
-// The 3-D pressure solve redirects fan jets around obstructions. The field
-// only changes with the assembly or intake restriction, not with every frame.
+// Pressure projects fan jets around obstacles. Re-solve only on a change
+// of mounting, fan controls, intake restriction or GPU cooling mode.
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b))
 const sq=x=>x*x
 // The impellers are recessed behind the shroud. Project their world-space
@@ -14,7 +14,7 @@ function cardDucts(o,m,fans){
  const intake=m.gpuFans.offsets.map((offset,i)=>{
   const rotor=rotors[i],center=rotor?.pos.slice()||[x+offset,y,z]
   center[axis]=face
-  return {axis,center,r:rotor?.r||m.gpuFans.diameter*.48}
+  return {axis,center,r:rotor?.r||m.gpuFans.diameter*.48,spin:m.alternate&&i%2?-1:1}
  })
  const outlets=(intake.length?intake:[{center:[x,y,z],r:o.len*.35}]).map(f=>{
   const center=f.center.slice()
@@ -23,11 +23,17 @@ function cardDucts(o,m,fans){
   return {axis:edge,center,r:f.r,width:Math.max(9,d*.35)}
  })
  if(m.blower)outlets.splice(0,outlets.length,{axis:0,center:[L,compact?y:face+d*.5,compact?face+d*.5:z],r:h*.32,width:d*.4})
+ // Only cards with a vented backplate and a short PCB have a straight
+ // flow-through path. In a sandwich chassis the divider is behind the card.
+ const pass=m.gpuFans.bypass
+ if(pass&&!compact)outlets.push({axis,center:[x+pass.x,y+16,z],r:pass.r,width:pass.r,through:true})
  return {axis,edge,face,intake,outlets,blower:m.blower}
 }
 export function airField(o,m,fans,blocked,idleGPU=false){
  const {R,L,U,B,Z,cx,cy,compact}=o
  const card=cardDucts(o,m,fans)
+ card.stopped=idleGPU&&m.alternate
+ if(card.stopped)card.intake=[]
  const fanDrive=idleGPU?.32:1
  const bottom=compact?B+5:B+(o.hasDeck?18:99),back=compact?-Z:o.back+4
  const low=[L,bottom,back],high=[R,U,Z-3]
@@ -43,14 +49,17 @@ export function airField(o,m,fans,blocked,idleGPU=false){
  const inlets=[],outlets=[]
  // Positive face is the high-coordinate wall. Radiator fans share
  // one aperture with the grille, even with push/pull mounting.
- function vent(axis,side,xyz,r,exhaust=false,passive=false){
+ function vent(axis,side,xyz,r,exhaust=false,passive=false,drive=1){
   const center=xyz.slice()
   center[axis]=side>0?high[axis]:low[axis]
   const group=exhaust?outlets:inlets
   if(!group.some(f=>f.axis===axis&&f.side===side&&Math.hypot(...f.center.map((p,i)=>p-center[i]))<r*.65))
-   group.push({axis,side,center,r,exhaust,passive})
+   group.push({axis,side,center,r,exhaust,passive,drive})
  }
- for(const f of fans){
+ if(m.vents)for(const f of m.vents){
+  if(f.drive>0)vent(f.axis,f.side,f.pos,f.r,f.exhaust,false,f.drive)
+ }
+ else for(const f of fans){
   const [x,y,z]=f.pos
   if(f.key==='radiator'){
    if(m.front)vent(0,1,f.pos,f.r)
@@ -68,11 +77,22 @@ export function airField(o,m,fans,blocked,idleGPU=false){
   if(!card.intake.length)vent(2,-1,o.gpu,52,false,true)
   for(const f of card.intake)vent(2,-1,f.center,f.r,false,idleGPU)
  }
- if(!inlets.length){
+ if(m.vents){
+  // No powered intake or exhaust: air can still seep through unused grilles.
+  // Never draw two streams in opposite directions through one aperture.
+  const passive=(a,side,pos,r,exhaust)=>{
+   const b=(a+1)%3,c=(a+2)%3
+   if([...inlets,...outlets].every(v=>v.axis!==a||v.side!==side||Math.hypot(v.center[b]-pos[b],v.center[c]-pos[c])>=v.r+r))
+    vent(a,side,pos,r,exhaust,true,.6)
+  }
+  if(!inlets.length)passive(1,-1,[R*.45,bottom,8],35,false)
+  if(!outlets.length)passive(1,1,[cx,U,10],34,true)
+  if(!outlets.length||!inlets.length)passive(0,-1,[L,cy-56,22],25,!!inlets.length)
+ }else if(!inlets.length){
   for(const y of [.22,.55,.82])vent(m.restriction<1?2:0,1,[R-42,bottom+(U-bottom)*y,18],46,false,true)
  }
- if(!outlets.length)vent(1,1,[cx,0,9],62,true,true)
- if(!compact&&!m.exhaust)vent(0,-1,[L,U-80,15],53,true,true)
+ if(!m.vents&&!outlets.length)vent(1,1,[cx,0,9],62,true,true)
+ if(!m.vents&&!compact&&!m.exhaust)vent(0,-1,[L,U-80,15],53,true,true)
  const openings=[...inlets,...outlets]
  const radial=(a,b,c,r)=>Math.exp(-(a*a+b*b+c*c)/(r*r))
  const [gx,gy,gz]=o.gpu,[px,py,pz]=o.psu
@@ -97,18 +117,24 @@ export function airField(o,m,fans,blocked,idleGPU=false){
   const q=[x,y,z],axial=blocked?.14:m.restriction
   const {axis,edge}=card,gap=card.face-q[axis]
   if(gap>=0)for(const f of card.intake){
-   const s=Math.exp(-(sq((x-f.center[0])/(f.r*.85))+sq((q[edge]-f.center[edge])/(f.r*.85))))
+   const a=(x-f.center[0])/f.r,b=(q[edge]-f.center[edge])/f.r
+   const radius=a*a+b*b
+   const s=Math.exp(-radius/.86)*(1-.72*Math.exp(-radius/.07))
    suction[i]+=s*Math.exp(-sq(gap/step))*fanDrive
-   v[axis][i]+=s*Math.exp(-gap/f.r)*1.28*fanDrive
+   const near=s*Math.exp(-gap/f.r)*fanDrive
+   v[axis][i]+=near*1.55
+   v[0][i]-=near*(a*.54+b*.27*f.spin)
+   v[edge][i]-=near*(b*.54-a*.27*f.spin)
   }
   if(!card.blower)for(const f of card.outlets){
-   const dist=q[edge]-f.center[edge]
+   const lateral=f.through?edge:axis
+   const dist=q[f.axis]-f.center[f.axis]
    if(dist<0)continue
-   const s=Math.exp(-sq((x-f.center[0])/f.r)-sq((q[axis]-f.center[axis])/f.width))
+   const s=Math.exp(-sq((x-f.center[0])/f.r)-sq((q[lateral]-f.center[lateral])/f.width))
    discharge[i]+=s*Math.exp(-sq(dist/(step*1.25)))
-   const jet=s*Math.exp(-dist/32)*(card.intake.length?1.15*fanDrive:.16)
-   v[edge][i]+=jet
-   v[1][i]+=jet*.34
+   const jet=s*Math.exp(-dist/36)*(card.intake.length?1.15*fanDrive:.16)
+   v[f.axis][i]+=jet
+   v[1][i]+=jet*.38
   }
   totalIn+=suction[i];totalOut+=discharge[i]
   const tower=radial(x-cx,y-cy,(z-o.cooler[2]-72)*.72,64)
@@ -119,7 +145,7 @@ export function airField(o,m,fans,blocked,idleGPU=false){
   for(const f of openings){
    const a=f.axis,b=(a+1)%3,c=(a+2)%3,t=Math.abs(q[a]-f.center[a])
    const rb=q[b]-f.center[b],rc=q[c]-f.center[c],r=f.r+t*.22
-   const amp=(f.passive?.38:1.52)*(f.exhaust?(blocked?.43:1):axial)
+   const amp=(f.passive?.38:1.52)*f.drive*(f.exhaust?(blocked?.43:1):axial)
    const s=amp*Math.exp(-((sq(rb)+sq(rc))/sq(r*.91)+t/(f.exhaust?69:126)))
    v[a][i]+=s*f.side*(f.exhaust?1:-1)
    v[b][i]-=s*rc*.34/r;v[c][i]+=s*rb*.34/r
@@ -165,7 +191,10 @@ export function airField(o,m,fans,blocked,idleGPU=false){
   v[a][i]-=(p(r)-p(l))*.5
   if(l===-1&&v[a][i]<0||r===-1&&v[a][i]>0)v[a][i]=0
   if(a===card.axis&&suction[i])v[a][i]=Math.max(v[a][i],suction[i]*1.06)
-  if(a===card.edge&&discharge[i])v[a][i]=Math.max(v[a][i],discharge[i]*(card.intake.length?1.18*fanDrive:.12))
+  if(discharge[i]){
+   const through=card.axis===1&&bottom+(Math.floor(i/nx)%ny+.5)*dy>=gy+16
+   if(a===(through?card.axis:card.edge))v[a][i]=Math.max(v[a][i],discharge[i]*(card.intake.length?1.18*fanDrive:.12))
+  }
  }
  // Upwind advection of a normalized heat tracer, not a measured temperature.
  for(let it=0;it<24;it++)for(let j=0;j<n;j++){

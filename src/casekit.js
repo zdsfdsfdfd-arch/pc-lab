@@ -207,9 +207,10 @@ export function caseTools({group,box,circ,torus,plane,light,mesh,label,tex,vent,
   const a=group(parent,x,y,z);a.scale.setScalar(diam/120)
   const panel=w?0xdadfe9:0x242836
   if(!settings.wheel){
+  a.userData.ventDiameter=diam
   mesh(a,once('rim',fanFrame),panel,0,0,-10).userData.fanFrame=true
   torus(a,w?0xb5bdc9:dark,0,0,3.56,56.3,1.15)
-  circ(a,w?0x687183:0x0a0e15,0,0,-9.5,55.9,1,Q,0,64)
+  torus(a,w?0xb1b8c6:dark,0,0,-9.5,56.3,1)
   for(let j=0;j<4;j++){
    const bar=group(a);bar.rotation.z=j*Q+.33
    box(bar,panel,0,33,-7.6,4.1,48,2,1).rotation.z=.11
@@ -411,7 +412,8 @@ export function caseTools({group,box,circ,torus,plane,light,mesh,label,tex,vent,
    box(f,frame,0,i*(U-5.4),-3,D-13,11,29,1.6)
   }
   if(!backed){
-   box(f,inf?black:w?0x949daa:0x151820,0,0,-23,D-20,H-13,6,1)
+   // Keep the inside of the intake open, including when a fan is removed.
+   for(const side of [-1,1])box(f,inf?black:w?0x949daa:0x151820,side*(D/2-16),0,-23,12,H-13,6,1)
    if(d.count>0){
     const space=d.count===1?0:Math.max(diameter+2,Math.min(diameter+10,(opening-diameter-4)/(d.count-1)))
     let center=short207?mid-10:mid

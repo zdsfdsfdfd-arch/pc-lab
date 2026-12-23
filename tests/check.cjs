@@ -3,7 +3,7 @@ const root=path.resolve(__dirname,'..'),file=path.join(root,'dist','check.cjs')
 fs.mkdirSync(path.dirname(file),{recursive:true})
 require('esbuild').buildSync({
  stdin:{resolveDir:path.join(root,'src'),contents:[
- "export * from './field.js'", "export * from './streams.js'", "export * from './boardio.js'",
+ "export * from './field.js'", "export * from './streams.js'", "export * from './boardio.js'", "export * from './fanRack.js'",
  "export * from './parts.js'", "export * from './grouping.js'", "export * from './hardware.js'", "export * from './fit.js'", "export * from './casekit.js'",
  "export * from './practice.js'", "export * from './liquid.js'", "export * from './catalogGeometry.js'", "export * from './model.js'", "export * from './thermal.js'", "export * from './mounts.js'", "export * from './money.js'", "export * as T from 'three'"
  ].join('\n')},bundle:true,platform:'node',outfile:file
@@ -208,9 +208,34 @@ for(const [socket,pitch] of Object.entries({AM4:[54,90],AM5:[54,90],LGA1200:[75,
  assert.equal(new Set(mount.studs.map(p=>p.join())).size,4)
 }
 const rigs=require('../src/rigs.json')
+const {withFans,vacantSites}=require(file)
+{
+ const p=byKey(rigs[0].ids)
+ const o=coords(p.case,p.board,p.gpu,p.cooler,null,null,null,p)
+ const sites=[{face:'front',axis:0,side:1,pos:[o.R-14,-63,0],size:120,installed:true,rpm:1100,exhaust:false},
+  {face:'rear',axis:0,side:-1,pos:[o.L+24,o.U-83,15],size:120,installed:true,rpm:1100,exhaust:true}]
+ assert.equal(vacantSites(o,p,sites).filter(s=>s.face==='top').length,2)
+ const profile=thermalProfile(p,o)
+ const model=(rpm,exhaust=false)=>withFans(profile,[{...sites[0],rpm,exhaust},sites[1]],o)
+ const temp=m=>heatStep({cpu:26,gpu:25,ambient:23},m,145,.73,false)
+ const off=temp(model(0)),slow=temp(model(700)),max=temp(model(2000)),reversed=temp(model(2000,true))
+ for(const k of ['cpu','gpu','ambient']){
+  assert(off[k]>slow[k]&&slow[k]>max[k],k+' cooling curve')
+  assert(max[k]<reversed[k],k+' fan direction')
+ }
+ for(const reverse of [false,true]){
+  const f=solveAirflow(model(1600,reverse))
+  const q=[o.R-8,-63,0]
+  assert(f.sample(q)[0]*(reverse?1:-1)>.12)
+ }
+ function solveAirflow(m){return require(file).airField(o,m,[],false)}
+ assert(!solveAirflow(model(0)).inlets.some(f=>!f.passive))
+ assert(!solveAirflow(model(0)).outlets.some(f=>f.axis===0&&f.side===1))
+}
 const {fix,airField:solveAir}=require(file)
 assert.deepEqual(fix(rigs[2].ids,'case'),rigs[2].ids)
 const compactRig=byKey(rigs[2].ids)
+assert.match(candidateFit(compactRig,{type:'fan',name:'120 mm',size:120}).issue.why,/заднего крепления/)
 const tightCard={...compactRig.gpu,dim3:[235,120,60]}
 const estimated={type:'gpu',name:'RTX 5080',length:300}
 assert.match(candidateFit(compactRig,estimated).issue.why,/Оценочный размер/)
@@ -266,11 +291,21 @@ for(const {ids,front} of rigs){
  const slow=airField(o,heat,[],false,true)
  for(const f of field.card.intake){
   const q=f.center.slice();q[f.axis]-=8
+  const hub=field.sample(q)
+  q[0]+=f.r*.56
   const active=field.sample(q)
+  assert(active[f.axis]>hub[f.axis],'The blades move more air than the hub')
   assert(!field.solid(...q)&&active[f.axis]>.25)
   assert(active[f.axis]>slow.sample(q)[f.axis])
   assert(active[4]<.2,'Cool air at fan inlet')
  }
+ if(heat.alternate){
+  assert(field.card.outlets.some(f=>f.through))
+  assert.equal(slow.card.intake.length,0)
+ }
+ const mounts=vacantSites(o,preset,[])
+ if(preset.cooler.aio)assert(!mounts.some(s=>s.face===(preset.cooler.front?'front':'top')))
+ if(o.compact)assert(!mounts.length)
  for(const f of field.card.outlets){
   const q=f.center.slice();q[f.axis]+=9
   const exhaust=field.sample(q)

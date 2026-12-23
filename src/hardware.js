@@ -34,15 +34,17 @@ export function graphics(a={}){
  const d=row?.[3]||(slim?21:blower?40:hi?64:fans>=3?51:41)
  return {dims:a.dim3||[l,h,d],fans,low:slim,finish,blower,io,white:!!a.white||finish==='w'||/white|white edition|белая|snow/.test(t),
   brand:(a.brand||a.name?.split(' ')[0]||'GPU').toUpperCase(),label:/radeon|\brx/.test(t)?'RADEON':/arc/.test(t)?'intel ARC':/rtx/.test(t)?'GEFORCE RTX':'GEFORCE',
+  flowThrough:/gigabyte/.test(t)&&/windforce|aero/.test(t)&&/rtx\s*[345]0/.test(t)&&fans>=2&&!blower,
   exact:!!a.dim3||!!row,marked:!!m}
 }
 // Shared by the shroud cut-outs and the airflow solver. All distances in mm.
-export function gpuFanLayout({dims:[length,height],fans,blower,low}){
+export function gpuFanLayout({dims:[length,height],fans,blower,low,flowThrough}){
  const count=blower?1:fans
  const pitch=(length-12)/Math.max(count,1)
  const diameter=Math.min(height-14,pitch-4,blower?78:low?68:108)
  const offsets=Array.from({length:count},(_,i)=>blower?length/2-diameter*.67:(i-(count-1)/2)*pitch)
- return {count,pitch,diameter,offsets}
+ const bypass=flowThrough?{x:offsets[count-1]+pitch*.10,r:diameter*.31}:null
+ return {count,pitch,diameter,offsets,bypass}
 }
 export function motherboard(a={}){
  const t=name(a),r=record(a)

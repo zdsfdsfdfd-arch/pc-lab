@@ -89,12 +89,14 @@ function status(){
 const quantity=n=>n===1?'деталь':n>=2&&n<=4?'детали':'деталей'
 const backToBuild=()=>restore?act('restoreRig',icon('ArrowLeft')+'К своей сборке','backToBuild'):''
 function overview(){
+ const fanButton=data().case&&app.webgl&&!spread?act('fanLab',icon('Fan')+'Вентиляторы','airButton fanEntry'):''
  if(desk){
-  hud.innerHTML='<div class="rowname"><h1>'+esc(build.name)+'</h1>'+tool('rename','Pencil','Изменить название')+'</div><div class="deskSummary">На столе '+build.ids.filter(Boolean).length+' '+quantity(build.ids.filter(Boolean).length)+'</div>'+backToBuild()
+  hud.innerHTML='<div class="rowname"><h1>'+esc(build.name)+'</h1>'+tool('rename','Pencil','Изменить название')+'</div><div class="deskSummary">На столе '+build.ids.filter(Boolean).length+' '+quantity(build.ids.filter(Boolean).length)+'</div>'+fanButton+backToBuild()
   return
  }
  let [ic,msg,cls]=status()
  hud.innerHTML='<div class="rowname"><h1>'+esc(build.name)+'</h1>'+tool('rename','Pencil','Изменить название')+'</div>'+act(bootReady()?'check':'manual',icon(ic)+msg+icon('ChevronRight'),'health '+cls)+(!spread&&!missing().length&&!physicalProblem(data())&&app.webgl?act('air',icon('Fan')+'Обдув','airButton','aria-label="Схема обдува"'):'')+(!spread&&app.webgl&&data().board&&data().cpu&&data().cooler?act('mountView',icon('Wrench')+'Крепление','airButton'):'')+backToBuild()
+ if(missing().length)hud.insertAdjacentHTML('beforeend',fanButton)
 }
 let openPanel=false,previewPanel=false
 function lidButton(preview=false){
@@ -234,7 +236,7 @@ function show(opt={}){
   if(p.board&&p.case){const ports=design(p.case,scanOf(p.case)).switches;visible.push('panel',...['audio','usb2','usb','typec'].filter(key=>ports.includes(key)));if(p.fan||design(p.case,scanOf(p.case)).rear)visible.push('sysfan')}
   if(p.gpu&&p.gpu.pins!=='нет'&&p.psu&&p.case)visible.push(...gpuPorts(p.gpu).map(t=>t.id))
  }
- app.build(p,{onAudit:showInspection,stage:desk?'desk':'normal',mode:build.mode,spread,labels,openPanel:openPanel&&!spread,visible:visible.filter(k=>!(build.omitted||[]).includes(k)),...opt})
+ app.build(p,{onAudit:showInspection,stage:desk?'desk':'normal',mode:build.mode,fanLayout:build.fanLayout,spread,labels,openPanel:openPanel&&!spread,visible:visible.filter(k=>!(build.omitted||[]).includes(k)),...opt})
  $('#empty')?.remove()
  if(!build.ids.some(Boolean)){
    tip.innerHTML=''
@@ -244,6 +246,8 @@ function show(opt={}){
 function change(x,{animate,reset=false,autoscroll=true,inspect=false}={}){
  undo.push(copy(build));if(undo.length>36)undo.shift()
  const altered=build.ids.join('|')!==x.ids.join('|')||!!build.front!==!!x.front
+ if(x.fanLayout&&x.fanLayout.caseId!==x.ids[0])delete x.fanLayout
+ if(!reset&&x.fanLayout&&x.ids[keys.indexOf('fan')]!==build.ids[keys.indexOf('fan')])delete x.fanLayout.slots.rear1
  if(altered&&!reset){x.assembled=false;delete x.mountedSet;delete x.omitted;delete x.applied}
  build=x
  if(reset||altered){desk=!x.assembled;spread=false;labels=false;openPanel=false;lastChoice=''}
@@ -552,21 +556,27 @@ function inspectMount(){
  tip.innerHTML='Поверни плату, чтобы увидеть опорную пластину сзади'
  app.build(p,{stage:'close',service:true,visible:['board','cpu','cooler','ram']})
 }
-function airflowReport(report=''){
+function airflowReport(report='',editFans=false){
  const p=data()
- if(!app.webgl||missing().length||physicalProblem(p)||session)return
+ const partial=missing().length>0
+ if(!app.webgl||!p.case||(partial&&!editFans)||session)return
+ if(physicalProblem(p)){fitReport();return}
  endAir()
- desk=spread=false;openPanel=true
- show({keep:!report})
+ const keep=!report&&!desk&&!spread
+ desk=spread=labels=false;openPanel=true
+ show({keep})
  if(modal.open)modal.close()
  document.body.classList.add('showAir')
  modal.classList.add('airReport')
- const header=report?'Пробный запуск':'Обдув корпуса'
+ const header=partial?'Вентиляторы корпуса':report?'Пробный запуск':'Обдув корпуса'
  modal.innerHTML='<div class="dhead"><h2>'+header+'</h2>'+tool('dismiss','X','Закрыть')+'</div><div class="body">'+
   (report?'<div class="postBadge">'+icon('Check')+' Самопроверка завершена</div>':'')+
-  thermalPanel()+report+(!report?act('dismiss','Вернуться к деталям','secondary airDone'):'')+'</div>'
+  (partial?'<section id="thermal"><section id="fanControls"></section><p class="small">Добавь все восемь основных деталей, чтобы увидеть нагрев процессора и видеокарты.</p></section>':thermalPanel())+report+(!report?act('dismiss','Вернуться к деталям','secondary airDone'):'')+'</div>'
  modal.show();modal.scrollTop=0
- app.airflow($('#thermal'))
+ app.airflow($('#thermal'),{partial,editFans,save:slots=>{
+  build.fanLayout={caseId:p.case.id,slots}
+  persist()
+ }})
  if(innerWidth<=800)scrollTo(0,0)
 }
 function boot(stats=null){
@@ -819,7 +829,7 @@ function manualView(keep=false){
  side.innerHTML=html
  let insert=list.findIndex(x=>x.part==='board'),psuAt=list.findIndex(x=>x.part==='case')
  let work={step,ok,hint,order,title,trunk:step.trunk,length:graphics(p.gpu).dims[0],finished:list.slice(0,n+(ok?1:0)),reinsertAt:psuAt,onlyCase:n>=psuAt&&(n<insert||n===insert&&!ok),fail:failManual,success:successful,clear:()=>{session.err='';$('#handfeedback').innerHTML='';$('#handfeedback').className=''}}
- app.build(p,{onAudit:checkStep,stage:'manual',mode:-1,work,keep,visible:(ok?step.after:step.before).filter(k=>!session.skipped.includes(k)),animate:keep&&ok&&!isScrew&&!isPaste&&!isCable?k:null})
+ app.build(p,{onAudit:checkStep,stage:'manual',mode:-1,work,keep,fanLayout:build.fanLayout,visible:(ok?step.after:step.before).filter(k=>!session.skipped.includes(k)),animate:keep&&ok&&!isScrew&&!isPaste&&!isCable?k:null})
  if(!ok&&!isScrew)$('#grip').onpointerdown=e=>app.grab(e)
  saveManual()
  if(ok||hint||err) $('.learnarea').scrollTop=$('.learnarea').scrollHeight
@@ -860,6 +870,7 @@ document.addEventListener('click',e=>{
  case 'mreset':session.attempts=0;jump(0);break
  case 'mountView':inspectMount();break
  case 'air':airflowReport();break
+ case 'fanLab':airflowReport('',true);break
  case 'boot':boot();break
  case 'repair':repair(v);break
  case 'swapStep':changeDuringStep();break

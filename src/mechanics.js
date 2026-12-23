@@ -31,11 +31,12 @@ export function machine({group,box,plane,circ,torus,wire,label,mesh,screw,vent,r
   const col=w?0xe7e8ec:m==='s'?0x9ea3ac:m==='g'?0x434952:0x22252b
   const trim=w?0xbfc8cf:steel?0x363b45:0x333943
   const cover=group(p,0,base,0);cover.rotation.x=Q
-  const {count:qty,pitch,diameter:dia,offsets}=gpuFanLayout(card)
+  const {count:qty,pitch,diameter:dia,offsets,bypass}=gpuFanLayout(card)
   const holes=offsets.map(x=>[x,0,dia*.5+1])
   const sunk=Math.min(19,D*.44)
   // Bare PCB, power stages and parallel aluminium cooling fins.
-  box(p,0x171d20,-2,top-5,0,L-9,1.7,H-8)
+  const cut=bypass?off-bypass.x+bypass.r:0
+  box(p,0x171d20,-2-cut/2,top-5,0,L-9-cut,1.7,H-8)
   const finH=Math.max(4,D-sunk-7)
   for(let i=0;i<(L-13)/2.7;i++){
    const x=-off+8+i*2.7
@@ -51,7 +52,8 @@ export function machine({group,box,plane,circ,torus,wire,label,mesh,screw,vent,r
    const rim=group(cover,x,y,-5.3)
    torus(rim,black,0,0,-2,r-.5,1.55)
    torus(rim,trim,0,0,0,r+.65,1)
-   wheel(rim,0,0,-1.6,dia-2,{num:blower?21:/GIGABYTE/.test(brand)?11:9,offset:i*.36,mode:m==='i'&&!a.rtx?mode:-1,w,brand})
+   const impeller=wheel(rim,0,0,-1.6,dia-2,{num:blower?21:/GIGABYTE/.test(brand)?11:9,offset:i*.36,mode:m==='i'&&!a.rtx?mode:-1,w,brand})
+   if(bypass&&i%2)for(const blade of impeller.children)if(blade.userData.rotor)blade.scale.x*=-1
    torus(rim,w?0xc5c6c7:0x515861,0,0,3.35,dia*.116,.52)
    if(!a.rtx&&(m==='o'||m==='i'||m==='v'))torus(rim,mode>=0&&m!=='o'?light(0x8fbcfc):accent,0,0,.5,r+1.25,.71)
   }
@@ -74,7 +76,7 @@ export function machine({group,box,plane,circ,torus,wire,label,mesh,screw,vent,r
   }
   // Rear reinforcement plate and airflow opening.
   const back=group(p,0,top-2.6,0);back.rotation.x=-Q
-  face(back,0,0,0,L-5,H-4,2.1,w?0xdbdce1:0x282c31,[],5)
+  face(back,0,0,0,L-5,H-4,2.1,w?0xdbdce1:0x282c31,bypass?[[bypass.x,0,bypass.r]]:[],5)
   const cx=-off+Math.min(88,L*.48)
   for(const j of [-1,1]){
    box(back,trim,cx,0,3,Math.min(82,H*.78),7,2.2).rotation.z=j*.73
@@ -83,7 +85,13 @@ export function machine({group,box,plane,circ,torus,wire,label,mesh,screw,vent,r
     screw(back,s*(off-10),j*(high-10),2.7,2.2)
    }
   }
-  if(L>=180)for(let i=0;i<9;i++){
+  if(bypass){
+   torus(back,trim,bypass.x,0,2,bypass.r+.4,.8)
+   for(let j=-3;j<=3;j++){
+    const y=j*bypass.r/4
+    box(back,trim,bypass.x,y,1,Math.sqrt(bypass.r**2-y*y)*2+1,1.5,1.4)
+   }
+  }else if(L>=180)for(let i=0;i<9;i++){
    const x=off-65+i*5.7
    box(back,black,x,-4,2.3,3.6,H*.54,.6).rotation.z=-.31
    box(back,gun,x+1,-4,2.7,.6,H*.54,.4).rotation.z=-.31

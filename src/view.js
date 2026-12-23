@@ -2,6 +2,8 @@ import * as T from 'three'
 import {inspect as audit} from './inspection'
 import {register} from './wiring'
 import {runAirflow} from './airflow'
+import {caseRack} from './fanRack'
+import {fanEditor} from './fanEditor'
 import {roomKit} from './room'
 
 import {caseViewer} from './caseview'
@@ -256,6 +258,7 @@ export function scene(pick){
  function draw(){
   if(!W||!H)return
   view();bench.showTool();ren.render(s,cam);bench.render();updateMarks()
+  editor?.position()
   if(guide)guide.draw()
   else if(stage!=='studio'||groups.single)ports.annotate()
   clearTimeout(ledFrame)
@@ -279,23 +282,25 @@ export function scene(pick){
   const frame=t=>{angle+=Math.min(65,t-before)*.00068;before=t;draw();spin=requestAnimationFrame(frame)}
   spin=requestAnimationFrame(frame);return true
  }
- let stopFlow=null,airFrame=false
+ let stopFlow=null,airFrame=false,rack=null,editor=null
  function stopAir(){if(stopFlow){stopFlow();stopFlow=null}}
- function airflow(el){
+ function airflow(el,{partial,editFans,save}){
   stopAir();stopSpin()
   ports.leave()
   const old={angle,tilt,center,zoom,home}
   home={a:o.compact?.54:.31,t:.14,center:V(0,5,0)}
   airFrame=true;reset(true)
   let full=null
-  const visibility=new Map([...Object.values(groups),shadow].filter(Boolean).map(obj=>[obj,obj.visible]))
+  let visibility
   function focusCard(on){
    if(on&&!full){
+    editor?.close()
+    visibility=new Map([...Object.values(groups),shadow].filter(Boolean).map(obj=>[obj,obj.visible]))
     full={angle,tilt,center,zoom,home}
     for(const obj of visibility.keys())obj.visible=obj===groups.gpu
     const [x,y,z]=o.gpu,offset=16-o.gDepth/2
     home={a:o.compact?Math.PI-.26:.20,t:o.compact?.33:-.94,
-     center:o.compact?V(x,y,z+offset):V(x,y+offset,z),tight:true,span:o.gHeight+155,width:o.len+94}
+     center:o.compact?V(x,y+22,z+offset):V(x,y+offset,z),tight:true,span:o.gHeight+(o.compact?204:155),width:o.len+94}
     reset(true)
    }else if(!on&&full){
     for(const [obj,visible] of visibility)obj.visible=visible
@@ -303,12 +308,23 @@ export function scene(pick){
     full=null
    }
   }
-  const dispose=runAirflow(s,groups,o,p,draw,el,reduceMotion.matches,focusCard)
+  const simulation=partial?null:runAirflow(s,groups,o,p,draw,el,reduceMotion.matches,focusCard,rack)
+  editor=fanEditor(el.querySelector('#fanControls'),rack,pt=>project(V(...pt)),{
+   open:editFans,partial,draw,onOpen(){if(full)el.querySelector('#gpuView').click()},
+   onEdit(slots,continuous){
+    save(slots)
+    if(simulation)simulation.adjust(continuous)
+    else draw()
+   }
+  })
+  draw()
   stopFlow=()=>{
+   editor.dispose();editor=null
    focusCard(false)
    airFrame=false
    ;({angle,tilt,center,zoom,home}=old)
-   dispose()
+   simulation?.dispose()
+   draw()
   }
  }
  function inspect(a,all,mode,custom,keep=false){
@@ -382,6 +398,7 @@ export function scene(pick){
    if(spreadOn){arrange(k,g);if(k==='cooler'&&p.cooler?.aio){g.rotation.set(.08,-.18,0);g.scale.multiplyScalar(.61);g.position.y-=26}}
   }
   Object.entries(old).forEach(([k,g])=>{if(groups[k]!==g)dispose(g)})
+  rack=o.installed&&(stage==='normal'||(stage==='manual'&&opt.fanLayout))?caseRack(groups,o,p,opt.fanLayout?.slots):null
   let glow=mode>=0&&(!o.plan||o.plan.lit||o.plan.build.side==='glass')&&(stage==='normal'||opt.on)
   keylight.intensity=glow&&!spreadOn?14700:0;keylight.color.set([0x506aff,0x11eacc,0xf94b32,0xa6c9ff][mode]||0xffffff)
   if(groups.case&&!spreadOn&&!desk){shadow=floor(o,glow?mode:-1);s.add(shadow)}

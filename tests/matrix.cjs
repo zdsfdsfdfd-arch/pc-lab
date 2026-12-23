@@ -7,6 +7,7 @@ import {practice} from './practice'
 import {positionFor} from './fit'
 import {rowOf} from './grouping'
 import {make,coords,dispose,lights} from './model'
+import {caseRack} from './fanRack'
 import {inspect} from './inspection'
 import {configurations} from '../tests/configurations.mjs'
 import rigs from './rigs.json'
@@ -72,6 +73,12 @@ function test(t,photo,index){
   if(k==='case')o.strips=a.userData.strips
   g[k]=a
   if(photo)scene.add(a)
+ }
+ const rack=caseRack(g,o,p)
+ if(!rack||new Set(rack.sites.map(s=>s.id)).size!==rack.sites.length)throw Error('Fan slot collision '+t.name)
+ for(const slot of rack.sites){
+  if(!slot.pos.every(Number.isFinite)||!(slot.size>0))throw Error('Invalid mount '+t.name)
+  if(slot.radiator&&rack.sites.some(s=>!s.stock&&s.face===slot.face))throw Error('Occupied radiator slot '+t.name)
  }
  const faults=inspect(o,p,g)
  if(!t.server){

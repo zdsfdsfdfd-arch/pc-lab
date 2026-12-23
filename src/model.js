@@ -69,6 +69,18 @@ function screw(p,x,y,z,r=2.8){
 function batch(g){
  g.updateWorldMatrix(true,true)
  const inv=g.matrixWorld.clone().invert(),bins=new Map(),rotors=[]
+ // Keep each fan's frame, motor, grille and impeller together. The mounting
+ // bracket stays on the case when the unit is flipped or removed.
+ const units=[]
+ if(['case','fan','radiator'].includes(g.name)){
+  g.traverse(m=>{if(m.userData.ventDiameter)units.push(m)})
+  for(const unit of units){
+   const local=inv.clone().multiply(unit.matrixWorld)
+   unit.removeFromParent()
+   local.decompose(unit.position,unit.quaternion,unit.scale)
+   batch(unit)
+  }
+ }
  g.traverse(m=>{
   if(!m.isMesh||!m.visible)return
   if(m.userData.rotor){
@@ -82,6 +94,7 @@ function batch(g){
   if(m.geometry.userData.temp)m.geometry.dispose()
  })
  g.clear()
+ for(const unit of units)g.add(unit)
  for(const blade of rotors)g.add(blade)
  for(let [material,geos] of bins){
   let geo=mergeGeometries(geos);geos.forEach(x=>x.dispose());let m=new T.Mesh(geo,material);g.add(m)
@@ -121,6 +134,16 @@ function fan(p,x,y,z,size,mode,white=false,rot=0,rx=0){
  g.rotation.set(rx,rot,0,'YXZ')
  bodyKit.rotor(g,0,0,0,size,{w:white,mode,num:9})
  return g
+}
+export function extraCaseFan(size,white){
+ const unit=bodyKit.rotor(new T.Group(),0,0,0,size,{w:white,mode:-1,num:9})
+ unit.removeFromParent()
+ // Keep the mounting posts in contact with the panel in either orientation.
+ for(const x of [-50.8,50.8])for(const y of [-50.8,50.8]){
+  circ(unit,white?0xb4b9c1:0x363b44,x,y,-14,3.2,9,Q,0,10)
+  circ(unit,white?0xb4b9c1:0x363b44,x,y,7,3.2,9,Q,0,10)
+ }
+ return batch(unit)
 }
 function rgbLine(mode,axis=0){
  return tex('line'+mode+axis,32,128,(c,w,h)=>{

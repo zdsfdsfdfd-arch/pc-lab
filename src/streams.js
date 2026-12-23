@@ -33,15 +33,29 @@ function buildLines(field){
   return result
  }
  const position=[],tangent=[],index=[],data=[],strand=[],gpu=[]
+ // Blend the fine rotor path into the coarser case field. Keep both ends
+ // anchored to the original streamline and reject shortcuts through solids.
+ function smoothCardPath(line){
+  for(let pass=0;pass<7;pass++){
+   let left=line[0].q
+   for(let i=1;i<line.length-1;i++){
+    const p=line[i],right=line[i+1].q
+    const q=p.q.map((x,k)=>.4*x+.3*(left[k]+right[k]))
+    left=p.q
+    if(!solid(...q))p.q=q
+   }
+  }
+ }
  function add(line,opacity,local=false){
   if(line.length<(local?3:9))return
+  if(local)smoothCardPath(line)
   const phase=(strand.length*.312361)%1,base=position.length/3
   let time=0
   for(let i=0;i<line.length;i++){
    const {q,speed,h}=line[i],a=line[i-1]?.q||q,b=line[i+1]?.q||q
    const len=Math.hypot(...q.map((v,k)=>v-a[k]))
    time+=len/(.32+Math.min(1.8,speed)*.9)
-   const fade=Math.min(1,i/(local?2:6),(line.length-1-i)/(local?2:5))*opacity
+   const fade=Math.min(1,i/(local?4:6),(line.length-1-i)/(local?4:5))*opacity
    for(const side of [-1,1]){
     position.push(...q)
     tangent.push(...b.map((x,k)=>x-a[k]))
@@ -56,7 +70,7 @@ function buildLines(field){
  let seq=0
  for(const f of [...inlets,...outlets]){
   const sign=f.exhaust?-1:1,a=f.axis,b=(a+1)%3,c=(a+2)%3
-  const num=Math.ceil((f.exhaust?38:60)/(f.exhaust?outlets:inlets).length)
+  const num=Math.ceil((f.exhaust?36:47)/(f.exhaust?outlets:inlets).length*Math.min(1.4,Math.sqrt(f.drive))*(f.passive?.48:1))
   for(let j=0;j<num;j++){
    const r=Math.sqrt((j+.5)/num)*f.r*.89,theta=(seq++)*2.399963
    const q=f.center.slice()
@@ -68,37 +82,49 @@ function buildLines(field){
    for(let i=1;i<=far;i++){
     const outside=q.slice();outside[a]+=i*f.side*step
     outside[b]+=Math.cos(theta)*i*.26;outside[c]+=Math.sin(theta)*i*.26
-    traceIn.unshift({q:outside,speed:.8,h:f.exhaust?traceIn[0].h:0,g:f.exhaust?traceIn[0].g:0})
+    traceIn.unshift({q:outside,speed:.8*f.drive,h:f.exhaust?traceIn[0].h:0,g:f.exhaust?traceIn[0].g:0})
    }
    add(f.exhaust?traceIn.reverse():traceIn,blocked&&!f.exhaust?.42:.91)
   }
  }
  // Trace up to the impeller from the air side, then seed distinct hot
  // streamlines along the fins. No segment traverses the solid card.
- for(const f of card.intake)for(let j=0;j<13;j++){
-  const theta=j*2.399963,r=f.r*(.34+.48*Math.sqrt(j/13))
-  const q=f.center.slice()
-  q[0]+=Math.cos(theta)*r;q[card.edge]+=Math.sin(theta)*r
-  q[card.axis]-=.45
-  const line=trace(q,-1).slice(0,38)
+ for(const f of card.intake)for(let j=0;j<15;j++){
+  const theta=j*2.399963,r=f.r*(.32+.50*Math.sqrt((j+.5)/15))
+  // The last few centimetres of flow turn into the annulus around the hub.
+  // Resolve this close to the rotor, below the spacing of the pressure grid.
+  const span=Math.min(f.r*.85,(card.face-low[card.axis])*.85)
+  const line=[]
+  for(let n=0;n<=10;n++){
+   const u=n/10,q=f.center.slice(),angle=theta+f.spin*.42*u*(1-.42*u)
+   const radius=r*(1+.29*u*u)
+   q[0]+=Math.cos(angle)*radius;q[card.edge]+=Math.sin(angle)*radius
+   q[card.axis]-=.22+(span-.22)*u
+   if(!inside(q)||solid(...q))break
+   const field=sample(q)
+   line.push({q,h:field[3],g:field[4],speed:1.25-.65*u})
+  }
+  if(!line.length)continue
+  const tail=trace(line.at(-1).q,-1).slice(1,23+Math.floor(7*Math.sin(j*17)))
+  line.push(...tail)
   if(card.axis===2&&line.length&&line.at(-1).q[2]-low[2]<step*1.2){
    const at=line.at(-1).q
    for(let i=1;i<=11;i++)line.push({q:[at[0],at[1],low[2]-step*i],speed:.8,h:0})
   }
-  add(line.reverse(),1,true)
+  add(line.reverse(),.94,true)
  }
  for(const f of card.outlets)for(let j=0;j<12;j++){
   const q=f.center.slice(),s=(j+.5)/6-1
   q[card.blower?card.edge:0]+=f.r*.88*s
-  q[card.axis]+=Math.sin(j*3.6)*f.width*.68
+  q[f.through?card.edge:card.axis]+=Math.sin(j*3.6)*f.width*.63
   if(card.blower){
    const line=Array.from({length:18},(_,i)=>({q:[q[0]-step*i,q[1]+i*.24,q[2]],h:0,g:1,speed:.9}))
    add(line,1,true)
   }else{
-   q[card.edge]+=.5
-   const line=trace(q,1).slice(0,48)
-   for(let i=0;i<line.length;i++)line[i].g=Math.max(line[i].g,.98*Math.exp(-i/22))
-   add(line,.94,true)
+   q[f.axis]+=.55
+   const line=trace(q,1).slice(0,42+Math.floor(9*Math.cos(j*2.4)))
+   for(let i=0;i<line.length;i++)line[i].g=Math.max(line[i].g,.95*Math.exp(-i/30))
+   add(line,card.stopped?.42:.86,true)
   }
  }
  // Interior tracers also reveal recirculation pockets which don't reach a vent.
@@ -124,7 +150,7 @@ const ramp=`
 function ribbons(geo,uniforms,hidden){
  const material=new T.ShaderMaterial({
   transparent:true,side:T.DoubleSide,depthWrite:false,depthTest:true,depthFunc:hidden?T.GreaterDepth:T.LessEqualDepth,
-  uniforms:{...uniforms,weight:{value:hidden?.35:1}},
+  uniforms:{...uniforms,weight:{value:hidden?.16:1}},
   vertexShader:`
   attribute vec3 tangentFlow;
   attribute vec4 signals;
@@ -138,7 +164,7 @@ function ribbons(geo,uniforms,hidden){
    vec4 p=modelViewMatrix*vec4(position,1.);
    vec2 dir=(modelViewMatrix*vec4(tangentFlow,0.)).xy;
    vec2 ortho=vec2(-dir.y,dir.x)/max(.01,length(dir));
-   p.xy+=ortho*signals.x*(mode==1.?3.15:2.23);
+   p.xy+=ortho*signals.x*(mode==1.?3.15:2.0+gpuFlow.y*(.8+gpuFlow.x*1.25));
    gl_Position=projectionMatrix*p;
    flow=signals;alpha=strength;depth=position.z;card=gpuFlow;
   }`,
@@ -149,12 +175,13 @@ function ribbons(geo,uniforms,hidden){
   uniform float phase,gpuPhase,heatScale,gpuScale,weight,mode,zCut,focus;
   void main(){
    float particles=float(mode==1.);
-   float f=fract((mix(phase,gpuPhase,card.y)-flow.y)/mix(mix(152.,93.,card.y),48.,particles)+flow.z);
-   float trace=pow(1.-f,mix(4.5,9.,particles));
-   float dotGlow=exp(-20.*f);
-   float edge=exp(-4.3*flow.x*flow.x);
-   float body=mix(.24,0.,particles)+trace*.9+dotGlow*.62;
+   float f=fract((mix(phase,gpuPhase,card.y)-flow.y)/mix(mix(144.,76.,card.y),46.,particles)+flow.z);
+   float trace=exp(-f*mix(5.,13.,particles))+exp(-pow((1.-f)*29.,2.));
+   float dotGlow=exp(-pow(min(f,1.-f)*32.,2.));
+   float edge=exp(-5.*flow.x*flow.x);
+   float body=mix(.15,0.,particles)+trace*.84+dotGlow*.39;
    float a=edge*alpha*body*weight*mix(1.,card.y,focus);
+   if(weight<.5)a*=1.-card.y;
    if(mode==2.)a*=1.-smoothstep(14.,44.,abs(depth-zCut));
    if(a<.012)discard;
    gl_FragColor=vec4(mix(palette(flow.w*heatScale+card.x*gpuScale),vec3(1.),dotGlow*.6),min(a,1.));
