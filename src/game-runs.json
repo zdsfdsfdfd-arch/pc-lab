@@ -1,0 +1,23 @@
+[
+ {"game":"rust","cpu":"i5-12400F","gpu":"RTX 4060","ram":16,"screen":"1080p","avg":82,"low":49,"url":"https://jp.howmanyfps.com/benchmarks/rust/6ae4c30da216c3b2597e5676"},
+ {"game":"rust","cpu":"i5-11400F","gpu":"RTX 3060 Ti","ram":32,"screen":"1080p","avg":37,"low":19,"url":"https://howmanyfps.com/benchmarks/rust/6b239960122daf1ef6a6ba2c"},
+ {"game":"rust","cpu":"i5-14600KF","gpu":"RTX 5070","ram":32,"screen":"4K","avg":88,"low":70,"url":"https://howmanyfps.com/benchmarks/rust/6a2017a89355e7afab3d1402"},
+ {"game":"eft","cpu":"i7-13700K","gpu":"RTX 3060 Ti","ram":32,"screen":"1080p","avg":107,"low":74,"url":"https://howmanyfps.com/benchmarks/escape-from-tarkov/6a1f2a4477774758eea0db6a"},
+ {"game":"eft","cpu":"i7-10700F","gpu":"RTX 3060 Ti","ram":16,"screen":"1080p","avg":102,"low":61,"url":"https://howmanyfps.com/benchmarks/escape-from-tarkov/6a56b1930232245222860550"},
+ {"game":"eft","cpu":"i5-14400F","gpu":"RTX 5070","ram":32,"screen":"1440p","avg":111,"low":78,"url":"https://howmanyfps.com/benchmarks/escape-from-tarkov/6a53698629661f5a6fc59bcc"},
+ {"game":"cs","cpu":"i5-14400F","gpu":"RTX 4060","ram":32,"screen":"1080p","avg":238,"low":177,"url":"https://ca.howmanyfps.com/benchmarks/counter-strike-2/6acd26f56825246e1aaad81d"},
+ {"game":"cs","cpu":"Ryzen 7 5800X3D","gpu":"RTX 3060 Ti","ram":16,"screen":"1440×1080","avg":309,"low":149,"url":"https://howmanyfps.com/benchmarks/counter-strike-2/69a84028043629ee505b98c0"},
+ {"game":"cs","cpu":"Ryzen 7 9700X","gpu":"RTX 5070","ram":32,"screen":"1280×960","avg":373,"low":255,"url":"https://howmanyfps.com/benchmarks/counter-strike-2/6a8bda60b0251bb8fcee8dba"},
+ {"game":"cs","cpu":"Ryzen 7 5700X","gpu":"RTX 4070","ram":32,"screen":"1080p","avg":137,"low":126,"url":"https://es.howmanyfps.com/benchmarks/counter-strike-2/69a0cb8a9a00781ac46eaf8f"},
+ {"game":"dota","cpu":"i7-13700F","gpu":"RTX 4060","ram":32,"screen":"1080p","avg":203,"low":141,"url":"https://howmanyfps.com/benchmarks/dota-2/6a79e8d98772cb7bb1ca29bd"},
+ {"game":"dota","cpu":"Ryzen 7 5800X3D","gpu":"RTX 3060 Ti","ram":16,"screen":"1080p","avg":116,"low":70,"url":"https://howmanyfps.com/benchmarks/dota-2/69a4234aef17419b26644f7b"},
+ {"game":"cp","cpu":"Ryzen 9 5900X","gpu":"RTX 3060 Ti","ram":64,"screen":"3440×1440","avg":56,"low":46,"url":"https://be.howmanyfps.com/benchmarks/cyberpunk-2077/6af364e689458f3b16be7162"},
+ {"game":"fn","cpu":"i7-11700F","gpu":"RTX 3060 Ti","ram":16,"screen":"1080p","avg":90,"low":50,"url":"https://howmanyfps.com/benchmarks/fortnite/6a2051885f6cceffdd58e405"},
+ {"game":"fn","cpu":"Ryzen 7 7700X","gpu":"RTX 5070","ram":32,"screen":"3440×1440","avg":131,"low":30,"url":"https://howmanyfps.com/benchmarks/fortnite/6aff4709c479debb8850e598"},
+ {"game":"val","cpu":"i5-12400F","gpu":"RTX 4060","ram":16,"screen":"1080p","avg":272,"low":130,"url":"https://howmanyfps.com/benchmarks/valorant/6aa213f46a2814dd46e38f1f"},
+ {"game":"val","cpu":"i9-10850K","gpu":"RTX 3060 Ti","ram":16,"screen":"1080p","avg":223,"low":126,"url":"https://howmanyfps.com/benchmarks/valorant/69c37b1c3672a2841ecc0029"},
+ {"game":"val","cpu":"Ryzen 7 9700X","gpu":"RTX 5070","ram":32,"screen":"1080p","avg":563,"low":318,"url":"https://howmanyfps.com/benchmarks/valorant/6a78e7d1b77b9fc8be67f13a"},
+ {"game":"val","cpu":"i9-14900KF","gpu":"RTX 4070","ram":32,"screen":"1080p","avg":375,"low":328,"url":"https://howmanyfps.com/benchmarks/valorant/6a2b44b3481c2c5a20987bbb"},
+ {"game":"pubg","cpu":"Ryzen 5 5500","gpu":"RTX 3060 Ti","ram":32,"screen":"1080p","avg":121,"low":50,"url":"https://howmanyfps.com/benchmarks/playerunknowns-battlegrounds/6a516f070e65f7406bb75979"},
+ {"game":"pubg","cpu":"Ryzen 7 5800X3D","gpu":"RTX 3060 Ti","ram":16,"screen":"1080p","avg":203,"low":152,"url":"https://howmanyfps.com/benchmarks/playerunknowns-battlegrounds/69a44cf1ef17419b2664d6c6"}
+]

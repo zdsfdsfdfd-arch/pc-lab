@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {bracketJets} from './field'
 
 // Integrate paths in all three dimensions. Only the short extensions into
 // the room are schematic. The in-case wake uses the projected velocity.
@@ -170,16 +171,16 @@ export function plumeGeometry(field){
    append(line,kind)
   }
  }
- if(card.blower&&field.stats.gpu){
-  const f=card.outlets[0]
-  for(let j=0;j<18;j++){
-   const q=f.center.slice()
-   q[card.edge]+=f.r*(j%6-2.5)*.32
-   q[card.axis]+=f.width*(Math.floor(j/6)-1)*.63
-   const line=[{q,speed:.93,h:0,g:1,rgb:cold}]
-   extend(line,{...f,side:-1},false)
-   append(line,2)
+ for(const {q,speed} of bracketJets(field)){
+  const line=[{q,speed,h:0,g:1,rgb:cold}]
+  // Expand about each slot, not the connector line above the grille.
+  for(let i=1;i<=16;i++){
+   const t=i/16,p=q.slice()
+   p[0]-=(52+Math.min(52,speed*12))*t
+   p[card.edge]+=(q[card.edge]-card.rear.center[card.edge])*.2*t*t
+   line.push({q:p,speed:speed/(1+t*.55),h:0,g:1,rgb:cold})
   }
+  append(line,2)
  }
  const geo=new T.BufferGeometry()
  for(const [name,list,size] of [['position',points,3],['heading',normal,3],['trail',track,4],['dye',ink,4],['sourceData',origin,4]]){

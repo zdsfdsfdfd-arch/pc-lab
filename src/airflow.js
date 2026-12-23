@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {thermalProfile,withFans,heatStep,heatStatus,gpuLoadFor} from './thermal'
+import {thermalProfile,withFans,heatStep,heatStatus,gpuLoadFor,glyph} from './thermal'
+import {gamePanel} from './games'
 
 import {streams} from './streams'
 
@@ -38,7 +39,10 @@ export function runAirflow(scene,groups,o,p,draw,element,reduce,focusCard,rack,c
  updateField()
  let style=4,lastStats,referenceStats,sliceAxis=2,channel=0,inletId=-1,headOn=false
  const depths=[96,95,63]
- const find=q=>element.querySelector(q)
+ const clock=element.querySelector('.airClock')
+ const head=element.closest('dialog')?.querySelector('.dhead')
+ if(head&&clock)head.querySelector('h2')?.after(clock)
+ const find=q=>element.querySelector(q)||clock?.querySelector(q)
  const deltas={}
  for(const el of element.querySelectorAll('[data-temp]')){
   const delta=document.createElement('small')
@@ -86,20 +90,25 @@ export function runAirflow(scene,groups,o,p,draw,element,reduce,focusCard,rack,c
   const route=find('#routeOut')
   const jet=stats.intakes.find(f=>f.id===inletId)
   const selected=channel===1&&jet
-  find('#routeTitle').textContent=selected?'Приток через вход':channel===2?'Отвод от CPU':channel===3?'Отвод от GPU':'Выход воздуха'
+  find('#routeTitle').textContent=selected?'Приток · '+jet.name:channel===2?'Отвод от CPU':channel===3?'Отвод от GPU':'Выход воздуха'
   const detail=stages.map(s=>s.name+' '+(s.fraction<.005?'< 1':Math.round(100*s.fraction))+' %')
-  const brief=detail.slice(0,2).join(' · ')+(stages.length>2?' +'+(stages.length-2):'')
-  route.textContent=selected?jet.rate.toFixed(1).replace('.',',')+' м³/ч':brief||'Нет выхода'
+  route.replaceChildren()
+  if(selected||!stages.length)route.textContent=selected?jet.rate.toFixed(1).replace('.',',')+' м³/ч':'Нет выхода'
   route.title=selected?jet.name:(channel>=2?'Доли по расчётным тепловым меткам. ':'')+detail.join(' · ')
   const bars=find('#routeBars')
   bars.hidden=!!selected||!stages.length
   bars.replaceChildren()
   const colours=['#44d1ef','#29dcdf','#ff9034','#ff5486']
-  for(const [i,row] of stages.entries()){
+  if(!selected)for(const [i,row] of stages.entries()){
    const bar=document.createElement('span')
    bar.title=detail[i];bar.style.flex=row.fraction
-   bar.style.background=colours[channel];bar.style.opacity=1/(1+i*.78)
+   const ink=i===0?colours[channel]:['#a096fa','#8cdda9','#ffc574','#8ba7c8'][i-1]||'#a0adbb'
+   bar.style.background=ink
    bars.append(bar)
+   const label=document.createElement('span'),value=document.createElement('strong')
+   label.style.setProperty('--mark',ink)
+   value.textContent=detail[i].slice(row.name.length)
+   label.append(row.name,value);route.append(label)
   }
   const turn=find('#swirlArrows')
   turn.disabled=channel>=2||stats.swirls===0
@@ -116,6 +125,8 @@ export function runAirflow(scene,groups,o,p,draw,element,reduce,focusCard,rack,c
   find('#flowIn').textContent=rate(stats.intake)
   find('#flowOut').textContent=rate(stats.exhaust)
   find('#flowCard').textContent=rate(stats.gpu)
+  find('#gpuExit').textContent=stats.gpuRear>0?'Через планку GPU ≈ '+rate(stats.gpuRear):model.blower||model.split?'Прямой выдув остановлен':!model.gpuFans.count?'Пассивный радиатор':model.alternate?'Через рёбра и заднюю пластину':'Через рёбра в корпус'
+  find('#gpuExit').title=model.split?'Часть струи выходит у дальнего торца карты. Распределение рассчитано по площади выходов.':model.blower?'Турбина выталкивает воздух через планку видеокарты.':'Отдельный канал к видеовыходам в этой модели не задан.'
   find('#flowMesh').textContent=stats.size.join(' × ')
   find('#flowError').textContent=stats.imbalance<.001?'< 0,001 м³/ч':stats.imbalance.toFixed(3)+' м³/ч'
  }
@@ -145,12 +156,41 @@ export function runAirflow(scene,groups,o,p,draw,element,reduce,focusCard,rack,c
  const name=find('#cardName')
  name.textContent=p.gpu.name;name.title=p.gpu.name
  const fanCount=model.gpuFans.count
- const gpuPath=model.blower?'Турбина выводит нагретый воздух через заднюю планку.':!fanCount?'У карты пассивный радиатор. Его охлаждает поток воздуха в корпусе.':model.compact?'Вентиляторы забирают воздух у боковины. Нагретый воздух выходит у верхней кромки карты.':'Вентиляторы забирают воздух снизу. Нагретый воздух выходит сбоку через рёбра радиатора.'
+ const gpuPath=model.split?'Часть воздуха выходит через заднюю планку, остальной поток идёт к дальнему торцу карты.':model.blower?'Турбина выводит нагретый воздух через заднюю планку.':!fanCount?'У карты пассивный радиатор. Его охлаждает поток воздуха в корпусе.':model.compact?'Вентиляторы забирают воздух у боковины. Нагретый воздух выходит у верхней кромки карты.':'Вентиляторы забирают воздух снизу. Нагретый воздух выходит сбоку через рёбра радиатора.'
  let savedStyle=4,focused=0,gpuTime=0,psuTime=0,psuBlocked=false
  const supply=model.psu,psuName=find('#psuName')
- psuName.textContent='БП · '+p.psu.name;psuName.title=p.psu.name
+ psuName.textContent=p.psu.name;psuName.title=p.psu.name
  let state=start(),elapsed=0,angle=0,travel=0,load=.73,blocked=false,paused=false,chart=[],last=0,frame=0,stamp=-1
- const gpuLoad=()=>gpuLoadFor(load,find('#gpuLoad').checked)
+ let run=null
+ const gpuLoad=()=>run?run.gpu:gpuLoadFor(load,find('#gpuLoad').checked)
+ const gpuSwitch=find('#gpuLoad')
+ const games=gamePanel(p,find('#gameBench'),glyph,profile=>{
+  if(!profile){stopRun();update();again();return}
+  run={...profile,previous:load,enabled:gpuSwitch.checked,time:0,cpuPeak:state.cpu,gpuPeak:state.gpu,watts:0,hot:false}
+  load=profile.cpu
+  gpuSwitch.checked=true;gpuSwitch.disabled=true
+  markLoad(.73)
+  if(paused)find('#pauseAir').click()
+  update();again()
+ })
+ function markLoad(value){
+  for(const b of element.querySelectorAll('[data-load]'))b.setAttribute('aria-pressed',String(+b.dataset.load===value))
+ }
+ function stopRun(){
+  if(!run)return
+  load=run.previous
+  gpuSwitch.disabled=false;gpuSwitch.checked=run.enabled
+  run=null;markLoad(load)
+ }
+ function sampleGame(delta){
+  run.cpuPeak=Math.max(run.cpuPeak,state.cpu)
+  run.gpuPeak=Math.max(run.gpuPeak,state.gpu)
+  run.watts=Math.max(run.watts,state.watts)
+  run.hot ||= state.cpuLimit<.99||state.gpuLimit<.99
+  run.time+=delta
+  games.progress(run)
+  if(run.time>=60){stopRun();update()}
+ }
  const axis=new T.Vector3(0,0,1),q=new T.Quaternion()
  function update(){
   const key=heatStatus(state),status=find('.airResult')
@@ -193,8 +233,21 @@ export function runAirflow(scene,groups,o,p,draw,element,reduce,focusCard,rack,c
   for(const set of displays)set(Math.round(state.cpu))
   find('#airTime').textContent=Math.floor(elapsed)+' с · ×6'
   const t=Math.floor(elapsed/1.5)
-  if(stamp!==t){stamp=t;chart.push(state);if(chart.length>76)chart.shift()}
+  if(stamp===t)return
+  stamp=t;chart.push(state);if(chart.length>76)chart.shift()
+  const offset=Math.max(0,t-chart.length+1)*1.5
+  find('#chartRange').textContent=Math.round(offset)+'–'+Math.round(offset+112.5)+' с'
   for(const [id,k] of [['cpu','cpu'],['gpu','gpu'],['air','ambient'],['psu','psu']]){
+   const trend=find('.'+k+' .trend')
+   if(trend){
+    const last=chart.slice(-32)
+    const min=Math.min(...last.map(v=>v[k]))
+    const span=Math.max(k==='ambient'?3:9,Math.max(...last.map(v=>v[k]))-min)
+    const points=last.map((v,i)=>[(i*112/Math.max(1,last.length-1)).toFixed(1),(19-(v[k]-min)*15/span).toFixed(2)])
+    if(points.length===1)points.push([112,points[0][1]])
+    trend.querySelector('polyline').setAttribute('points',points.join(' '))
+    trend.querySelector('path').setAttribute('d','M0 24 L'+points.join(' L')+' L112 24 Z')
+   }
    find('#'+id+'Line').setAttribute('points',chart.map((v,i)=>[i*4,Math.max(4,112-v[k])].join(',')).join(' '))
   }
  }
@@ -204,7 +257,7 @@ export function runAirflow(scene,groups,o,p,draw,element,reduce,focusCard,rack,c
   const dt=last?Math.min(.25,(t-last)/1000):0
   if(dt>=(reduce ? .18:.032)||!last){
    last=t
-   const delta=dt*6
+   const delta=run?Math.min(dt*6,60-run.time):dt*6
    elapsed+=delta
    const rate=Math.min(1,elapsed/6)*(.39+.58*load)
    const idle=gpuLoad()<=.06&&(!model.alternate||state.fan<.04)
@@ -228,6 +281,7 @@ export function runAirflow(scene,groups,o,p,draw,element,reduce,focusCard,rack,c
    flow.update(travel,load,blocked,visible,style,Number(find('#sliceDepth').value)/100,state.cpu,state.gpu,
     model.alternate&&state.fan<.04?travel*.25:gpuTime,focused,idle,psuTime*(psuBlocked?.2:1),state.psu,psuBlocked,sliceAxis,channel,inletId,find('#swirlArrows').checked,find('#mixing').checked)
    displayStats(model.airStats)
+   if(run)sampleGame(delta)
    if(stamp!==Math.floor(elapsed/1.5))update()
    draw()
   }
@@ -235,8 +289,10 @@ export function runAirflow(scene,groups,o,p,draw,element,reduce,focusCard,rack,c
  }
  function again(){last=0;if(paused)tick(performance.now())}
  for(const el of element.querySelectorAll('[data-load]'))el.onclick=()=>{
+  if(run){stopRun();games.clear()}
   load=+el.dataset.load
-  for(const b of element.querySelectorAll('[data-load]'))b.setAttribute('aria-pressed',String(b===el))
+  markLoad(load)
+  find('#gameBench').open=load===.73
   update();again()
  }
  find('#blockedAir').onchange=e=>{blocked=e.target.checked;update();again()}
@@ -264,6 +320,7 @@ export function runAirflow(scene,groups,o,p,draw,element,reduce,focusCard,rack,c
  for(const b of element.querySelectorAll('[data-slice]'))b.onclick=()=>changePlane(Number(b.dataset.slice))
  depthLabels()
  for(const [n,k] of [[1,'gpu'],[2,'psu']])find('#'+k+'View').onclick=()=>{
+  leaveBack()
   const next=focused===n?0:n
   if(sliceAxis!==2)changePlane(2)
   if(!focused)savedStyle=style
@@ -279,12 +336,32 @@ export function runAirflow(scene,groups,o,p,draw,element,reduce,focusCard,rack,c
   depthLabels()
   for(const [id,title] of [['gpu','Крупный план'],['psu','Крупный план БП']]){
    const active=id===k&&focused===n,b=find('#'+id+'View')
-   b.setAttribute('aria-pressed',String(active));b.textContent=active?'Весь корпус':title
+   b.setAttribute('aria-pressed',String(active));b.title=active?'Весь корпус':title;b.setAttribute('aria-label',b.title)
   }
   update();again()
  }
+ const back=find('#gpuBack')
+ function leaveBack(){
+  if(back.getAttribute('aria-pressed')==='true'){
+   back.setAttribute('aria-pressed','false')
+   back.lastChild.textContent='Сзади'
+   faceSlice(model.compact&&channel===3?4:3)
+  }
+ }
+ back.onclick=()=>{
+  if(back.getAttribute('aria-pressed')==='true'){leaveBack();return}
+  if(focused)find(focused===1?'#gpuView':'#psuView').click()
+  if(!find('#airArrows').checked)find('#airArrows').click()
+  find('[data-flow="4"]').click()
+  find('[data-trace="3"]').click()
+  headOn=false;updateVolume()
+  back.setAttribute('aria-pressed','true')
+  back.lastChild.textContent='Весь ПК'
+  faceSlice(5);again()
+ }
  const controls=find('.flowControls')
  for(const b of element.querySelectorAll('[data-trace]'))b.onclick=()=>{
+  leaveBack()
   const previous=channel
   channel=Number(b.dataset.trace)
   if(model.compact&&channel!==previous&&(channel===3||previous===3)){
@@ -296,12 +373,13 @@ export function runAirflow(scene,groups,o,p,draw,element,reduce,focusCard,rack,c
  find('#swirlArrows').onchange=again
  find('#mixing').onchange=again
  find('#jetView').onclick=()=>{
-  headOn=!headOn;faceSlice(headOn?0:model.compact&&channel===3?4:3);updateVolume();again()
+  leaveBack();headOn=!headOn;faceSlice(headOn?0:model.compact&&channel===3?4:3);updateVolume();again()
  }
  find('#airArrows').onchange=e=>{hideProbe();controls.hidden=!e.target.checked;again()}
  for(const b of element.querySelectorAll('[data-flow]'))b.onclick=()=>{
   hideProbe()
   if(sliceAxis!==2&&b.dataset.flow!=='3')changePlane(2)
+  leaveBack()
   const previous=style
   style=Number(b.dataset.flow)
   if(!focused&&style===4&&previous!==4){headOn=false;faceSlice(model.compact&&channel===3?4:3);updateVolume()}
@@ -314,10 +392,13 @@ export function runAirflow(scene,groups,o,p,draw,element,reduce,focusCard,rack,c
  find('#sliceDepth').oninput=()=>{hideProbe();depthLabels();again()}
  find('#pauseAir').onclick=e=>{
   paused=!paused;cancelAnimationFrame(frame)
-  e.currentTarget.textContent=paused?'Продолжить':'Пауза'
+  e.currentTarget.classList.toggle('paused',paused)
+  e.currentTarget.title=paused?'Продолжить':'Пауза'
+  e.currentTarget.setAttribute('aria-label',e.currentTarget.title)
   if(!paused){last=0;frame=requestAnimationFrame(tick)}
  }
  find('#resetAir').onclick=()=>{
+  stopRun();games.clear()
   chart=[];state=start();if(prior)prior=start()
   for(const f of fans)f.angle=0
   elapsed=travel=angle=gpuTime=psuTime=0;stamp=-1;update();again()
@@ -343,7 +424,7 @@ export function runAirflow(scene,groups,o,p,draw,element,reduce,focusCard,rack,c
   canvas.removeEventListener('pointerdown',inspectSpeed)
   canvas.removeEventListener('pointerleave',hideProbe)
   canvas.removeEventListener('wheel',hideProbe)
-  cancelAnimationFrame(frame);flow.dispose();legend.remove();probe.remove()
+  cancelAnimationFrame(frame);flow.dispose();legend.remove();probe.remove();clock?.remove()
   for(const {mesh,base} of fans)mesh.quaternion.copy(base)
   for(const set of displays)set(36)
   draw()

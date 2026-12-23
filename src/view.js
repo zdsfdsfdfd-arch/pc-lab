@@ -313,6 +313,11 @@ export function scene(pick){
    }
   }
   function faceSlice(axis){
+   if(axis===5){
+    const [z,y]=o.rear.bracket
+    home={a:-1.24,t:.1,center:V(o.L-16,y,z),span:222,width:249,tight:true}
+    reset();return
+   }
    const a=axis===4?Math.PI-.49:axis===3?.63:axis===0?Math.PI/2:0
    const t=axis>=3?.24:axis===1?Math.PI/2-.001:0
    home={a,t,center:V(0,0,0)}

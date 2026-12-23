@@ -22,12 +22,24 @@ function cardDucts(o,m,fans){
   center[edge]+=h/2
   return {axis:edge,center,r:f.r,width:Math.max(9,d*.35)}
  })
- if(m.blower)outlets.splice(0,outlets.length,{axis:0,center:[L,compact?y:face+d*.5,compact?face+d*.5:z],r:h*.32,width:d*.4})
+ const grille=m.grille
+ const rearShare=grille?.rearShare||0
+ const center=[L,y,z]
+ center[axis]=face+d/2
+ center[edge]+=2+((grille?.span||h)-h)/2
+ const rear={axis:0,center,slots:grille?.slots||[],side:-1}
+ if(m.blower)outlets.splice(0,outlets.length,rear)
+ if(m.split){
+  // Horizontal fin channels connect the rear grille and the far end.
+  const end=[x+o.len/2,y,z]
+  end[axis]=face+d*.6
+  outlets.splice(0,outlets.length,{axis:0,center:end,r:h*.43,width:d*.32,end:true})
+ }
  // Only cards with a vented backplate and a short PCB have a straight
  // flow-through path. In a sandwich chassis the divider is behind the card.
  const pass=m.gpuFans.bypass
  if(pass&&!compact)outlets.push({axis,center:[x+pass.x,y+16,z],r:pass.r,width:pass.r,through:true})
- return {axis,edge,face,intake,outlets,blower:m.blower}
+ return {axis,edge,face,intake,outlets,blower:m.blower,rear,rearShare}
 }
 export function airField(o,m,fans,blocked,idleGPU=false,spacing,duty=1,paint=false){
  const {R,L,U,B,Z,cx,cy,compact}=o
@@ -167,7 +179,8 @@ export function airField(o,m,fans,blocked,idleGPU=false,spacing,duty=1,paint=fal
   if(!card.blower)for(const f of card.outlets){
    const a=f.axis,u=i*6+2*a,b=f.through?edge:axis
    if(adj[u]!==i||Math.abs(q[a]-f.center[a]-delta[a]*.5)>delta[a])continue
-   const width=sq((x-f.center[0])/f.r)+sq((q[b]-f.center[b])/f.width)
+   const across=f.end?edge:0
+   const width=sq((q[across]-f.center[across])/f.r)+sq((q[b]-f.center[b])/f.width)
    if(width>1.5)continue
    returnAir.push({i,u,w:Math.exp(-width)*area[a]})
    hot[i]=1
@@ -175,11 +188,12 @@ export function airField(o,m,fans,blocked,idleGPU=false,spacing,duty=1,paint=fal
  }
  const sum=b=>b.reduce((s,d)=>s+d.w,0)
  const inArea=sum(inlet),outArea=sum(returnAir)
- const transfer=fanDrive*Math.min(inArea*1.05,card.blower?Infinity:outArea*2.9)
+ const transfer=fanDrive*Math.min(inArea*1.05,card.rearShare===1?Infinity:outArea*2.9/(1-card.rearShare))
+ const rearFlux=transfer*card.rearShare
  for(const {u,w} of inlet)F[u]+=transfer*w/inArea
- for(const {u,w} of returnAir)F[u]-=transfer*w/outArea
+ for(const {u,w} of returnAir)F[u]-=(transfer-rearFlux)*w/outArea
  const stats=grid.solve()
- let intake=0,exhaust=card.blower?transfer:0
+ let intake=0,exhaust=rearFlux
  for(const {u,f} of ports){
   f.net+=F[u]
   intake+=Math.max(0,-F[u]);exhaust+=Math.max(0,F[u])
@@ -190,7 +204,7 @@ export function airField(o,m,fans,blocked,idleGPU=false,spacing,duty=1,paint=fal
   f.drive=Math.abs(f.net)/(Math.PI*sq(f.r/1000))
   ;(f.exhaust?outlets:inlets).push(f)
  }
- Object.assign(stats,{intake:intake*3600,exhaust:exhaust*3600,gpu:transfer*3600,
+ Object.assign(stats,{intake:intake*3600,exhaust:exhaust*3600,gpu:transfer*3600,gpuRear:rearFlux*3600,
   imbalance:Math.abs(intake-exhaust)*3600,size,delta})
  // Upwind transport of normalized heat tracers, separate from the
  // lumped temperature model. Walls neither generate nor remove tracer.
@@ -235,4 +249,22 @@ export function airField(o,m,fans,blocked,idleGPU=false,spacing,duty=1,paint=fal
   return result
  }
  return {sample,solid,inlets,outlets,low,high,blocked,card,psu,stats,tracers}
+}
+
+// Sample only the free area of the actual slanted slots. The local
+// horizontal axis maps to world Y in a sandwich chassis and Z in ATX.
+export function bracketJets({card,stats}){
+ if(!stats.gpuRear||!card.rear.slots.length)return []
+ const {slots,center}=card.rear
+ const area=slots.reduce((sum,f)=>sum+f.width*f.h,0)
+ const speed=stats.gpuRear/3600/(area*1e-6)
+ const jets=[]
+ for(const f of slots)for(const t of [-.3,0,.3]){
+  const q=center.slice()
+  q[0]-=2
+  q[card.edge]+=f.x+f.lean*t
+  q[card.axis]+=f.y+f.h*t
+  jets.push({q,speed})
+ }
+ return jets
 }

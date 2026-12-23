@@ -157,3 +157,35 @@ console.table(table)
   near(f.stats.imbalance,0,.001)
  }
 }
+
+// Validate the direct duct independently of exhaust through the case fans.
+// The same I/O plate is horizontal in a tower and vertical in a sandwich case.
+for(const rig of [rigs[0],rigs[2]])for(const kind of ['split','blower','open']){
+ const ids=rig.ids.slice()
+ if(kind!=='open')ids[5]=kind==='split'?'rtxdualrtx4060o8g':'d2aa8b7b7236ed9cb'
+ const p=byKey(ids),o=coords(p.case,p.board,p.gpu,p.cooler,p.disk,null,null,p)
+ const f=airField(o,thermalProfile(p,o),[],false,false,undefined,1,true)
+ const {card,stats:s}=f,{center,slots}=card.rear,jets=lab.bracketJets(f)
+ assert.equal(card.axis,rig===rigs[2]?2:1)
+ near(s.imbalance,0,.001)
+ assert(s.gpu>0)
+ const fraction=s.paths.flow.find(row=>row.name==='Планка GPU')?.fraction||0
+ near(fraction,s.gpuRear/s.exhaust,.001)
+ if(kind==='open'){
+  assert.equal(s.gpuRear,0)
+  assert.equal(jets.length,0)
+  continue
+ }
+ if(kind==='split')assert(s.gpuRear>0&&s.gpuRear<s.gpu)
+ else near(s.gpuRear,s.gpu,.001)
+ assert(jets.length>0)
+ for(const {q,speed} of jets){
+  assert(q[0]<o.L&&speed>0&&Number.isFinite(speed))
+  const height=q[card.axis]-center[card.axis],lateral=q[card.edge]-center[card.edge]
+  assert(height<0,'Exhaust must stay below the video connectors')
+  assert(slots.some(slot=>{
+   const t=(height-slot.y)/slot.h
+   return Math.abs(t)<.5&&Math.abs(lateral-slot.x-slot.lean*t)<slot.width/2
+  }),'Exhaust must start within the slot')
+ }
+}

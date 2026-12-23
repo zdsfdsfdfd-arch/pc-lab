@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path')
 const dir=path.resolve(__dirname,'../dist/matrix'),all=JSON.parse(fs.readFileSync(path.join(dir,'results.json'),'utf8'))
-const {parts,titles,keys}=require('../dist/check.cjs')
+const {parts,titles,keys,catalog,rowOf}=require('../dist/check.cjs')
 const rows=[],styles=[]
 for(const [i,t] of all.entries()){
  if(i%20===0){
@@ -12,7 +12,10 @@ for(const [i,t] of all.entries()){
  const components=t.ids.map((id,index)=>id&&(!t.server||[0,3,7].includes(index))?[titles[keys[index]],parts[id].name]:null).filter(Boolean)
  rows.at(-1).variants.push({image,col,row,components,front:t.front,issues:t.issues,faults:t.faults,points:t.points})
 }
-if(rows.length!==285||rows.some(t=>t.variants.length!==2))throw Error('Incomplete sample')
+const expected=Object.values(catalog).flat().filter(a=>rowOf(a).ready)
+const serverCount=all.filter(t=>t.server).length
+if(rows.length!==expected.length||rows.some(t=>t.variants.length!==2)||
+   expected.some((a,i)=>[0,1].some(j=>all[2*i+j]?.id!==a.id||all[2*i+j]?.j!==j)))throw Error('Incomplete sample')
 const data=JSON.stringify(rows).replaceAll('<','\\u003c')
 const file=`<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PC Lab · Проверка сборок</title>
@@ -23,8 +26,8 @@ input{flex:1 1 300px}main{display:grid;grid-template-columns:repeat(auto-fit,min
 article{border:1px solid #353c40;border-radius:14px;padding:16px;background:#202426;max-width:650px}section{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 figure{margin:0}figure div{aspect-ratio:226/206;background-size:500% 400%;background-repeat:no-repeat;border-radius:7px}small{display:block;color:#acc1d1;margin:7px 0 3px}article>small{color:#88d9ad}strong{color:#ffe1bf}ul{padding-left:19px}summary{padding:6px 0}li{margin:4px 0}.note{font-size:13px}
 ${styles.join('\n')}</style>
-<body><b>PC Lab &nbsp; · &nbsp; ${require('../package.json').version}</b><h1>285 моделей в двух конфигурациях</h1>
-<p>562 проверки в настольных ПК и 8 на стендах для серверного охлаждения. Открой состав под парой снимков, чтобы увидеть конкретные комплектующие.</p>
+<body><b>PC Lab &nbsp; · &nbsp; ${require('../package.json').version}</b><h1>Готовые модели в двух конфигурациях · ${rows.length}</h1>
+<p>Проверок в настольных ПК — ${all.length-serverCount}, на стендах для серверного охлаждения — ${serverCount}. Открой состав под парой снимков, чтобы увидеть конкретные комплектующие.</p>
 <details><summary>Как проходила проверка</summary><p>Снимки получены из 3D-сцены тренажёра. Проверялись положения деталей, расчётные габариты, контакты, крепёж, разъёмы и зазоры между отдельными жгутами и шлангами. Шаг выборки вдоль кабеля до 3 мм. Места контакта с разъёмами исключены.</p><p>Для четырёх PCCooler LR проверен отказ в установке на две несовместимые настольные платы и отдельно монтаж СЖО на стенд с одной или двумя контактными площадками. Геометрия приблизительная. Отдельные жилы одного жгута и другие сочетания компонентов могут потребовать дополнительной проверки.</p></details>
 <nav><input type="search" placeholder="Название модели" aria-label="Поиск"><select aria-label="Категория"><option value="">Все категории</option></select><span id="count"></span></nav><main></main>
 <script>

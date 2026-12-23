@@ -36,7 +36,8 @@ export function transportDyes({grid,mask,pos,heat,cardHeat,source,hot,openings,c
   row.gpu+=F[u]*cardHeat[i]
   exits.set(f.faceName,row)
  }
- if(card.blower&&transfer>0)exits.set('Планка GPU',{name:'Планка GPU',cpu:0,gpu:transfer,flow:transfer})
+ const vented=transfer*(card.rearShare||0)
+ if(vented>0)exits.set('Планка GPU',{name:'Планка GPU',cpu:0,gpu:vented,flow:vented})
  function shares(key){
   const rows=[...exits.values()].filter(f=>f[key]>1e-10).sort((a,b)=>b[key]-a[key])
   const sum=rows.reduce((s,f)=>s+f[key],0)

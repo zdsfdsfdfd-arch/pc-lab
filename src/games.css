@@ -1,0 +1,57 @@
+/* Game tests share the airflow clock, pause control and temperature history. */
+#thermal .gameBench{order:-3;border:1px solid var(--line);background:var(--well);border-radius:14px;margin:11px 0 0;color:#edf3f8;overflow-wrap:anywhere}
+.gameBench summary{list-style:none;cursor:pointer}
+.gameBench summary::-webkit-details-marker{display:none}
+#thermal .gameBench>summary{display:flex;align-items:center;gap:9px;min-height:45px;font-size:14px;font-weight:560;padding:0 13px;border-radius:13px}
+.gameBench>summary .airGlyph:first-child{color:#ffb577;width:19px;height:19px}
+.gameBench>summary:hover{background:#ffffff09}
+.gameBench[open]>summary .airGlyph:last-child{transform:rotate(180deg)}
+.gameTag{margin-left:auto;background:#f9a15319;color:#ffc28c;font-size:12px;padding:3px 9px;border-radius:8px;font-weight:520}
+.gamesBody{padding:0 12px 13px;font-size:12px}
+#thermal .gamesBody small{color:#adb9c7;font-size:11px;display:block;line-height:1.45;margin-top:5px}
+.gameGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#thermal .gameGrid button{font:510 12px Onest,sans-serif;line-height:1;padding:0 1px;color:#c7d2dc;background:#171c21;border-radius:8px;height:32px}
+#thermal .gameGrid button:hover{background:#414b56;color:white}
+#thermal .gameGrid button[aria-pressed=true]{color:#25180e;background:#ffb97b}
+.gameTest{padding:14px 0 12px;border-bottom:1px solid var(--line)}
+.benchLine{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-weight:550;line-height:1.35}
+.benchLine span{font-size:11px;color:#bcc8d6;font-weight:450}
+#thermal .gameTitle{font-size:16px;font-weight:610;letter-spacing:-.25px}
+.ownRig{margin:4px 0 10px;color:#c6cfdb;font-size:12px}
+#thermal .runGame{font:550 13px Onest,sans-serif;display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:36px;border-radius:9px;background:#473429;box-shadow:inset 0 0 0 1px #ffb77555;color:#ffcf9e}
+#thermal .runGame:hover{background:#563e2e;box-shadow:inset 0 0 0 1px #ffb775}
+.gameTrack{height:4px;margin:8px 0;border-radius:5px;background:#ffffff10;overflow:hidden}
+.gameTrack i{display:block;height:100%;background:#ffb577;border-radius:5px}
+.runResult{color:#ffcca1;font:530 12px/1.5 Onest,sans-serif}
+.benchFilter{margin:11px 0 0;color:#c1cbd7}
+#thermal .benchFilter select{width:110px;font:510 12px Onest,sans-serif;border:1px solid #ffffff1f;background:#191e24;color:#e7f3ff;padding:5px 8px;border-radius:7px;cursor:pointer}
+.benchTitle{font-size:14px;margin:15px 0 8px}
+.gameClip,.gameRun{padding:11px;background:#191e24;border-radius:11px;margin-top:7px}
+.gameClip>b,.gameRun>b{display:block;color:#edf3f8;font-size:12px;font-weight:550;margin:8px 0 0;line-height:1.45}
+#thermal .gameClip>small{margin:2px 0 0}
+.benchLine .matchGrade{font-size:11px;padding:3px 7px;border-radius:6px;color:#ced4da;background:#363c43;font-weight:530}
+.benchLine .same{background:#65d3a91a;color:#8ce5b6}
+.benchLine .one{background:#f0c36b17;color:#f4cb82}
+.chapters{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+#gameBench a{display:inline-flex;align-items:center;gap:5px;font:500 12px Onest,sans-serif;text-decoration:none;line-height:1.35;color:#a6dbf8}
+#gameBench .chapter{color:#e9edf3;background:#2b323a;border-radius:7px;padding:8px;gap:6px;font-size:11px;min-height:30px}
+#gameBench .chapter:hover{background:#3f4854}
+#gameBench .chapter b{font-weight:570;font-variant-numeric:tabular-nums}
+.chapter .airGlyph{color:#ff827d;fill:currentColor;width:11px;height:11px}
+#gameBench a:hover{color:white}
+#gameBench .searchClips{margin-top:10px}
+#gameBench .searchClips svg,#gameBench .runSource svg{width:14px;height:14px}
+#gameBench .gameMore{display:flex;align-items:center;gap:8px;margin:8px 0;font:500 11px Onest,sans-serif;color:#b5c2cf}
+.gameMore span{flex-shrink:0}
+#gameBench .gameMore select{min-width:0;width:100%;height:30px;color:#c2e6fc;background:#1b2026;border:1px solid var(--line);border-radius:7px;font:500 11px Onest,sans-serif;padding:0 5px;text-overflow:ellipsis;cursor:pointer}
+.fpsReadout{display:grid;grid-template-columns:1fr 1fr;margin:10px 0 8px;gap:10px;border-block:1px solid var(--line);padding:9px 0;color:#b6c3d0;font-size:11px}
+.fpsReadout strong{font-size:21px;line-height:1.15;color:#95e2ff;margin-right:3px;font-weight:610}
+.fpsReadout>div+div strong{color:#c2b2ff}
+#gameBench a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:800px){
+ #thermal .gameBench{margin-top:9px}
+ .gamesBody{padding:0 10px 10px}
+ #thermal .gameGrid button{font-size:11px}
+ #thermal .gameBench>summary{min-height:39px;font-size:13px;padding:0 10px}
+}
+@media(max-width:370px){#thermal .gameGrid button{font-size:10px}.fpsReadout strong{display:block}}

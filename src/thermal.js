@@ -1,4 +1,4 @@
-import {graphics,gpuFanLayout,supply} from './hardware'
+import {graphics,gpuFanLayout,gpuGrille,supply} from './hardware'
 
 // Nominal board power, NOT the PSU recommendation stored in part.power.
 // https://www.nvidia.com/en-us/geforce/graphics-cards/compare/
@@ -41,7 +41,7 @@ export function thermalProfile(p,o){
  const grade=(p.psu?.cert||p.psu?.spec||'').toLowerCase()
  const efficiency=/titanium/.test(grade)?.94:/platinum/.test(grade)?.92:/gold/.test(grade)?.90:/bronze/.test(grade)?.85:.82
  const psu=p.psu?{...unit,efficiency,rated:+p.psu.watt||0,aux:24+(p.disk?6:0)+(water?5:0)}:null
- return {cpu,gpu,gpuFans,psu,blower:card.blower,alternate:card.flowThrough,intake,out,compact,exhaust,front,water,sections,
+ return {cpu,gpu,gpuFans,psu,grille:gpuGrille(card),split:card.split,blower:card.blower,alternate:card.flowThrough,intake,out,compact,exhaust,front,water,sections,
   sink:water ? .17+.27/sections:(p.cooler?.height||140)<90 ? .64:.44,
   restriction:['solid','plain'].includes(plan?.face)&&!compact ? .77:1}
 }
@@ -88,7 +88,7 @@ export function heatStep(state,m,dt,load,blocked,gpuLoad=gpuLoadFor(load),psuBlo
  const cpuLimit=throttle(state.cpu),gpuLimit=throttle(state.gpu)
  const packageW=m.cpu*load*cpuLimit,cardW=m.gpu*gpuLoad*gpuLimit
  const radOut=m.radFraction??(m.front?0:1)
- const dumped=cardW*(m.blower?.18:1)+packageW*(m.water?1-.72*radOut:1)
+ const dumped=cardW*(1-.82*(m.grille?.rearShare??Number(!!m.blower)))+packageW*(m.water?1-.72*radOut:1)
  const approach=(t,goal,seconds)=>t+(goal-t)*(1-Math.exp(-dt/seconds))
  // Only conversion losses are generated in the PSU. CPU/GPU draw is
  // already dissipated by their own coolers. Most PSU heat exits directly.
@@ -117,13 +117,17 @@ export function heatStep(state,m,dt,load,blocked,gpuLoad=gpuLoadFor(load),psuBlo
  return {ambient,cpu,gpu,fan,cpuLimit,gpuLimit,psu,psuFan,watts,loss}
 }
 export const heatStatus=({cpu,gpu})=>Math.round(Math.max(cpu,gpu))>=90?'hot':Math.round(Math.max(cpu,gpu))>=80?'warm':'normal'
+export const glyph=name=>'<svg class="airGlyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(globalThis.window?.ICONS?.[name]||'')+'</svg>'
 export function thermalPanel(){
  return `<section id="thermal">
-  <div class="loadMode" role="group" aria-label="Режим нагрузки"><button data-load="0.12">Простой</button><button data-load="0.73" aria-pressed="true">Игра</button><button data-load="1">Пик</button></div>
-  <div class="readouts">${[['cpu','Процессор'],['gpu','Видеокарта'],['ambient','В корпусе']].map(([id,name])=>'<div><span>'+name+'</span><b data-temp="'+id+'">23°</b></div>').join('')}</div>
+  <div class="airClock"><span id="airTime">Старт</span><button id="pauseAir" aria-label="Пауза" title="Пауза">${glyph('Pause')}${glyph('Play')}</button><button id="resetAir" aria-label="Заново" title="Заново">${glyph('RotateCcw')}</button></div>
+  <div class="loadMode powerMode" role="group" aria-label="Режим нагрузки"><button data-load="0.12">${glyph('Moon')}Простой</button><button data-load="0.73" aria-pressed="true">${glyph('Gamepad2')}Игра</button><button data-load="1">${glyph('Gauge')}Пик</button></div>
+  <div class="readouts">${[['cpu','Процессор','Cpu'],['gpu','Видеокарта','Gpu'],['ambient','В корпусе','Wind']].map(([id,name,icon])=>'<div class="gauge '+id+'"><span>'+glyph(icon)+name+'</span><b data-temp="'+id+'">23 °C</b><svg class="trend" viewBox="0 0 112 24" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wash-'+id+'" x1="0" x2="0" y1="0" y2="1"><stop stop-color="currentColor" stop-opacity=".3"/><stop offset="1" stop-color="currentColor" stop-opacity=".01"/></linearGradient></defs><path fill="url(#wash-'+id+')"/><polyline fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg></div>').join('')}</div>
+  <details id="gameBench" class="gameBench"></details>
   <div class="flowControls">
+   <div class="airSectionTitle">${glyph("Wind")}Потоки воздуха</div>
    <div class="loadMode" role="group" aria-label="Визуализация потока">
-    <button data-flow="4" aria-pressed="true">3D</button><button data-flow="3" aria-pressed="false">Векторы</button><button data-flow="0" aria-pressed="false">Линии</button><button data-flow="1" aria-pressed="false">Частицы</button><button data-flow="2" aria-pressed="false">Нагрев</button>
+    <button data-flow="4" aria-pressed="true">${glyph('Box')}3D</button><button data-flow="3" aria-pressed="false">Векторы</button><button data-flow="0" aria-pressed="false">Линии</button><button data-flow="1" aria-pressed="false">Частицы</button><button data-flow="2" aria-pressed="false">Нагрев</button>
    </div>
    <div class="volume">
     <div class="sourceChoice" role="group" aria-label="Источник воздуха или тепла">
@@ -134,8 +138,7 @@ export function thermalPanel(){
     </div>
     <div id="jetPicker" hidden></div>
     <label id="mixToggle" hidden><input type="checkbox" id="mixing" checked> Зоны смешения</label>
-    <div class="traceRoute"><span id="routeTitle"></span><b id="routeOut"></b></div>
-    <div id="routeBars"></div>
+    <div class="traceRoute"><span id="routeTitle"></span><div id="routeBars"></div><div id="routeOut"></div></div>
     <div class="swirlTools"><label><input id="swirlArrows" type="checkbox" checked> Вращение потока</label><button type="button" id="jetView">Спереди</button></div>
    </div>
    <div class="planeChoice" hidden role="group" aria-label="Направление среза">
@@ -143,7 +146,7 @@ export function thermalPanel(){
    </div>
    <div class="depthControl" hidden><label for="sliceDepth">Глубина среза <output id="depthValue" for="sliceDepth"></output></label><input id="sliceDepth" type="range" min="0" max="100" value="63"><div><span>У платы</span><span>У боковины</span></div></div>
    <details class="flowData">
-    <summary>Воздухообмен <b id="flowRate"></b></summary>
+    <summary>${glyph('Waves')}Воздухообмен <b id="flowRate"></b>${glyph('ChevronDown')}</summary>
     <div><span>Приток</span><b id="flowIn"></b></div>
     <div><span>Вытяжка</span><b id="flowOut"></b></div>
     <div><span>Через кулер GPU</span><b id="flowCard"></b></div>
@@ -152,34 +155,35 @@ export function thermalPanel(){
     <p>В режиме 3D отметки на струях движутся вдоль потока. Дуговые стрелки показывают направление вращения за вентиляторами. В «Струях» каждый вход получает свой цвет. Жёлтыми точками отмечены ячейки, в которых доля второго по величине вклада составляет хотя бы 20 % от суммы отслеживаемых потоков. Это оценка на расчётной сетке.</p>
     <p>Доли выхода CPU и GPU рассчитаны по расходу и относительной концентрации тепловой метки на решётках. У СЖО воздух нагревается у радиатора. Продолжение струй за корпусом показано схематично.</p>
     <p>В режиме «Векторы» стрелки показывают проекцию потока на срез. Цвет в режиме «Векторы» показывает скорость в трёх измерениях. Наведи курсор на срез, чтобы увидеть скорость в точке. Положительные оси X, Y и Z направлены к передней стенке, крышке и боковине со стороны процессора. В режимах «Линии», «Частицы» и «Нагрев» цвет показывает относительный нагрев.</p>
-    <p>Расход через кулер GPU может включать повторно нагретый воздух. Канал БП рассматривается отдельно. Невязка показывает разницу притока и вытяжки, по ней нельзя судить о точности прогноза.</p>
+    <p>«Планка GPU» обозначает прямой выдув через прорези рядом с видеовыходами. Для радиатора с двумя выходами разделение потока оценено по их площади. Расход через кулер GPU может включать повторно нагретый воздух. Канал БП рассматривается отдельно. Невязка показывает разницу притока и вытяжки, по ней нельзя судить о точности прогноза.</p>
     <p>Чтобы увидеть закрутку за передними вентиляторами, выбери «Спереди» и двигай срез от передней стенки вглубь. Доля вращения, переданная воздуху, задана приближённо.</p>
     <p>Учебная модель с приближёнными характеристиками вентиляторов и решёток. Не учитывает естественную конвекцию и мелкие вихри. Анимация замедлена.</p>
    </details>
   </div>
   <section id="fanControls"></section>
   <div class="gpuAir">
-   <div class="gpuSummary"><span id="cardName"></span><button type="button" id="gpuView" aria-pressed="false">Крупный план</button></div>
+   <div class="gpuSummary"><i>${glyph('Gpu')}</i><div><small>Видеокарта</small><span id="cardName"></span></div><button type="button" id="gpuView" aria-label="Крупный план видеокарты" aria-pressed="false" title="Крупный план видеокарты">${glyph('Focus')}</button></div>
    <div class="gpuMetrics">
-    <label title="Сними галочку, чтобы оставить видеокарту в простое"><input type="checkbox" id="gpuLoad" checked aria-label="Нагрузка на видеокарту"> Нагрузка GPU <b id="gpuPercent"></b></label>
+    <label title="Отключи нагрузку, чтобы перевести видеокарту в простой"><input type="checkbox" id="gpuLoad" checked aria-label="Нагрузка на видеокарту"> Нагрузка GPU <b id="gpuPercent"></b></label>
     <span id="gpuCooling"></span>
    </div>
+   <div class="backRoute"><span id="gpuExit"></span><button id="gpuBack" aria-pressed="false">${glyph('Rotate3d')}Сзади</button></div>
   </div>
   <div class="psuAir">
-   <div class="gpuSummary"><span id="psuName"></span><button type="button" id="psuView" aria-pressed="false">Крупный план БП</button></div>
+   <div class="gpuSummary"><i>${glyph('PlugZap')}</i><div><small>Блок питания</small><span id="psuName"></span></div><button type="button" id="psuView" aria-label="Крупный план БП" title="Крупный план БП" aria-pressed="false">${glyph('Focus')}</button></div>
    <div class="gpuMetrics"><strong data-temp="psu">25 °C</strong><span id="psuDraw"></span><span id="psuSpeed"></span></div>
    <label><input type="checkbox" id="psuBlocked"> Перекрыть решётку БП</label>
    <p id="psuPath"></p>
   </div>
-  <div class="graphBox"><svg viewBox="0 0 330 104" aria-label="Изменение расчётных температур" role="img">
+  <div class="graphBox"><div class="airSectionTitle">${glyph('ChartSpline')}Температура<span id="chartRange"></span></div><svg viewBox="0 0 330 104" aria-label="Изменение расчётных температур" role="img">
    <path d="M0 22H300 M0 52H300 M0 82H300" stroke="#ffffff24" stroke-dasharray="4 4" fill="none"/>
    <g fill="#acaeae" font-size="10"><text x="304" y="25">90°</text><text x="304" y="55">60°</text><text x="304" y="85">30°</text></g>
-   <g fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><polyline id="airLine" stroke="#92c68b"/><polyline id="gpuLine" stroke="#6ad4ff"/><polyline id="cpuLine" stroke="#ffae70"/><polyline id="psuLine" stroke="#c6a2ff"/></g></svg>
-   <div class="airClock"><span id="airTime">Старт</span><button id="pauseAir">Пауза</button><button id="resetAir">Заново</button></div>
+   <g fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><polyline id="airLine" stroke="#92c68b"/><polyline id="gpuLine" stroke="#ff6389"/><polyline id="cpuLine" stroke="#ffae70"/><polyline id="psuLine" stroke="#c6a2ff"/></g></svg>
+   <div class="chartLegend"><span>CPU</span><span>GPU</span><span>Корпус</span><span>БП</span></div>
   </div>
   <div class="airResult" data-level="normal"><strong>Вентиляторы набирают обороты</strong><p></p></div>
   <label><input type="checkbox" id="blockedAir"> Перекрыть приток воздуха в модели</label>
   <label><input type="checkbox" id="airArrows" checked> Показать воздушные потоки</label>
-  <p class="small">Сними галочку GPU, чтобы оставить видеокарту в простое при той же нагрузке на процессор. В комнате 23 °C, время ×6. Нагрузка, скорость вентиляторов, температуры и порог 90 °C — учебные оценки.</p>
+  <p class="small">Отключи «Нагрузка GPU», чтобы сравнить температуры при той же нагрузке на процессор. В комнате 23 °C, время ×6. Нагрузка, скорость вентиляторов, температуры и порог 90 °C — учебные оценки.</p>
  </section>`
 }

@@ -25,19 +25,40 @@ export function gpuPorts(a){
 export function graphics(a={}){
  const t=name(a), row=cards.find(([r])=>r.test(t)), {m='',ratio,io}=record(a),finish=a.dim3?(a.white?'w':/suprim/.test(t)?'s':/gaming/.test(t)?'i':'v'):m.toLowerCase()
  const low=/low profile|\blp\b|gt ?(?:710|730)|geforce 210|gt ?1030/.test(t)
- const blower=m==='b'||/turbo|blower|a[2456]000\b/.test(t)
+ const blower=!/waterforce|waterblock|liquid/.test(t)&&(m==='b'||/turbo|blower|a[2456]000\b/.test(t))
+ // Only enable a split duct for a verified cooler, not all dual-fan boards.
+ // https://www.tomshardware.com/reviews/nvidia-geforce-rtx-4060-review-asus-dual/3
+ const split=/\bdual rtx4060 o8g\b/.test(t)&&!/evo|v2/.test(t)
  const hi=/[345]0[89]0|7900|9070|xtx/.test(t)
  const fans=(a.dim3?a.fans:null)??row?.[4]??(m&&m!=='z'?('0123'.includes(m)?+m:blower?1:m===finish?2:3):/silent|passive/.test(t)?0:blower||low||/single fan|aero itx/.test(t)?1:/trio|infinity 3|3x|x3|triple|suprim|gaming pro|tuf|aorus|prime|astral|gamerock|nitro/.test(t)?3:/dual|2x|x2/.test(t)?2:hi?3:a.fans||2)
  const slim=low||fans===0, h=row?.[2]||(slim?72:fans===1?111:hi?137:121)
  const typical=slim?155:fans===1?177:fans===2?235:hi?332:299
  const l=row?.[1]||a.length||(ratio?Math.round(typical*.44+clamp(ratio/100*h,typical*.81,typical*1.15)*.56):typical)
  const d=row?.[3]||(slim?21:blower?40:hi?64:fans>=3?51:41)
- return {dims:a.dim3||[l,h,d],fans,low:slim,finish,blower,io,white:!!a.white||finish==='w'||/white|white edition|белая|snow/.test(t),
+ return {dims:a.dim3||[l,h,d],fans,low:slim,finish,blower,split,io,white:!!a.white||finish==='w'||/white|white edition|белая|snow/.test(t),
   brand:(a.brand||a.name?.split(' ')[0]||'GPU').toUpperCase(),label:/radeon|\brx/.test(t)?'RADEON':/arc/.test(t)?'intel ARC':/rtx/.test(t)?'GEFORCE RTX':'GEFORCE',
   flowThrough:/gigabyte/.test(t)&&/windforce|aero/.test(t)&&/rtx\s*[345]0/.test(t)&&fans>=2&&!blower,
   exact:!!a.dim3||!!row,marked:!!m}
 }
 // Shared by the shroud cut-outs and the airflow solver. All distances in mm.
+// Shared rear I/O geometry in local plate coordinates (mm). The cooling
+// slots are below the row of connectors, including on rotated ITX cards.
+export function gpuGrille({dims:[,height,depth],blower,split}){
+ const span=Math.min(119,height-4),heightOpen=Math.min(23,depth/2-4.8)
+ const pitch=blower||split?5.5:5,count=Math.floor((span-15)/pitch)
+ const width=pitch*(blower||split?.69:.56)
+ const y=-depth/2+2.7+heightOpen*.5
+ const slots=[]
+ if(heightOpen>3)for(let i=0;i<count;i++){
+  const x=(i-(count-1)/2)*pitch
+  slots.push({x,y,width,h:heightOpen,lean:split?0:Math.min(4,heightOpen*.24)})
+ }
+ const area=slots.length*width*heightOpen
+ // Parallel outlet approximation. The end core is less restricted than
+ // the perforated plate. No fixed fraction is added to open-fin models.
+ const rearShare=blower&&area?1:split&&area?area/(area+Math.max(1,height-11)*(depth-26)):0
+ return {span,slots,rearShare}
+}
 export function gpuFanLayout({dims:[length,height],fans,blower,low,flowThrough}){
  const count=blower?1:fans
  const pitch=(length-12)/Math.max(count,1)

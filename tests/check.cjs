@@ -3,7 +3,7 @@ const root=path.resolve(__dirname,'..'),file=path.join(root,'dist','check.cjs')
 fs.mkdirSync(path.dirname(file),{recursive:true})
 require('esbuild').buildSync({
  stdin:{resolveDir:path.join(root,'src'),contents:[
- "export {viaHub} from './headers.js'", "export * from './fanParts.js'",
+ "export * from './games.js'", "export {viaHub} from './headers.js'", "export * from './fanParts.js'",
  "export {transportDyes} from './airDyes.js'", "export * from './pressure.js'","export * from './field.js'", "export * from './streams.js'", "export * from './boardio.js'", "export * from './fanRack.js'",
  "export * from './parts.js'", "export * from './grouping.js'", "export * from './hardware.js'", "export * from './fit.js'", "export * from './casekit.js'",
  "export * from './practice.js'", "export * from './liquid.js'", "export * from './catalogGeometry.js'", "export * from './model.js'", "export * from './thermal.js'", "export * from './mounts.js'", "export * from './money.js'", "export * as T from 'three'"
@@ -154,7 +154,7 @@ for(const c of catalog.case){
 }
 // Cross-check both directions of selection against the actual mounted envelope.
 const rtxRows=rows.filter(v=>v.a.rtx)
-assert.equal(rtxRows.length,95)
+assert.equal(rtxRows.length,96)
 assert.equal(new Set(rtxRows.map(r=>r.m.title)).size,32)
 for(const gen of [20,30,40,50])for(const n of [2,3]){
  const list=filterRows(rtxRows,{...defaults,facet:'GeForce RTX '+gen,rotors:String(n)})
@@ -209,6 +209,39 @@ for(const [socket,pitch] of Object.entries({AM4:[54,90],AM5:[54,90],LGA1200:[75,
  assert.equal(new Set(mount.studs.map(p=>p.join())).size,4)
 }
 const rigs=require('../src/rigs.json')
+{
+ const {games,gameHardware,gameResults,formatTime}=require(file)
+ const videos=require('../src/game-videos.json'),runs=require('../src/game-runs.json')
+ for(const row of videos){
+  assert.match(row.id,/^[a-zA-Z0-9_-]{11}$/)
+  for(const [game,clips] of Object.entries(row.chapters)){
+   assert(games[game]&&clips.length)
+   for(const [time] of clips)assert(Number.isInteger(time)&&time>=0&&time<3600)
+  }
+ }
+ for(const row of runs){
+  assert(games[row.game]&&row.avg>=row.low&&row.low>0)
+  assert.match(row.url,/^https:\/\/(?:[a-z]{2}\.)?howmanyfps\.com\/benchmarks\/[a-z0-9-]+\/[a-f0-9]{24}$/)
+ }
+ for(const {ids} of rigs){
+  const hw=gameHardware(byKey(ids))
+  assert(gameResults('cs',hw).list[0].same)
+  for(const game in games)for(const res of [0,1080,1440,2160]){
+   const {list,records,search}=gameResults(game,hw,res)
+   if(!res)assert(list[0]?.same&&records.length,game+' · '+hw.gpu)
+   assert(list.every(r=>r.chapters[game]&&(!res||[r.res].flat().includes(res))))
+   assert(records.every(r=>r.game===game))
+   for(const arr of [list,records])assert(arr.every((v,i)=>!i||v.score<=arr[i-1].score))
+   assert(new URL(search).searchParams.get('search_query').includes(hw.gpu))
+  }
+ }
+ const pc=gameHardware(byKey(rigs[2].ids))
+ const clip=gameResults('cs',pc,1080).list[0]
+ assert.equal(clip.id,'d-ig6o6AiXk');assert.equal(formatTime(clip.chapters.cs[0][0]),'08:27')
+ assert.equal(gameResults('rust',pc).list[0].chapters.rust[0][0],1174)
+ assert(!gameResults('cs',{...pc,gpu:'RTX 4060 Ti',cpu:'Ryzen 5 5600X'}).list.some(r=>r.same))
+ assert.equal(gameResults('eft',pc,2160).list.length,0)
+}
 const {withFans,vacantSites}=require(file)
 {
  const {fanBill,billIds,fanOptions,fanSpec,pendingFans,amount,fasteners}=require(file)

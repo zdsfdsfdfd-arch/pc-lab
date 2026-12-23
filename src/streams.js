@@ -1,7 +1,7 @@
 import {plumeGeometry,plumeLayer,mixedLayer} from './plumes'
 import * as T from 'three'
 import {vectorLayer,vectorPlot,speedRamp} from './vectors'
-import {airField} from './field'
+import {airField,bracketJets} from './field'
 
 function buildLines(field){
  const {low,high,solid,sample,inlets,outlets,blocked,card}=field
@@ -99,18 +99,17 @@ function buildLines(field){
   const line=trace(q,-1).slice(0,48)
   add(line.reverse(),.94,true)
  }
- for(const f of card.outlets)for(let j=0;j<12;j++){
+ for(const {q,speed} of bracketJets(field)){
+  const line=Array.from({length:20},(_,i)=>({q:[q[0]-step*i,q[1],q[2]],h:0,g:1,speed}))
+  add(line,1,true)
+ }
+ if(!card.blower)for(const f of card.outlets)for(let j=0;j<12;j++){
   const q=f.center.slice(),s=(j+.5)/6-1
-  q[card.blower?card.edge:0]+=f.r*.88*s
+  q[f.end?card.edge:0]+=f.r*.88*s
   q[f.through?card.edge:card.axis]+=Math.sin(j*3.6)*f.width*.63
-  if(card.blower&&field.stats.gpu){
-   const line=Array.from({length:18},(_,i)=>({q:[q[0]-step*i,q[1]+i*.24,q[2]],h:0,g:1,speed:.9}))
-   add(line,1,true)
-  }else{
-   q[f.axis]+=.55
-   const line=trace(q,1).slice(0,42+Math.floor(9*Math.cos(j*2.4)))
-   add(line,card.stopped?.42:.86,true)
-  }
+  q[f.axis]+=.55
+  const line=trace(q,1).slice(0,42+Math.floor(9*Math.cos(j*2.4)))
+  add(line,card.stopped?.42:.86,true)
  }
  // The PSU has an isolated duct outside the motherboard air volume. Follow
  // its actual intake and outlet faces, including the rotated SFX cradle.

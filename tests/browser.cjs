@@ -139,7 +139,41 @@ const {pathToFileURL}=require('node:url')
    for(const source of [1,2,3,0]){
     await page.locator('[data-trace="'+source+'"]').click()
     assert.match(await page.locator('#routeOut').innerText(),/%/)
-    if(source===1)assert(await page.locator('#jetPicker').isVisible())
+    if(source===1){
+     const jets=page.locator('#jetPicker')
+     assert(await jets.isVisible())
+     await jets.locator('button:not([data-inlet="-1"])').first().click()
+     assert.match(await page.locator('#routeOut').innerText(),/м³\/ч$/)
+     assert(!(await page.locator('#routeBars').isVisible()))
+     await jets.locator('[data-inlet="-1"]').click()
+     assert(await page.locator('#routeBars').isVisible())
+    }
+   }
+   assert.equal(await page.locator('.gauge .trend polyline[points]').count(),3)
+   if(i===2){
+    await page.locator('#gameBench>summary').click()
+    for(const [game,url] of [['cs','d-ig6o6AiXk&t=507s'],['dota','D-C7fnGA2AY&t=530s'],['rust','d-ig6o6AiXk&t=1174s'],['eft','H-lQbVoWXr8&t=0s']]){
+     await page.locator('[data-game="'+game+'"]').click()
+     assert((await page.locator('.chapter').first().getAttribute('href')).endsWith(url))
+    }
+    await page.locator('.gameClip+.gameMore select').selectOption('1')
+    assert((await page.locator('.chapter').first().getAttribute('href')).includes('mZxaQ7Mn41o'))
+    await page.locator('.benchFilter select').selectOption('2160')
+    assert.equal(await page.locator('.chapter').count(),0)
+    await page.locator('.runGame').click()
+    assert(await page.locator('#gpuLoad').isDisabled())
+    await page.locator('#resetAir').click()
+    assert(await page.locator('#gpuLoad').isEnabled())
+    await page.locator('#gameBench>summary').click()
+   }
+   if(i===0||i===2){
+    const rear=page.locator('#gpuBack')
+    await rear.click()
+    assert.equal(await rear.getAttribute('aria-pressed'),'true')
+    assert.equal(await page.locator('[data-trace="3"]').getAttribute('aria-pressed'),'true')
+    await rear.click()
+    assert.equal(await rear.getAttribute('aria-pressed'),'false')
+    await page.locator('[data-trace="0"]').click()
    }
    const flowRate=()=>page.locator('#flowRate').innerText()
    const initialRate=parseFloat((await flowRate()).replace(',','.'))

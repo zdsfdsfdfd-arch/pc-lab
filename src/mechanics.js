@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {psuBuilder} from './psu'
-import {graphics,gpuFanLayout,gpuPorts,record,storage,processorSize,memorySize,measurePart} from './hardware'
+import {graphics,gpuFanLayout,gpuGrille,gpuPorts,record,storage,processorSize,memorySize,measurePart} from './hardware'
 const PI=Math.PI,Q=PI/2,tau=2*PI
 const dark=0x14171c,black=0x080a0e,al=0xb5bbc3,gun=0x3e444b,gold=0xd3a154
 export function machine({group,box,plane,circ,torus,wire,label,mesh,screw,vent,rotor,light,rgbLine}){
@@ -38,7 +38,9 @@ export function machine({group,box,plane,circ,torus,wire,label,mesh,screw,vent,r
   const cut=bypass?off-bypass.x+bypass.r:0
   box(p,0x171d20,-2-cut/2,top-5,0,L-9-cut,1.7,H-8)
   const finH=Math.max(4,D-sunk-7)
-  for(let i=0;i<(L-13)/2.7;i++){
+  if(card.split||blower){
+   for(let i=0;i<(H-13)/2.7;i++)box(p,i%4?0x656d76:0x999fa6,0,top-7-finH/2,-high+7+i*2.7,L-8,finH,.91)
+  }else for(let i=0;i<(L-13)/2.7;i++){
    const x=-off+8+i*2.7
    if(Math.abs(x)<6||Math.abs(x-L*.28)<2)continue
    box(p,i%4?0x656d76:0x999fa6,x,top-7-finH/2,0,.91,finH,H-11)
@@ -120,8 +122,24 @@ export function machine({group,box,plane,circ,torus,wire,label,mesh,screw,vent,r
     if(pins===16)box(side,gun,xx,9,0,12,2,3)
    }
   }
-  const span=Math.min(119,H-4),rail=group(p,-off,mid,-high+2+span/2);rail.rotation.y=-Q
-  box(rail,0x959ba1,0,0,0,span,D+2,2,1)
+  const {span,slots}=gpuGrille(card)
+  const rail=group(p,-off,mid,-high+2+span/2);rail.rotation.y=-Q
+  const plate=new T.Shape(),u=span/2,v=D/2+1
+  plate.moveTo(-u+1.4,-v)
+  for(const [x,y] of [[u-1.4,-v],[u,-v+1.4],[u,v-1.4],[u-1.4,v],[-u+1.4,v],[-u,v-1.4],[-u,-v+1.4],[-u+1.4,-v]])plate.lineTo(x,y)
+  for(const {x,y,width,h,lean} of slots){
+   const hole=new T.Path()
+   const r=width/2,b=h/2
+   const outline=[[-r+.5,-b],[-r,-b+.55],[-r,b-.55],[-r+.5,b],[r-.5,b],[r,b-.55],[r,-b+.55],[r-.5,-b],[-r+.5,-b]]
+   for(const [j,[a,c]] of outline.entries())hole[j?'lineTo':'moveTo'](x+a+c*lean/h,y+c)
+   plate.holes.push(hole)
+  }
+  const metal=new T.ExtrudeGeometry(plate,{depth:1.5,bevelEnabled:true,bevelThickness:.2,bevelSize:.14,bevelSegments:1})
+  metal.userData.temp=true
+  mesh(rail,metal,w?0xadb4bd:0x85909b,0,0,-.8)
+  for(const dir of [-1,1])screw(rail,dir*(u-4),v-4,1.12,1.65)
+  if(slots.length)box(rail,0x424951,0,-.4,1.02,span-8,.43,.18)
+  box(rail,0x5b6571,0,v-1,1.02,span-4,.6,.23)
   const sockets=io||(low?'HV':'DDDH')
   const step=Math.min(24,(span-8)/sockets.length)
   for(const [i,id] of [...sockets].entries()){
@@ -131,7 +149,7 @@ export function machine({group,box,plane,circ,torus,wire,label,mesh,screw,vent,r
    box(rail,hdmi?gun:0x59626c,x,4,3.72,width-3,.93,.41)
    for(let a=-4;a<=4;a++)box(rail,gold,x+a,4.39,4,.35,.37,.16)
   }
-  if(D>=31)for(let i=0;i<Math.floor((span-12)/5);i++)box(rail,black,-span/2+7+i*5,-8,1.13,2.61,Math.min(D-24,16),.41).rotation.z=-.36
+
  }
  const powerSupply=psuBuilder({box,group,circ,torus,face,screw,mesh,wire,wheel,label})
  function chip(g,a){
