@@ -129,8 +129,10 @@ export function workbench({canvas,cam,ren,scene,project,draw,queue}){
     let rotation=active?input.turn:0
     let done=passed>=(step.stagger?2:1)
     let lift=done?0:(step.stagger&&passed?1.2:2.7)*(1-rotation)
-    b.g.position.set(...b.pt);b.g.position[step.face==='roof'?'y':step.face==='front'||step.face==='rear'?'x':'z']+=(step.face==='rear'?-1:1)*lift
-    b.g.rotation[step.face==='roof'?'y':step.face==='front'||step.face==='rear'?'x':'z']=(step.face==='rear'?1:-1)*rotation*Math.PI*2
+    const axis=['roof','bottom'].includes(step.face)?'y':['front','rear'].includes(step.face)?'x':'z'
+    const sign=['rear','bottom','side'].includes(step.face)?-1:1
+    b.g.position.set(...b.pt);b.g.position[axis]+=sign*lift
+    b.g.rotation[axis]=-sign*rotation*Math.PI*2
     let [x,y]=project(vec(...b.pt))
     const origin=[x,y]
     if(step.part==='radfix'){

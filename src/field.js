@@ -97,6 +97,10 @@ export function airField(o,m,fans,blocked,idleGPU=false){
  const radial=(a,b,c,r)=>Math.exp(-(a*a+b*b+c*c)/(r*r))
  const [gx,gy,gz]=o.gpu,[px,py,pz]=o.psu
  const [pd,pw,ph]=o.psuSize
+ const psu=m.psu?{compact,center:o.psu,size:compact?[pw,pd,ph]:[pd,ph,pw],grille:m.psu.grille,
+  r:(Math.min(m.psu.fan,pd-9,pw-10)-4)*.48,
+  intake:compact?[px,py,pz+ph/2]:[px,py-ph/2,pz],
+  exhaust:compact?[px-m.psu.grille.offset,py-pd/2,pz]:[px-pd/2,py,pz+m.psu.grille.offset]}:null
  function solid(x,y,z){
   if(compact){
    if(Math.abs(z)<4&&y<U-48)return true
@@ -140,6 +144,11 @@ export function airField(o,m,fans,blocked,idleGPU=false){
   const tower=radial(x-cx,y-cy,(z-o.cooler[2]-72)*.72,64)
   const rad=m.water?Math.exp(-sq((m.front?x-o.radiator[0]:y-o.radiator[1])/37)-sq((z-o.radiator[2])/69)-sq((m.front?y-o.radiator[1]:x-o.radiator[0])/(o.h.mm*.54))):0
   source[i]=m.water?.21*rad:.14*tower
+  if(compact&&psu&&y<psu.exhaust[1]){
+   const plume=radial((x-psu.exhaust[0])*.59,y-psu.exhaust[1],z-pz,29)
+   source[i]+=.21*plume
+   v[1][i]-=.66*plume
+  }
   v[0][i]-=m.water||compact?0:.68*tower
   v[1][i]+=.17*tower+.053
   for(const f of openings){
@@ -226,5 +235,5 @@ export function airField(o,m,fans,blocked,idleGPU=false){
   }
   return [vx,vy,vz,h/(total||1),g/(total||1)]
  }
- return {sample,solid,inlets,outlets,low,high,blocked,card}
+ return {sample,solid,inlets,outlets,low,high,blocked,card,psu}
 }

@@ -1,9 +1,10 @@
 import {socketMount} from './mounts'
 import {diagnostic} from './inspection'
 import {thermalPanel} from './thermal'
+import {billIds,fanBill,fanSpec,pendingFans} from './fanParts'
 import rigs from './rigs.json'
 import rigPhotos from './rigthumbs.json'
-import {graphics,measurePart,gpuPorts} from './hardware'
+import {graphics,measurePart,gpuPorts,supply} from './hardware'
 import {measured} from './catalogGeometry'
 import {liquidDesign} from './liquid'
 import {positionFor,radiatorFit,fitText,clearanceWarnings} from './fit'
@@ -68,7 +69,7 @@ function dialog(title,content){
 }
 function note(t){return '<p class="small">'+t+'</p>'}
 function bootReady(){
- return manualCompleted&&!session&&!chosen&&!missing().length&&!physicalProblem(data())
+ return manualCompleted&&!session&&!chosen&&!missing().length&&!physicalProblem(data())&&!pendingFans(build).length
 }
 function updateStart(){
  const btn=$('#boot'),ready=bootReady()
@@ -76,6 +77,7 @@ function updateStart(){
   :session?'Заверши тренировку или вернись в мастерскую'
   :chosen?'Вернись из каталога в мастерскую'
   :missing().length?'Выбери все восемь основных деталей'
+  :pendingFans(build).length?'Заверши монтаж вентиляторов'
   :physicalProblem(data())?'Проверь, поместятся ли детали в корпус'
   :'Один раз пройди ручную сборку без пропусков'
  btn.disabled=!ready
@@ -115,11 +117,18 @@ function panel(){
  const p=data(),conf=[...errors(),...clearanceWarnings(p)],miss=missing(),count=8-miss.length
  let top=head('Комплектующие',act('choose:all',icon('Search')+'Каталог','findall','title="Поиск по всему каталогу" aria-label="Каталог комплектующих"')+(undo.length?tool('undo','Undo2','Отменить последнее изменение'):'')+tool('reset','RotateCcw','Сбросить сборку'))
  let rows=keys.map(k=>{
+  if(k==='fan'&&p.case&&app.webgl){
+   const orders=fanBill(build),ids=billIds(build).slice(10).filter(Boolean)
+   const n=orders.reduce((sum,r)=>sum+r.count,0)+Number(!!ids.length&&!!billIds(build)[10])
+   const text=n?n+' шт. · '+(pendingFans(build).length?'Завершить монтаж':orders[0]?.a.name||p.fan?.name):'Выбрать из каталога'
+   return act('fanLab','<span class="thumb-empty">'+icon('Fan')+'</span><div><p>Вентиляторы корпуса</p><strong>'+esc(text)+'</strong></div><span class="cost">'+(n?totalPrice(ids):'')+'</span>'+icon('ChevronRight'),'part')
+  }
   let a=p[k],err=conf.some(e=>[e.a,e.b].includes(k))
   return act('choose:'+k,(a?thumb(a.id):'<span class="thumb-empty">'+icon(({case:'PcCase',board:'CircuitBoard',cpu:'Cpu',cooler:'Fan',ram:'MemoryStick',ssd:'HardDrive',gpu:'CircuitBoard',psu:'PlugZap',paste:'Syringe',fan:'Fan',disk:'HardDrive'})[k])+'</span>')+'<div><p>'+titles[k]+'</p><strong>'+(a?esc(a.name):k==='paste'?'Своя паста':'Выбрать')+'</strong></div><span class="cost">'+(a?(a.estimate?'≈ ':'')+rub(a.price):k==='paste'?'Добавить':'')+'</span>'+icon(err?'TriangleAlert':'ChevronRight'),'part'+(err?' bad':''),'title="'+esc(a?.full||titles[k])+'"')
  }).join('')
  let label=physicalProblem(p)?'Разобрать конфликт':bootReady()?'Пробный запуск':miss.length?'Выбрать детали':progress['hands:'+sig()]?.part?'Продолжить сборку':'Начать сборку'
- let footer='<div class="foot"><div class="footline"><div><div class="sumlabel">'+sumLabel(build.ids)+'</div>'+act('prices',(feed.available?(feed.stale?'кэш · '+feed.text:feed.text):'Источники цен')+icon('Info'),'source')+'</div><div class="total">'+totalPrice(build.ids)+'</div></div>'+act(bootReady()?'boot':'manual',label+icon(bootReady()?'Power':'ArrowRight'),'primary')+'</div>'
+ if(pendingFans(build).length&&!miss.length)label='Закончить монтаж вентиляторов'
+ let footer='<div class="foot"><div class="footline"><div><div class="sumlabel">'+sumLabel(billIds(build))+'</div>'+act('prices',(feed.available?(feed.stale?'кэш · '+feed.text:feed.text):'Источники цен')+icon('Info'),'source')+'</div><div class="total">'+totalPrice(billIds(build))+'</div></div>'+act(bootReady()?'boot':'manual',label+icon(bootReady()?'Power':'ArrowRight'),'primary')+'</div>'
  const hard=conf.filter(e=>!e.uncertain).length
  const status=hard?'Конфликтов в сборке · '+hard:conf.length?'Проверь размеры':p.cooler?.aio&&p.case?'СЖО '+p.cooler.mm+' мм · '+(p.cooler.front?'спереди':'сверху'):count>1?'Проверка совместимости':'Подбор по совместимости'
  const badge=act('fitReport',icon(conf.length?'TriangleAlert':'Check')+'<span>'+status+'</span>'+icon('ChevronRight'),'fitReport '+(conf.length?'needsCheck':''))
@@ -163,7 +172,7 @@ function addDNS(k){
   ram:field('mem','Поколение',['DDR5','DDR4'])+num('gb','Общий объём, ГБ',4,256)+field('count','Планок',['2','1']),
   gpu:num('length','Длина, мм',100,480)+num('power','Минимальный БП, Вт',250,2000)+field('pins','Питание',['PCIe 6+2 pin','16 pin','2 × 8 pin','нет'])+field('fans','Вентиляторы',['2','3']),
   cooler:field('socket','Крепление для сборки',sockets)+num('height','Высота, мм',100,210),
-  psu:num('watt','Мощность, Вт',300,2400),
+  psu:num('watt','Мощность, Вт',300,2400)+field('form','Формат',['ATX','SFX','SFX-L'])+num('psuDepth','Длина БП, мм',80,300),
   ssd:num('gb','Объём, ГБ',64,16000),
   disk:field('kindDisk','Тип диска SATA',['SSD','HDD'])+num('gb','Объём, ГБ',16,64000),
   fan:field('mm','Диаметр, мм',['120','140','92','80'])+field('color','Цвет',['Чёрный','Белый']),
@@ -196,7 +205,7 @@ function addDNS(k){
    cooler:{height:+d.height,sockets:[d.socket],rgb:/RGB/i.test(name),spec:d.height+' мм · '+d.socket},
    case:{mini:d.size!=='ATX',xr:d.style==='Панорамный',white:d.color==='Белый',limit:+d.limit,high:+d.high,spec:d.size+' · GPU до '+d.limit+' мм · кулер до '+d.high+' мм'},
    gpu:{power:+d.power,length:+d.length,fans:+d.fans,pins:d.pins,label:/RX|Radeon/i.test(name)?'RADEON':/RTX/i.test(name)?'GEFORCE RTX':'GPU',spec:d.length+' мм · БП от '+d.power+' Вт · '+d.pins},
-   psu:{watt:+d.watt,cert:'ATX',spec:d.watt+' Вт · ATX'},
+   psu:{watt:+d.watt,form:d.form,length:+d.psuDepth,spec:d.watt+' Вт · '+d.form+' · '+d.psuDepth+' мм'},
    ssd:{gb:+d.gb,model:'NVMe',spec:'M.2 2280 · '+d.gb+' ГБ'},
    disk:{hdd:d.kindDisk==='HDD',gb:+d.gb,spec:'SATA · '+d.kindDisk+' · '+d.gb+' ГБ'},
    fan:{size:+d.mm,rgb:/rgb/i.test(name),white:d.color==='Белый',spec:d.mm+' мм · '+d.color},
@@ -218,6 +227,13 @@ const app=scene((type,id)=>{
  choose(id)
  if(desk&&data()[id])pickModel(data()[id],true)
 })
+function reconcileFans(slots){
+ const layout=build.fanLayout
+ if(!layout||JSON.stringify(layout.slots)===JSON.stringify(slots))return
+ if(Object.entries(layout.slots||{}).some(([id,s])=>s?.product&&!slots[id]?.product))toast('Часть креплений занята. Смета вентиляторов обновлена.')
+ layout.slots=slots
+ persist();updateStart();panel()
+}
 function show(opt={}){
  endAir()
  browserList=null
@@ -236,7 +252,7 @@ function show(opt={}){
   if(p.board&&p.case){const ports=design(p.case,scanOf(p.case)).switches;visible.push('panel',...['audio','usb2','usb','typec'].filter(key=>ports.includes(key)));if(p.fan||design(p.case,scanOf(p.case)).rear)visible.push('sysfan')}
   if(p.gpu&&p.gpu.pins!=='нет'&&p.psu&&p.case)visible.push(...gpuPorts(p.gpu).map(t=>t.id))
  }
- app.build(p,{onAudit:showInspection,stage:desk?'desk':'normal',mode:build.mode,fanLayout:build.fanLayout,spread,labels,openPanel:openPanel&&!spread,visible:visible.filter(k=>!(build.omitted||[]).includes(k)),...opt})
+ app.build(p,{onAudit:showInspection,stage:desk?'desk':'normal',mode:build.mode,fanLayout:build.fanLayout,onRack:reconcileFans,spread,labels,openPanel:openPanel&&!spread,visible:visible.filter(k=>!(build.omitted||[]).includes(k)),...opt})
  $('#empty')?.remove()
  if(!build.ids.some(Boolean)){
    tip.innerHTML=''
@@ -247,7 +263,18 @@ function change(x,{animate,reset=false,autoscroll=true,inspect=false}={}){
  undo.push(copy(build));if(undo.length>36)undo.shift()
  const altered=build.ids.join('|')!==x.ids.join('|')||!!build.front!==!!x.front
  if(x.fanLayout&&x.fanLayout.caseId!==x.ids[0])delete x.fanLayout
- if(!reset&&x.fanLayout&&x.ids[keys.indexOf('fan')]!==build.ids[keys.indexOf('fan')])delete x.fanLayout.slots.rear1
+ if(!reset&&x.fanLayout?.slots){
+  x.fanLayout=copy(x.fanLayout)
+  if(x.ids[keys.indexOf('fan')]!==build.ids[keys.indexOf('fan')])delete x.fanLayout.slots.rear1
+  for(const [key,slot] of Object.entries(x.fanLayout.slots)){
+   if(x.ids[1]!==build.ids[1]&&slot.product)slot.port=null
+   const h=parts[x.ids[3]]
+   if(h?.aio&&key.startsWith(x.front?'front':'top')){
+    if(slot.product)toast('Место занято радиатором. Вентилятор убран из сметы.')
+    delete x.fanLayout.slots[key]
+   }
+  }
+ }
  if(altered&&!reset){x.assembled=false;delete x.mountedSet;delete x.omitted;delete x.applied}
  build=x
  if(reset||altered){desk=!x.assembled;spread=false;labels=false;openPanel=false;lastChoice=''}
@@ -279,6 +306,11 @@ function fitDimensions(p){
   }
  }
  if(p.gpu?.power&&p.psu?.watt)rows.push(['Блок питания',p.psu.watt+' Вт · рекомендовано '+p.gpu.power+' Вт',p.psu.watt<p.gpu.power?'fail':''])
+ if(p.psu&&p.case){
+  const u=supply(p.psu),limit=p.case.psuLimit
+  rows.push(['Формат БП',u.form+' · '+(u.exact?'':'≈ ')+u.dims.join(' × ')+' мм'+(p.case.sfxOnly?' · нужен SFX / SFX-L':''),p.case.sfxOnly&&!u.sfx?'fail':''])
+  if(limit)rows.push(['Длина БП',u.dims[0]+' из '+limit+' мм',u.dims[0]>limit?'fail':''])
+ }
  const sizes=rows.length?'<div class="dimensions">'+rows.map(([k,v,t])=>'<div><span>'+k+'</span><b class="'+(t||'')+'">'+esc(v)+'</b></div>').join('')+'</div>':''
  let noteText=''
  if(/cc560 argb v2/i.test(p.case?.name))noteText=note('Для CC560 ARGB V2 на страницах DeepCool указаны разные пределы длины карты, '+link('https://www.deepcool.com/products/Cases/fulltowercases/CC560-ARGB-V2-Mid-Tower-Airflow-Case/2023/17786.shtml','320 мм')+' и '+link('https://www.deepcool.com/products/Cases/CC560-ARGB-V2-Mid-Tower-Airflow-Case/2023/17786.shtml','370 мм')+'. В подборе используется меньший предел. Уточни ревизию корпуса.')
@@ -421,6 +453,7 @@ function pickModel(a,focus=false){
 function tryInCase(keep=false){
  let a=selectedItem
  if(!a)return
+ if(a.type==='fan'&&data().case)return offerFan(a)
  let p={...data(),[a.type]:a}
  if(p.cooler?.aio)p.cooler={...p.cooler,front:!!previewFront}
  const issue=mountProblem(p)
@@ -436,9 +469,21 @@ function tryInCase(keep=false){
  hud.innerHTML='<div class="learnhud">'+icon('PcCase')+'Примерка · без сохранения</div><h1 class="previewTitle">'+esc(a.name)+'</h1>'
  toolbar.innerHTML='<div id="toolbar">'+act('peek:'+a.id,icon('Rotate3d')+'Деталь','')+(p.case?lidButton(true):'')+(p.cooler?.aio?(radiatorFit(p.case,p.cooler,p.gpu,!previewFront)?'<span class="seatOnly">'+(previewFront?'Спереди':'Сверху')+'</span>':act('previewMount',previewFront?'Спереди → наверх':'Сверху → вперёд','')):'')+act(returnStep?'place:'+a.id:'set:'+a.id,icon('Check')+(returnStep?'Заменить':'На стол'),'active')+(!returnStep?act('place:'+a.id,icon('Wrench')+'<span>Монтаж</span>','','aria-label="Ручной монтаж" title="Ручной монтаж"'):'')+'</div>'
 }
+function offerFan(a){
+ if(!fanSpec(a)||!a.price){
+  dialog('Проверь характеристики','<p>Для монтажа нужны цена, диаметр и разъём питания 3 или 4 pin. Выбери другую модель или укажи данные вручную.</p>'+act('dismiss','Назад','primary'))
+  return
+ }
+ show()
+ airflowReport('',true,a)
+}
 function installFromCatalog(id,hands){
  let a=parts[id],step=returnStep
  if(!a)return
+ if(a.type==='fan'&&!step&&app.webgl){
+  if(!data().case){dialog('Выбери корпус','<p>Крепления и допустимый диаметр зависят от корпуса.</p>'+act('choose:case','Выбрать корпус','primary'));return}
+  return offerFan(a)
+ }
  const ids=build.ids.slice();ids[keys.indexOf(a.type)]=id
  const next=byKey(ids)
  const preferred=!inspecting&&selectedItem===a?previewFront:!!build.front
@@ -556,7 +601,7 @@ function inspectMount(){
  tip.innerHTML='Поверни плату, чтобы увидеть опорную пластину сзади'
  app.build(p,{stage:'close',service:true,visible:['board','cpu','cooler','ram']})
 }
-function airflowReport(report='',editFans=false){
+function airflowReport(report='',editFans=false,offer=null,resume=false){
  const p=data()
  const partial=missing().length>0
  if(!app.webgl||!p.case||(partial&&!editFans)||session)return
@@ -573,14 +618,26 @@ function airflowReport(report='',editFans=false){
   (report?'<div class="postBadge">'+icon('Check')+' Самопроверка завершена</div>':'')+
   (partial?'<section id="thermal"><section id="fanControls"></section><p class="small">Добавь все восемь основных деталей, чтобы увидеть нагрев процессора и видеокарты.</p></section>':thermalPanel())+report+(!report?act('dismiss','Вернуться к деталям','secondary airDone'):'')+'</div>'
  modal.show();modal.scrollTop=0
- app.airflow($('#thermal'),{partial,editFans,save:slots=>{
+ const total=()=>totalPrice(billIds(build))
+ app.airflow($('#thermal'),{partial,editFans,offer,resume,total,save:(slots,continuous)=>{
+  const prev=build.fanLayout?.slots||{}
+  if(!continuous&&Object.keys({...prev,...slots}).some(id=>prev[id]?.product!==slots[id]?.product)){
+   undo.push(copy(build));if(undo.length>36)undo.shift()
+  }
   build.fanLayout={caseId:p.case.id,slots}
   persist()
+  if(continuous)return
+  updateStart()
+  const pos=$('.partlist')?.scrollTop
+  panel()
+  if(pos)$('.partlist').scrollTop=pos
+  if($('.fanTotal strong'))$('.fanTotal strong').textContent=total()
  }})
  if(innerWidth<=800)scrollTo(0,0)
 }
 function boot(stats=null){
  exitExpanded()
+ if(!session&&pendingFans(build).length){airflowReport('',true,null,true);return}
  // The only other entry is the report at the end of a full run, including skipped cables.
  if(!bootReady()&&!stats){
   if(session)toast('Сначала заверши все этапы сборки')
@@ -653,7 +710,7 @@ function boot(stats=null){
  panel+=manualStats+entries.map(({id,title,body,k,warn})=>'<section class="fault '+(warn?'care':'')+'"><b>'+id+'</b><strong>'+esc(title)+'</strong><p>'+esc(body)+'</p>'+(k.startsWith('@')?act('repair:'+k.slice(1),'Вернуться к шагу'+icon('ArrowRight'),'textlink'):act('repair:'+k,'Заменить · '+titles[k]+icon('ArrowRight'),'textlink'))+'</section>').join('')
  if(!entries.length)panel+='<div class="bootchecks">'+['Питание','Сокет','Память','Видеокарта'].map(x=>'<span>'+icon('Check')+x+'</span>').join('')+'</div>'
  if(pending)panel+='<h3>Проверь по документации</h3><ul>'+noteList.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>'
- panel+='<div class="listrow"><span>Стоимость сборки</span><strong>'+totalPrice(build.ids)+'</strong></div><div class="cols">'+act('dismiss','Вернуться','secondary')+act('save','Сохранить','primary')+'</div>'
+ panel+='<div class="listrow"><span>Стоимость сборки</span><strong>'+totalPrice(billIds(build))+'</strong></div><div class="cols">'+act('dismiss','Вернуться','secondary')+act('save','Сохранить','primary')+'</div>'
  dialog('Пробный запуск','<div id="selfcheck">'+icon('Power')+' Проверяем питание и компоненты…</div>')
  let token=$('#selfcheck')
  setTimeout(()=>{
@@ -708,10 +765,10 @@ function viewRig(n){
  change({name:rig.title,ids:rig.ids.slice(),mode:0,front:!!rig.front},{reset:true,inspect:true})
 }
 function library(){
- dialog('Мои сборки',backToBuild()+'<p>Текущая сборка сохраняется автоматически в этом браузере. Создай копию, чтобы вернуться к ней после экспериментов.</p><div class="cols">'+act('save',icon('Bookmark')+'Сохранить','primary')+act('download',icon('Download')+'Список','secondary')+'</div><div class="cols">'+act('new',icon('Plus')+'С нуля','secondary')+act('rigs',icon('PcCase')+'Готовые сборки','secondary')+'</div>'+(!persisted?'<div class="err">Хранилище недоступно. Записи останутся только до закрытия страницы.</div>':'')+'<h3>Сохранённые копии</h3>'+(saved.length?saved.map((b,i)=>'<div class="saved"><strong>'+esc(b.name)+'</strong><p>'+totalPrice(b.ids)+' · '+(b.ids.slice(0,8).filter(Boolean).length)+' из 8</p><p>'+b.ids.filter(id=>parts[id]&&['cpu','gpu'].includes(parts[id].type)).map(id=>parts[id].name).join(' + ')+'</p><div class="cols">'+act('load:'+i,'Открыть','secondary')+tool('delete:'+i,'Trash2','Удалить копию')+'</div></div>').join(''):'<p>Здесь появятся твои сборки.</p>'))
+ dialog('Мои сборки',backToBuild()+'<p>Текущая сборка сохраняется автоматически в этом браузере. Создай копию, чтобы вернуться к ней после экспериментов.</p><div class="cols">'+act('save',icon('Bookmark')+'Сохранить','primary')+act('download',icon('Download')+'Список','secondary')+'</div><div class="cols">'+act('new',icon('Plus')+'С нуля','secondary')+act('rigs',icon('PcCase')+'Готовые сборки','secondary')+'</div>'+(!persisted?'<div class="err">Хранилище недоступно. Записи останутся только до закрытия страницы.</div>':'')+'<h3>Сохранённые копии</h3>'+(saved.length?saved.map((b,i)=>'<div class="saved"><strong>'+esc(b.name)+'</strong><p>'+totalPrice(billIds(b))+' · '+(b.ids.slice(0,8).filter(Boolean).length)+' из 8</p><p>'+b.ids.filter(id=>parts[id]&&['cpu','gpu'].includes(parts[id].type)).map(id=>parts[id].name).join(' + ')+'</p><div class="cols">'+act('load:'+i,'Открыть','secondary')+tool('delete:'+i,'Trash2','Удалить копию')+'</div></div>').join(''):'<p>Здесь появятся твои сборки.</p>'))
 }
 function download(){
- const content=['PC Lab — '+build.name,rateNote(),'Цены с пометкой «Ориентир» указаны для серии, включая б/у. Наличие и цена зависят от города.','',...keys.map((k,i)=>{let a=parts[build.ids[i]];return a?(a.custom?'[Вручную] ':'')+a.full+'  —  '+rub(a.price)+' · '+priceInfo(a)+'\r\n'+a.spec+'\r\n'+a.url+(a.estimate?'\r\n'+a.priceURL:'')+'\r\n':k==='paste'?'Термопаста — своя':titles[k]+' — не выбрано'}),'Итого  '+totalPrice(build.ids),...errors().map(e=>e.why)].join('\r\n')
+ const content=['PC Lab — '+build.name,rateNote(),'Цены с пометкой «Ориентир» указаны для серии, включая б/у. Наличие и цена зависят от города.','',...keys.map((k,i)=>{let a=parts[billIds(build)[i]];return a?(a.custom?'[Вручную] ':'')+a.full+'  —  '+rub(a.price)+' · '+priceInfo(a)+'\r\n'+a.spec+'\r\n'+a.url+(a.estimate?'\r\n'+a.priceURL:'')+'\r\n':k==='paste'?'Термопаста — своя':titles[k]+' — не выбрано'}).filter((_,i)=>i!==10||billIds(build)[10]),...fanBill(build).map(({a,count,quantity,pack})=>'Вентилятор '+a.name+' · установлено '+count+' шт. · '+quantity+' × '+pack+' шт. — '+rub(a.price*quantity)+'\r\n'+a.spec+'\r\n'+a.url+'\r\n'),'Итого  '+totalPrice(billIds(build)),...errors().map(e=>e.why)].join('\r\n')
  let anchor=document.createElement('a')
  anchor.href=URL.createObjectURL(new Blob(['\ufeff',content],{type:'text/plain;charset=utf-8'}))
  anchor.download='PC-Lab — '+build.name.replace(/[\\/:*?"<>|]/g,'')+'.txt';anchor.click();setTimeout(()=>URL.revokeObjectURL(anchor.href),2000)
@@ -729,9 +786,10 @@ function totalPrice(ids){
 function sources(){
  let known=Object.values(parts).filter(x=>x.price).length
  let tools=feed.available?'<p>Windows-версия раз в сутки проверяет карты товаров DNS. Для цен выбранной сборки сначала запрашиваются карточки DNS. Если магазин недоступен, приложение ищет публичные названия или артикулы на PCstonks. Повторная проверка через два часа. Если в списках DNS нет цен, в фоне проверяется история PCstonks по страницам. Прямые цены DNS за тот же день имеют приоритет.</p><div class="cols">'+act('sync:city','Открыть DNS','secondary')+act('sync:'+(feed.running||feed.tableActive?'pause':'now'),feed.running||feed.tableActive?'Пауза':'Обновить','primary')+'</div>':'<p>Открыт автономный каталог. Автоматические обновления доступны в PC-Lab.exe.</p>'
- dialog('Каталог и цены','<p>'+rateNote()+'</p><p>Исходные цены указаны в рублях. Пересчёт ориентировочный. <a href="https://cbu.uz/ru/arkhiv-kursov-valyut/" target="_blank" rel="noopener">Курсы валют</a></p><p>Знак ≈ означает ориентир по модели графического процессора. Это цена одного из исполнений, в том числе б/у. В карточке «Сайт» ведёт к спецификации производителя, «Цена» — к источнику оценки. Такие цены не обновляются автоматически.</p><div id="feedtext" class="ok">'+esc(feed.text)+(feed.city?' · '+esc(feed.city):'')+'</div>'+note('В каталоге '+Object.keys(parts).length+' позиций. Известны цены для '+known+'. '+(feed.tblCount?'Цены через PCstonks · '+(feed.tblPage||0)+' из '+feed.tblCount+' стр. · обновлено '+(feed.tblMatches||0)+'. ':'')+(feed.tblError?'Проверка истории приостановлена до следующей попытки. ':'')+(feed.gaps?'Не получилось дочитать разделы DNS ('+feed.gaps+'). ':'')+(feed.mapsPage?'Карты DNS загружены · '+feed.mapsPage+' из '+feed.mapsCount+'. ':'')+(feed.mapsError?'Обновить список DNS не удалось. ':'')+(feed.direct?'Карточки DNS недоступны ('+feed.direct+'). ':'')+(feed.priceChecked?'Цена по совпадению проверена '+fmt(feed.priceChecked)+'.':''))+tools+'<p>Данные '+link('https://pcstonks.com/catalog/','PCstonks')+' отражают наблюдения за ценами DNS на указанную дату. Товар может быть архивным, цена в твоём городе может отличаться. Без совпадения цена останется неизвестной.</p>'+build.ids.filter(Boolean).map(id=>'<div class="listrow"><div>'+link(parts[id].url,esc(parts[id].name))+note(esc(priceInfo(parts[id])))+(parts[id].refLink?link('https://pcstonks.com'+parts[id].refLink,'История цены'):'')+'</div><span class="cost">'+rub(parts[id].price)+'</span></div>').join('')+'<div class="listrow"><strong>'+sumLabel(build.ids)+'</strong><strong>'+totalPrice(build.ids)+'</strong></div><div class="cols">'+act('download',icon('Download')+'Скачать список со ссылками','secondary')+'</div>')
+ dialog('Каталог и цены','<p>'+rateNote()+'</p><p>Исходные цены указаны в рублях. Пересчёт ориентировочный. <a href="https://cbu.uz/ru/arkhiv-kursov-valyut/" target="_blank" rel="noopener">Курсы валют</a></p><p>Знак ≈ означает ориентир по модели графического процессора. Это цена одного из исполнений, в том числе б/у. В карточке «Сайт» ведёт к спецификации производителя, «Цена» — к источнику оценки. Такие цены не обновляются автоматически.</p><div id="feedtext" class="ok">'+esc(feed.text)+(feed.city?' · '+esc(feed.city):'')+'</div>'+note('В каталоге '+Object.keys(parts).length+' позиций. Известны цены для '+known+'. '+(feed.tblCount?'Цены через PCstonks · '+(feed.tblPage||0)+' из '+feed.tblCount+' стр. · обновлено '+(feed.tblMatches||0)+'. ':'')+(feed.tblError?'Проверка истории приостановлена до следующей попытки. ':'')+(feed.gaps?'Не получилось дочитать разделы DNS ('+feed.gaps+'). ':'')+(feed.mapsPage?'Карты DNS загружены · '+feed.mapsPage+' из '+feed.mapsCount+'. ':'')+(feed.mapsError?'Обновить список DNS не удалось. ':'')+(feed.direct?'Карточки DNS недоступны ('+feed.direct+'). ':'')+(feed.priceChecked?'Цена по совпадению проверена '+fmt(feed.priceChecked)+'.':''))+tools+'<p>Данные '+link('https://pcstonks.com/catalog/','PCstonks')+' отражают наблюдения за ценами DNS на указанную дату. Товар может быть архивным, цена в твоём городе может отличаться. Без совпадения цена останется неизвестной.</p>'+build.ids.filter(Boolean).map(id=>'<div class="listrow"><div>'+link(parts[id].url,esc(parts[id].name))+note(esc(priceInfo(parts[id])))+(parts[id].refLink?link('https://pcstonks.com'+parts[id].refLink,'История цены'):'')+'</div><span class="cost">'+rub(parts[id].price)+'</span></div>').join('')+'<div class="listrow"><strong>'+sumLabel(billIds(build))+'</strong><strong>'+totalPrice(billIds(build))+'</strong></div><div class="cols">'+act('download',icon('Download')+'Скачать список со ссылками','secondary')+'</div>')
 }
 function refreshPrices(updated){
+ app.refreshFans?.()
  if(updated){app.refreshScans?.(parts);updateScanUI()}
  if($('#feedtext')&&modal.open){let pos=modal.scrollTop;sources();modal.scrollTop=pos}
  if(!chosen&&!session){let pos=$('.partlist')?.scrollTop||0;panel();$('.partlist').scrollTop=pos;showInspection(app.coords?.()||{})}
@@ -754,6 +812,7 @@ function exitExpanded(){if($('#stage').classList.contains('expanded'))expand()}
 let session=null
 function manual(){
  endAir()
+ if(!missing().length&&pendingFans(build).length){airflowReport('',true,null,true);return}
  const p=data(),issue=physicalProblem(p)
  if(issue){fitReport();return}
  if(missing().length){compatibility();return}
@@ -762,6 +821,8 @@ function manual(){
  if(build.assembled){build.assembled=false;delete build.mountedSet;persist()}
  exitExpanded();lesson=null;chosen='';palette=false
  let list=practice(data()),s=progress['hands:'+sig()]||{}
+ const rear=build.fanLayout?.slots?.rear1
+ if(rear?.product||rear?.installed===false)list=list.filter(t=>!['sysfan','fan','fanfix'].includes(t.part))
  let n=list.findIndex(x=>x.part===s.part)
  if(n>=0&&list[n].kind==='screw'){
   const step=list[n],passes=step.stagger?2:1
@@ -916,7 +977,7 @@ document.addEventListener('click',e=>{
  case 'new':change({ids:keys.map(()=>null),name:'Новая сборка',mode:0},{reset:true});break
  case 'example':change(fresh(),{reset:true});break
  case 'load':change(copy(saved[v]),{reset:true});break
- case 'delete':dialog('Удалить копию?','<p>'+esc(saved[v].name)+' · '+totalPrice(saved[v].ids)+'</p><div class="cols">'+act('library','Отмена','secondary')+act('confirmDelete:'+v,'Удалить','secondary warn')+'</div>');break
+ case 'delete':dialog('Удалить копию?','<p>'+esc(saved[v].name)+' · '+totalPrice(billIds(saved[v]))+'</p><div class="cols">'+act('library','Отмена','secondary')+act('confirmDelete:'+v,'Удалить','secondary warn')+'</div>');break
  case 'confirmDelete':saved.splice(+v,1);persist();library();break
  case 'reset':dialog('Сбросить сборку?','<p>Можно вернуться к примеру или выбрать все детали с нуля. Сохранённые копии останутся в разделе «Мои сборки».</p><div class="cols">'+act('example','Вернуть пример','secondary')+act('new','Начать с нуля','primary')+'</div>');break
  case 'undo':if(undo.length){build=undo.pop();desk=!build.assembled;spread=false;openPanel=false;persist();show();lastChoice=''}break
@@ -974,4 +1035,4 @@ initCurrency(oldRate=>{
  if(modal.open&&$('#feedtext'))sources()
 })
 show();persist()
-startSync(()=>build.ids.map(id=>parts[id]).filter(Boolean),refreshPrices)
+startSync(()=>billIds(build).map(id=>parts[id]).filter(Boolean),refreshPrices)

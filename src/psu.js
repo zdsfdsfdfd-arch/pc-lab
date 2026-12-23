@@ -99,10 +99,9 @@ export function psuBuilder({box,group,circ,torus,face,screw,mesh,wire,wheel,labe
   }
   for(const j of [-1,1])for(const k of [-1,1])screw(panel,j*(D/2-3.6),k*(H/2-4.4),.11,1.52)
  }
- function backPlate(p,W,H,trim,bn){
+ function backPlate(p,W,H,trim,bn,grille){
   const x=W/2-24,y=H*.17,wide=W>112,sw=wide&&bn
-  const ventW=sw?W-82:W-51
-  const l=-W/2+ventW/2+4
+  const {width:ventW,offset:l}=grille
   face(p,l,0,.05,ventW+2,H-8,.66,black,[],1)
   lattice(p,mesh,l,0,1.75,ventW,H-9,4.7,trim)
   if(sw){
@@ -145,7 +144,7 @@ export function psuBuilder({box,group,circ,torus,face,screw,mesh,wire,wheel,labe
   label(t,'MODEL   /   '+mark,D*.185,-W*.232,.53,D*.275,W*.051)
  }
  return function powerSupply(p,a,loose){
-  const {dims:[D,W,H],modular,fan:f,form}=supply(a)
+  const {dims:[D,W,H],modular,fan:f,form,grille}=supply(a)
   const w=!!a.white,col=w?0xe2e3e7:0x272b31,trim=w?0xb9c1ca:0x454b52
   const brand=String(a.brand||a.name.split(' ')[0]).toUpperCase()
   const series=/\bA\d{3,4}(BN|GL)\b/i.exec(a.name),gl=series?.[1].toUpperCase()==='GL',bn=series?.[1].toUpperCase()==='BN'
@@ -184,7 +183,7 @@ export function psuBuilder({box,group,circ,torus,face,screw,mesh,wire,wheel,labe
   const reverse=group(p);reverse.rotation.y=PI
   sidePanel(reverse,a,D,H,W,brand,mark,trim,gl,bn)
   const rear=group(p,-D/2,0,0);rear.rotation.y=-Q
-  backPlate(rear,W,H,trim,bn)
+  backPlate(rear,W,H,trim,bn,grille)
   const sockets=group(p,D/2,0,0);sockets.rotation.y=Q
   if(modular){
    const nx=W<120?2:4

@@ -3,6 +3,7 @@ import {inspect as audit} from './inspection'
 import {register} from './wiring'
 import {runAirflow} from './airflow'
 import {caseRack} from './fanRack'
+import {fasteners,fanPort} from './fanParts'
 import {fanEditor} from './fanEditor'
 import {roomKit} from './room'
 
@@ -284,7 +285,7 @@ export function scene(pick){
  }
  let stopFlow=null,airFrame=false,rack=null,editor=null
  function stopAir(){if(stopFlow){stopFlow();stopFlow=null}}
- function airflow(el,{partial,editFans,save}){
+ function airflow(el,{partial,editFans,save,offer,total,resume}){
   stopAir();stopSpin()
   ports.leave()
   const old={angle,tilt,center,zoom,home}
@@ -297,10 +298,11 @@ export function scene(pick){
     editor?.close()
     visibility=new Map([...Object.values(groups),shadow].filter(Boolean).map(obj=>[obj,obj.visible]))
     full={angle,tilt,center,zoom,home}
-    for(const obj of visibility.keys())obj.visible=obj===groups.gpu
+    for(const obj of visibility.keys())obj.visible=obj===(on===2?groups.psu:groups.gpu)
     const [x,y,z]=o.gpu,offset=16-o.gDepth/2
     home={a:o.compact?Math.PI-.26:.20,t:o.compact?.33:-.94,
      center:o.compact?V(x,y+22,z+offset):V(x,y+offset,z),tight:true,span:o.gHeight+(o.compact?204:155),width:o.len+94}
+    if(on===2)home={a:o.compact?.37:-.78,t:o.compact?-.47:-.66,center:V(...o.psu),span:o.compact?302:324,width:299,tight:true}
     reset(true)
    }else if(!on&&full){
     for(const [obj,visible] of visibility)obj.visible=visible
@@ -309,17 +311,56 @@ export function scene(pick){
    }
   }
   const simulation=partial?null:runAirflow(s,groups,o,p,draw,el,reduceMotion.matches,focusCard,rack)
+  let mounted
+  function stopMount(){
+   if(!mounted)return
+   bench.setup(null,p,o)
+   for(const [child,on] of mounted.shell||[])child.visible=on
+   for(const [g,on] of mounted.vis)g.visible=on
+   ;({angle,tilt,center,zoom,home}=mounted)
+   mounted=null
+   simulation?.work(false)
+   draw()
+  }
+  function mountFan(slot,onSuccess,onError){
+   const bolt=slot.bolts!==15
+   if(!mounted){
+    const vis=new Map([...Object.values(groups),shadow].filter(Boolean).map(g=>[g,g.visible]))
+    mounted={angle,tilt,center,zoom,home,vis}
+   }
+   simulation?.work(true)
+   const port=rack.nextPort(slot),target=fanPort(o,port)
+   const fix=fasteners(slot,o)
+   const order=[0,1,2,3].filter(i=>slot.bolts&(1<<i))
+   const step=bolt?{part:'fanfix',kind:'screw',points:fix.points,face:fix.face}:
+    {part:'sysfan',kind:'drag',goal:'fanPort',cable:true,to:target.name,point:target.point,
+     hint:'Совмести направляющую разъёма с ключом на штекере.',
+     zones:[{id:'fanPort',name:target.name,pos:target.point},
+      ...['cpufan','pump','eps'].map(id=>({id,pos:o[id],name:id.toUpperCase(),why:'Эта колодка для другой цепи. Нужен '+target.name+'.'}))]}
+   for(const [g,on] of mounted.vis)g.visible=bolt?on:[groups.case,groups.board,groups.cpu,groups.ssd].includes(g)
+   if(!bolt&&!mounted.shell){
+    mounted.shell=new Map(groups.case.children.filter(g=>!g.userData.fanWires).map(g=>[g,g.visible]))
+    for(const child of mounted.shell.keys())child.visible=false
+   }
+   home=bolt?{a:fix.a,t:fix.t,center:V(...fix.center),span:slot.size+105,width:slot.size+74,tight:true}:
+    {a:.08,t:.15,center:V(...target.point),span:157,width:211,tight:true}
+   if(mounted.phase!==step.kind){reset(true);mounted.phase=step.kind}
+   bench.setup({step,order,finished:[],hint:true,ok:false,title:bolt?'Винт':slot.pin+' pin',
+    fail:onError,success:i=>onSuccess(bolt?{bolts:slot.bolts|(1<<i)}:{port}),clear:()=>onError('')},p,{...o,fanPins:slot.pin})
+   draw()
+  }
   editor=fanEditor(el.querySelector('#fanControls'),rack,pt=>project(V(...pt)),{
-   open:editFans,partial,draw,onOpen(){if(full)el.querySelector('#gpuView').click()},
-   onEdit(slots,continuous){
-    save(slots)
+   open:editFans,partial,draw,offer,total,resume,mountFan,stopMount,onOpen(){if(full)el.querySelector('.gpuSummary button[aria-pressed=true]').click()},
+   onEdit(slots,continuous,hardware){
+    save(slots,continuous)
+    if(hardware)return
     if(simulation)simulation.adjust(continuous)
     else draw()
    }
   })
   draw()
   stopFlow=()=>{
-   editor.dispose();editor=null
+   stopMount();editor.dispose();editor=null
    focusCard(false)
    airFrame=false
    ;({angle,tilt,center,zoom,home}=old)
@@ -399,6 +440,7 @@ export function scene(pick){
   }
   Object.entries(old).forEach(([k,g])=>{if(groups[k]!==g)dispose(g)})
   rack=o.installed&&(stage==='normal'||(stage==='manual'&&opt.fanLayout))?caseRack(groups,o,p,opt.fanLayout?.slots):null
+  if(rack&&opt.fanLayout&&stage==='normal')opt.onRack?.(rack.settings())
   let glow=mode>=0&&(!o.plan||o.plan.lit||o.plan.build.side==='glass')&&(stage==='normal'||opt.on)
   keylight.intensity=glow&&!spreadOn?14700:0;keylight.color.set([0x506aff,0x11eacc,0xf94b32,0xa6c9ff][mode]||0xffffff)
   if(groups.case&&!spreadOn&&!desk){shadow=floor(o,glow?mode:-1);s.add(shadow)}
@@ -464,7 +506,7 @@ export function scene(pick){
  canvas.onkeydown=e=>{let k=e.key;if(!['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','+','-','Home'].includes(k))return;e.preventDefault()
   if(k==='Home')reset();else if(k==='+'||k==='-')magnify(k==='+'?1.22:.82);else{angle+=k==='ArrowLeft'?-.19:k==='ArrowRight'?.19:0;tilt=clamp(tilt+(k==='ArrowUp'?.14:k==='ArrowDown'?-.14:0),-1.48,1.48);draw()}}
  new ResizeObserver(size).observe(node);size()
- return {build,reset,airflow,stopAir,selectPalette,magnify,inspect,rotate,inspectIO,inspectBoard,portLabels:ports.toggleLabels,refreshScans,coords:()=>o,grab:e=>bench.start(e,true),webgl:true}
+ return {build,reset,airflow,stopAir,selectPalette,magnify,inspect,rotate,inspectIO,inspectBoard,portLabels:ports.toggleLabels,refreshScans,refreshFans:()=>editor?.prices(),coords:()=>o,grab:e=>bench.start(e,true),webgl:true}
 }
 function fallback(pick){
  return {inspect(){},rotate(){},build(p,opt){$('#no3d .flat').innerHTML=keys.map(k=>p[k]&&(!opt.visible||opt.visible.includes(k))?miniature(p[k],true):'').join('')

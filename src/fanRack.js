@@ -1,5 +1,7 @@
 import * as T from 'three'
-import {extraCaseFan,dispose} from './model'
+import {extraCaseFan,fanHarness,dispose} from './model'
+import {fanSpec,connected,fanPort} from './fanParts'
+import {parts} from './parts'
 
 const wall={
  front:['Спереди',0,1,false],rear:['Сзади',0,-1,true],top:['Сверху',1,1,true],
@@ -20,7 +22,7 @@ export function vacantSites(o,p,stock){
  const {L,R,U,Z,H,W,plan,compact}=o
  const out=[],has=face=>stock.some(s=>s.face===face)
  const roof=plan.build,limits=p.case.mounts
- const add=(face,pos,size=120)=>out.push({face,pos,size})
+ const add=(face,pos,size=120,sizes=[size])=>out.push({face,pos,size,sizes})
  if(!compact&&!has('rear')&&!o.extraFan&&H>=310&&Z>=81)add('rear',[L+26,U-83,15])
  const frontRad=o.h?.aio&&o.h.front
  const topRad=o.h?.aio&&!o.h.front
@@ -31,12 +33,14 @@ export function vacantSites(o,p,stock){
   const limit=limits?Math.max(0,...limits.top):Math.min(span,360)
   const count=Math.min(3,Math.floor(limit/120),Math.floor(span/120))
   const size=limit%140===0&&span>=count*141&&Z>=91&&count*140<=limit?140:120
+  const wide=Z>=91&&span>=count*141&&(!limits||limits.top.some(n=>n%140===0))
+  const pitch=wide?141:size+1
   for(let i=0;i<count;i++){
-   const x=(left+right)/2+(i-(count-1)/2)*(size+1)
+   const x=(left+right)/2+(i-(count-1)/2)*pitch
    const y=U-(compact?20:10+18*size/120)
    if(stock.some(s=>s.face==='rear'&&s.pos[1]+s.size/2>y-10&&x-size/2<s.pos[0]+15))continue
    if(p.cooler&&!p.cooler.aio&&Math.abs(o.cx-x)<size/2+65&&o.cy+66>y-11)continue
-   add('top',[x,y,compact?0:Math.min(14,Z-size/2-9)],size)
+   add('top',[x,y,compact?0:Math.min(14,Z-pitch/2-9)],size,wide?[120,140]:[size])
   }
  }
  if(!has('front')&&!compact&&!plan.style.xr&&!frontRad&&!['glass','solid','screen','bay'].includes(plan.face)){
@@ -58,7 +62,7 @@ export function vacantSites(o,p,stock){
 export function caseRack(groups,o,p,config={}){
  const root=groups.case
  if(!root)return null
- for(const child of [...root.children])if(child.userData.extraVent){
+ for(const child of [...root.children])if(child.userData.extraVent||child.userData.fanWires){
   child.removeFromParent();dispose(child)
  }
  const units=[]
@@ -87,20 +91,56 @@ export function caseRack(groups,o,p,config={}){
   const id=(radiator?'rad-':'')+s.face+order
   const max=radiator?2200:s.size>=155?1600:2000
   const stock=!!s.unit
-  Object.assign(s,{id,axis,side,stock,radiator,index:i+1,max,
+  Object.assign(s,{id,axis,side,stock,radiator,index:i+1,max,original:s.unit,originalPose:s.base,
+   nominal:s.size,limit:max,sizes:s.sizes||[s.size],mountName:name+' '+order,
    label:name+' '+order+(radiator?' · СЖО':'')+' · '+s.size+' мм',
    defaults:{installed:stock,exhaust,rpm:radiator?1400:1100}})
  }
- function apply(s,setting={}){
+ let harness,wireKey
+ function refreshWires(){
+  const key=sites.map(s=>s.product+'-'+s.port+'-'+s.bolts).join('|')
+  if(wireKey===key)return
+  wireKey=key
+  if(harness)dispose(harness)
+  harness=null
+  if(!sites.some(s=>s.product))return
+  harness=fanHarness(o,sites.filter(s=>s.product))
+  harness.userData.fanWires=true
+  root.add(harness)
+ }
+ function nextPort(s){
+  const used=sites.filter(v=>v!==s).map(v=>v.port)
+  let n=s.id==='rear1'?1:2
+  while(used.includes(n))n++
+  return n
+ }
+ function apply(s,setting={},init=false){
   const {defaults:d}=s
-  s.installed=s.radiator||!!(setting.installed??d.installed)
+  const a=parts[setting.product],spec=fanSpec(a)
+  const product=!s.radiator&&setting.installed&&spec&&s.sizes.includes(spec.size)?a.id:null
+  if(product!==s.product){
+   if(s.unit&&s.unit!==s.original)dispose(s.unit)
+   s.unit=s.original;s.base=s.originalPose
+   if(product&&s.original)s.original.visible=false
+   if(product)s.unit=null
+  }
+  s.product=product
+  s.pin=product?spec.pin:null
+  s.size=product?spec.size:s.nominal
+  s.max=product?spec.max:s.limit
+  s.bolts=product?(setting.bolts||0)&15:0
+  s.port=product&&s.bolts===15&&Number.isInteger(setting.port)&&setting.port>0&&setting.port<=13&&
+   (setting.port!==1||s.id==='rear1')&&!sites.some(v=>v!==s&&v.port===setting.port)?setting.port:null
+  s.installed=s.radiator||!!product||(s.stock&&!!(setting.installed??d.installed))
+  s.powered=s.installed&&(!product||connected(s))
   s.exhaust=!!(setting.exhaust??d.exhaust)
-  s.rpm=Number.isFinite(setting.rpm)?clamp(Math.round(setting.rpm),0,s.max):d.rpm
+  s.rpm=clamp(Number.isFinite(setting.rpm)?Math.round(setting.rpm):d.rpm,0,s.max)
   if(!s.unit&&s.installed){
-   const unit=s.unit=extraCaseFan(s.size,o.plan.white)
+   const unit=s.unit=extraCaseFan(s.size,a?.white??o.plan.white,a)
    unit.userData.extraVent=true
    unit.position.set(...s.pos)
-   if(s.axis===0)unit.rotation.y=Math.PI/2
+   if(s.originalPose)unit.quaternion.copy(s.originalPose.rotation)
+   else if(s.axis===0)unit.rotation.y=Math.PI/2
    else unit.rotation.x=s.face==='bottom'?-Math.PI/2:Math.PI/2
    root.add(unit)
    s.base={pos:unit.position.clone(),rotation:unit.quaternion.clone()}
@@ -112,14 +152,16 @@ export function caseRack(groups,o,p,config={}){
     s.unit.translateZ(-7*s.unit.scale.z)
     s.unit.rotateY(Math.PI)
    }
-   if(groups.sysfan&&s.id==='rear1')groups.sysfan.visible=s.installed
   }
+  if(groups.sysfan&&s.id==='rear1')groups.sysfan.visible=s.installed&&!product
+  if(!init)refreshWires()
  }
  function reset(){for(const s of sites)apply(s)}
  function settings(){
-  return Object.fromEntries(sites.filter(s=>['installed','exhaust','rpm'].some(k=>s[k]!==s.defaults[k]))
-   .map(({id,installed,exhaust,rpm})=>[id,{installed,exhaust,rpm}]))
+  return Object.fromEntries(sites.filter(s=>s.product||['installed','exhaust','rpm'].some(k=>s[k]!==s.defaults[k]))
+   .map(({id,installed,exhaust,rpm,product,port,bolts})=>[id,{installed,exhaust,rpm,...(product?{product,port,bolts}:{})}]))
  }
- for(const s of sites)apply(s,config?.[s.id])
- return {sites,apply,settings,reset}
+ for(const s of sites)apply(s,config?.[s.id],true)
+ refreshWires()
+ return {sites,apply,settings,reset,nextPort,hasBoard:!!groups.board,port:n=>fanPort(o,n)}
 }

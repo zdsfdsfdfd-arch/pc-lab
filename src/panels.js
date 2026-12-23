@@ -149,8 +149,7 @@ export function panelKit({group,box,circ,torus,mesh,plane,label,light,screw}){
   // Central divider, riser and front SFX carrier remain when covers are off.
   box(p,inner,-57,-22,0,196,178,5,.62)
   for(const [dx,dy] of o.seating)circ(p,0xb59b61,o.left+dx,o.top-dy,3.68,2.46,2.5,Q,0,6)
-  for(const x of [28,134])box(p,inner,x,-18,8,7,167,7,.72)
-  for(const y of [63,-99])box(p,inner,81,y,27,106,5.5,45,.7)
+  psuFrame(p,o,inner)
   box(p,0x212127,-82,-106,-27,128,9,14,1.5)
   box(p,0x08080a,-82,-101,-27,118,1.23,5,.43)
   for(const i of [-1,1])box(p,inner,-4,66,i*59,309,4.8,10,.96)
@@ -183,10 +182,17 @@ export function panelKit({group,box,circ,torus,mesh,plane,label,light,screw}){
   box(rear,cavity,33,B+13.5,1.5,32,16,2.65,2)
   for(const x of [23,33,43])box(rear,0xa4a5ab,x,B+14,3,1.6,6,.62)
   for(const [x,y] of o.seating)circ(p,0xb59b61,o.left+x,o.top-y,2.88,2.46,3,Q,0,6)
-  for(const x of [25,146])box(p,inner,x,-11,3,5,108,5)
-  for(const y of [-65,43])box(p,inner,86,y,13,127,7,24,1)
+  psuFrame(p,o,inner)
   box(p,inner,L+78,B+14,-27,132,10,14,1)
   box(p,0x111214,L+78,B+19,-27,115,1.4,5)
+ }
+ function psuFrame(p,o,inner){
+  const [x,y,z]=o.psu,[d,w,h]=o.psuSize
+  for(const side of [-1,1]){
+   const u=x+side*(w/2-5)
+   box(p,inner,u,y,(z-h/2)/2,8,d+12,z-h/2,.6)
+   for(const j of [-1,1])box(p,inner,u,y+j*(d/2+3),z,10,6,h,.7)
+  }
  }
  return {grill,skin,ioA4,a4,terra,usb}
 }

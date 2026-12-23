@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {lead,psuPort,contact} from './wiring'
+import {fanPort,fasteners} from './fanParts'
 import {punch,rearLayout,rearHoles} from './rear'
 import {socketMount,coolerMounts} from './mounts'
 import {liquidDesign,seats,pipeEnd} from './liquid'
@@ -135,8 +136,10 @@ function fan(p,x,y,z,size,mode,white=false,rot=0,rx=0){
  bodyKit.rotor(g,0,0,0,size,{w:white,mode,num:9})
  return g
 }
-export function extraCaseFan(size,white){
- const unit=bodyKit.rotor(new T.Group(),0,0,0,size,{w:white,mode:-1,num:9})
+export function extraCaseFan(size,white,a){
+ const rgb=!!a?.rgb||/RGB|halo/i.test(a?.name)
+ const num=/arctic.*p1[24]\b/i.test(a?.name)?5:/thermalright|toughfan/i.test(a?.name)?7:9
+ const unit=bodyKit.rotor(new T.Group(),0,0,0,size,{w:white,mode:rgb?0:-1,num,brand:a?.brand,rim:rgb})
  unit.removeFromParent()
  // Keep the mounting posts in contact with the panel in either orientation.
  for(const x of [-50.8,50.8])for(const y of [-50.8,50.8]){
@@ -144,6 +147,60 @@ export function extraCaseFan(size,white){
   circ(unit,white?0xb4b9c1:0x363b44,x,y,7,3.2,9,Q,0,10)
  }
  return batch(unit)
+}
+export function fanHarness(o,sites){
+ const g=group(null)
+ for(const s of sites){
+  const {points,face}=fasteners(s,o)
+  points.forEach((q,i)=>{
+   if(!(s.bolts&(1<<i)))return
+   const bolt=boltModel(face,'fanfix')
+   bolt.position.set(...q);g.add(bolt)
+  })
+ }
+ if(o.hasBoard){
+  const used=new Set(sites.map(s=>s.port))
+  const hub=sites.length>2||sites.some(s=>s.port>=4)
+  if(hub){
+   const [x,y,z]=fanPort(o,4).point
+   box(g,0x1d2532,x-42,y+8,z-12,108,35,12,2)
+   label(g,'SYS_FAN4',x-42,y+8,z-5.8,24,4)
+  }
+  for(let n=2;n<=(hub?13:3);n++){
+   const {point:[x,y,z],name}=fanPort(o,n)
+   port(g,x,y,14,6,4,z-4,'sysfan')
+   if(n<4)label(g,name,x,y-8,z-7,21,4)
+   else if(!used.has(n))label(g,String(n-3),x-8.5,y,z-5.8,2.9,4)
+  }
+  for(const s of sites){
+   if(!s.port)continue
+   const [x,y,z]=fanPort(o,s.port).point
+   box(g,0x3d4147,x,y,z+4,s.pin===3?10:13,6,10,1)
+   const q=s.pos.slice(),b=(s.axis+1)%3,c=(s.axis+2)%3
+   q[b]+=s.size*.42;q[c]-=s.size*.42
+   if(s.axis===1){q[2]=s.pos[2]-s.size*.42;q[0]=s.pos[0]+s.size*.42}
+   const behind=Math.max(-o.Z+6,o.back-11-s.port*1.3)
+   const edge=s.port===1?o.left-6:x
+   const lift=s.port===1?y+9:s.port>3?o.top-o.bh-5:o.top+5+s.port*2
+   const bend=[edge,lift,behind]
+   const run=[...q];run[2]=behind
+   const path=[[x,y,z+8],[x,y,z+15],[edge,lift,z+15],bend,[run[0],lift,behind],run,q]
+   // Route along the tray with short bends, avoiding overshoot into the fan.
+   const route=new T.CurvePath()
+   const v=path.map(t=>new T.Vector3(...t))
+   let start=v[0]
+   for(let i=1;i<v.length-1;i++){
+    const m=v[i],a=m.clone().lerp(v[i-1],Math.min(.4,5/m.distanceTo(v[i-1]))),b=m.clone().lerp(v[i+1],Math.min(.4,5/m.distanceTo(v[i+1])))
+    if(start.distanceTo(a)>.01)route.add(new T.LineCurve3(start,a))
+    if(a.distanceTo(b)>.01)route.add(new T.QuadraticBezierCurve3(a,m,b))
+    start=b
+   }
+   route.add(new T.LineCurve3(start,v.at(-1)))
+   const tube=new T.TubeGeometry(route,128,1.32,7,false).toNonIndexed()
+   tube.userData.temp=true;mesh(g,tube,0x222935,0,0,0)
+  }
+ }
+ return batch(g)
 }
 function rgbLine(mode,axis=0){
  return tex('line'+mode+axis,32,128,(c,w,h)=>{
@@ -222,7 +279,11 @@ export function coords(c,b,gpu,h,disk,extraFan,fixed,parts={}){
  if(compact){
   // The A4 uses a vertical card on the reverse side of the spine.
   const gx=L+len/2+3,gy=B+19+gHeight/2,gz=-20
-  Object.assign(o,{psu:terra?[86,-11,34]:[81,-18,32.5],gpu:[gx,gy,gz],gpupwr:[L+len*.828+3,gy+gHeight/2+1,gz+19-gDepth/2],
+  // The cable face stays just below the cable channel. An SFX-L extends
+  // downwards, keeping the same clearance under the top radiator.
+  const psu=[terra?86:81,(terra?39:32)-pd/2,terra?36:35]
+  const psuBolts=[[1,1],[-1,-1],[1,-1],[-1,1]].map(([i,j])=>[psu[0]+i*(pw/2-5),psu[1]+j*(pd/2+3),psu[2]+ph/2])
+  Object.assign(o,{psu,psuBolts,gpu:[gx,gy,gz],gpupwr:[L+len*.828+3,gy+gHeight/2+1,gz+19-gDepth/2],
    gpuSeat:[L+88,B+15,-23],mains:[L-4,B+13.5,33],video:[L-4,gy,-33],
    feedCPU:[31,43,15],feedATX:[23,-22,20],feedGPU:[139,32,-17],
    disk:[R-73,B+22,35],satapwr:[R-19,B+22,54],hasDeck:true})
@@ -1320,6 +1381,7 @@ export function toolModel(k,p,o){
   wire(t,dark,[[0,0,-10],[0,-3,-15],[0,-8,-18],[0,-19,-19]],3.45)
  }else{
   let num=({usb2:5,atx:12,eps:4,sata:4,satapwr:7,sysfan:4,audio:5,usb:10,cpufan:4,panel:2,gpupwr:6,video:5,mains:3})[k]||4
+  if(k==='sysfan'&&o?.fanPins===3)num=3
   if(k.startsWith('gpupwr')){
    const pins=o.ports.find(t=>t.id===k)?.pins||8
    num=pins===16?6:pins/2
@@ -1355,6 +1417,8 @@ export function boltModel(rear=false,part=""){
  if(rear==='rear')base.rotation.y=-Q
  if(rear==='front')base.rotation.y=Q
  if(rear==='roof')base.rotation.x=-Q
+ if(rear==='bottom')base.rotation.x=Q
+ if(rear==='side')base.rotation.y=Math.PI
  const small=part==='m2fix',fan=part==='fanfix',rad=part==='radfix',thumb=part==='gpufix'||part==='psufix'
  const radius=small?1.9:fan?4.6:rad?3.1:thumb?4.4:3.55
  const len=small?3:rad?5:fan?9:6,shaft=small?1:fan?2.25:1.65

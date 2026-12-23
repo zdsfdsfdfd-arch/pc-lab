@@ -1,4 +1,4 @@
-import {graphics,gpuFanLayout} from './hardware'
+import {graphics,gpuFanLayout,supply} from './hardware'
 
 // Nominal board power, NOT the PSU recommendation stored in part.power.
 // https://www.nvidia.com/en-us/geforce/graphics-cards/compare/
@@ -37,14 +37,18 @@ export function thermalProfile(p,o){
  const cpu=p.cpu?.tdp||(/i9-|9950|7950/.test(p.cpu?.name)?160:/i7-|7900|7700x|5800x/i.test(p.cpu?.name)?108:65)
  const card=graphics(p.gpu),gpu=boardPower(p.gpu,card)
  const gpuFans=gpuFanLayout(card)
- return {cpu,gpu,gpuFans,blower:card.blower,alternate:card.flowThrough,intake,out,compact,exhaust,front,water,sections,
+ const unit=supply(p.psu)
+ const grade=(p.psu?.cert||p.psu?.spec||'').toLowerCase()
+ const efficiency=/titanium/.test(grade)?.94:/platinum/.test(grade)?.92:/gold/.test(grade)?.90:/bronze/.test(grade)?.85:.82
+ const psu=p.psu?{...unit,efficiency,rated:+p.psu.watt||0,aux:24+(p.disk?6:0)+(water?5:0)}:null
+ return {cpu,gpu,gpuFans,psu,blower:card.blower,alternate:card.flowThrough,intake,out,compact,exhaust,front,water,sections,
   sink:water ? .17+.27/sections:(p.cooler?.height||140)<90 ? .64:.44,
   restriction:['solid','plain'].includes(plan?.face)&&!compact ? .77:1}
 }
 // Normalize fan area and speed to a 120 mm unit at 1100 rpm. Intake and
 // exhaust form a series path, with a smaller contribution from case leakage.
 export function withFans(base,sites,o){
- const vents=sites.filter(s=>s.installed).map(({pos,face,size,axis,side,exhaust,rpm,radiator})=>({
+ const vents=sites.filter(s=>s.installed&&s.powered!==false).map(({pos,face,size,axis,side,exhaust,rpm,radiator})=>({
   pos,face,axis,side,exhaust,rpm,radiator,r:size*.46,drive:rpm/1100,
   flow:(size/120)**2*rpm/1100*(radiator?.79:1)
  }))
@@ -70,11 +74,11 @@ export function withFans(base,sites,o){
   cpuFactor:Math.max(.72,cpuFactor),
   gpuFactor:Math.max(.83,1.13-.28*Math.tanh(gpuFeed*.55))}
 }
-export function heatStep(state,m,dt,load,blocked,gpuLoad=gpuLoadFor(load)){
+export function heatStep(state,m,dt,load,blocked,gpuLoad=gpuLoadFor(load),psuBlocked=false){
  // Keep the thermal controller stable on slow frames at 6x time.
  if(dt>.25){
   const n=Math.ceil(dt/.25)
-  for(let i=0;i<n;i++)state=heatStep(state,m,dt/n,load,blocked,gpuLoad)
+  for(let i=0;i<n;i++)state=heatStep(state,m,dt/n,load,blocked,gpuLoad,psuBlocked)
   return state
  }
  const air=blocked ? .13:1
@@ -83,9 +87,19 @@ export function heatStep(state,m,dt,load,blocked,gpuLoad=gpuLoadFor(load)){
  const packageW=m.cpu*load*cpuLimit,cardW=m.gpu*gpuLoad*gpuLimit
  const radOut=m.radFraction??(m.front?0:1)
  const dumped=cardW*(m.blower?.18:1)+packageW*(m.water?1-.72*radOut:1)
- const warm=23+dumped/(6+q*23)
  const approach=(t,goal,seconds)=>t+(goal-t)*(1-Math.exp(-dt/seconds))
+ // Only conversion losses are generated in the PSU. CPU/GPU draw is
+ // already dissipated by their own coolers. Most PSU heat exits directly.
+ const u=m.psu
+ const watts=u?packageW+cardW+u.aux+load*13+(m.vents||[]).reduce((v,f)=>v+1.4*f.drive**2,0):0
+ const ratio=watts/(u?.rated||600)
+ const loss=u?watts*(1/(u.efficiency-.08*(Math.min(1.3,ratio)-.55)**2)-1):0
+ const psuFan=u?approach(state.psuFan||0,Math.min(1,.17+.58*ratio+.013*Math.max(0,(state.psu||25)-38)),3):0
+ const leak=(m.compact?.27:.06)+(psuBlocked?.25:0)
+ const warm=23+(dumped+loss*leak)/(6+q*23)
  const ambient=approach(state.ambient,warm,21)
+ const flow=psuFan*(u?.fan||120)/120*(psuBlocked?.13:1)
+ const psu=approach(state.psu??25,23+(ambient-23)*leak+loss/(.74+flow*4.2),18)
  const coolant=ambient-(m.water?.65*(1-radOut)*(ambient-23):0)
  const cpu=approach(state.cpu,coolant+6+packageW*m.sink*(m.cpuFactor??1)*(blocked?1.62:1),12)
  const {count,diameter}=m.gpuFans
@@ -95,7 +109,7 @@ export function heatStep(state,m,dt,load,blocked,gpuLoad=gpuLoadFor(load)){
  const area=count*(diameter/100)**2
  const sink=count?(.072+11/(m.gpu+55))*Math.max(.84,1.22-.105*area)/(.49+.68*fan):.95
  const gpu=approach(state.gpu,ambient+5+cardW*sink*(m.gpuFactor??1)*(blocked?1.66:1),16)
- return {ambient,cpu,gpu,fan,cpuLimit,gpuLimit}
+ return {ambient,cpu,gpu,fan,cpuLimit,gpuLimit,psu,psuFan,watts,loss}
 }
 export const heatStatus=({cpu,gpu})=>Math.round(Math.max(cpu,gpu))>=90?'hot':Math.round(Math.max(cpu,gpu))>=80?'warm':'normal'
 export function thermalPanel(){
@@ -110,10 +124,16 @@ export function thermalPanel(){
     <span id="gpuCooling"></span>
    </div>
   </div>
+  <div class="psuAir">
+   <div class="gpuSummary"><span id="psuName"></span><button type="button" id="psuView" aria-pressed="false">Крупный план БП</button></div>
+   <div class="gpuMetrics"><strong data-temp="psu">25 °C</strong><span id="psuDraw"></span><span id="psuSpeed"></span></div>
+   <label><input type="checkbox" id="psuBlocked"> Перекрыть решётку БП</label>
+   <p id="psuPath"></p>
+  </div>
   <div class="graphBox"><svg viewBox="0 0 330 104" aria-label="Изменение расчётных температур" role="img">
    <path d="M0 22H300 M0 52H300 M0 82H300" stroke="#ffffff24" stroke-dasharray="4 4" fill="none"/>
    <g fill="#acaeae" font-size="10"><text x="304" y="25">90°</text><text x="304" y="55">60°</text><text x="304" y="85">30°</text></g>
-   <g fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><polyline id="airLine" stroke="#92c68b"/><polyline id="gpuLine" stroke="#6ad4ff"/><polyline id="cpuLine" stroke="#ffae70"/></g></svg>
+   <g fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><polyline id="airLine" stroke="#92c68b"/><polyline id="gpuLine" stroke="#6ad4ff"/><polyline id="cpuLine" stroke="#ffae70"/><polyline id="psuLine" stroke="#c6a2ff"/></g></svg>
    <div class="airClock"><span id="airTime">Старт</span><button id="pauseAir">Пауза</button><button id="resetAir">Заново</button></div>
   </div>
   <div class="airResult" data-level="normal"><strong>Вентиляторы набирают обороты</strong><p></p></div>

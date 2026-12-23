@@ -57,14 +57,19 @@ export function motherboard(a={}){
  return {exact,dims:itx?[170,170]:atx?[size==='E-ATX'?277:244,305]:[slots===2?211:244,244],form:size,itx,atx,slots,white,accent}
 }
 export function supply(a={}){
- const t=name(a)+' '+(a.spec||'').toLowerCase()+' '+(record(a).form||'').toLowerCase()
- const sfx=/\bp?sfx(?:\b|\d)/.test(t),long=/sfx[ ]?l\b/.test(t)
+ const t=(name(a)+' '+(a.spec||'')+' '+(a.form||record(a).form||'')).toLowerCase().replace(/[-_]/g,' ')
+ const long=/sfx\s?l\b|\bsf\d{3,4}l\b/.test(t)
+ const sfx=long||/\bp?sfx(?:\b|\d)|corsair.*\bsf\s?\d{3,4}\b/.test(t)
  const flex=/flex.atx/.test(t),tfx=/\btfx\b/.test(t)
- const exact=/mag a(?:650bn|750gl)\b/.test(t)
- const d=exact?140:a.watt>=1300?190:a.watt>=1000?170:a.watt>=750?155:140
- const dims=flex?[150,81.5,40.5]:tfx?[175,85,65]:sfx?[long?130:100,125,63.5]:[d,150,86]
+ const measured=Number(a.length||a.dim3?.[0]||record(a).length)
+ const known=/mag a(?:650bn|750gl)\b/.test(t),exact=known||measured>0
+ const d=measured>0?measured:known?140:a.watt>=1300?190:a.watt>=1000?170:a.watt>=750?155:140
+ const dims=flex?[150,81.5,40.5]:tfx?[175,85,65]:sfx?[measured>0?measured:long?130:100,125,63.5]:[d,150,86]
  const modular=record(a).modular??(!/a(?:550|650|750)bn|pk\d+d|pf\d+|pl\d+d|non.modular|smart bx/.test(t)&&(/modular|full cable|\d{3,4}m\b|rm\d+|gl\b|focus|gold|platinum|titanium/.test(t)||a.watt>=850))
- return {sfx,dims,form:flex?'Flex ATX':tfx?'TFX':sfx?long?'SFX-L':'SFX':'ATX',modular,exact,fan:flex?40:tfx?80:sfx?long?120:92:record(a).fan|| (d>=160?135:120)}
+ const wideSwitch=dims[1]>112&&/\ba(?:650|750)bn\b/.test(t)
+ const grille={width:dims[1]-(wideSwitch?82:51),height:dims[2]-9}
+ grille.offset=-dims[1]/2+grille.width/2+4
+ return {sfx,dims,grille,form:flex?'Flex ATX':tfx?'TFX':sfx?long?'SFX-L':'SFX':'ATX',modular,exact,fan:flex?40:tfx?80:sfx?long?120:92:record(a).fan|| (d>=160?135:120)}
 }
 export function storage(a={}){
  const t=(record(a).form||'')+' '+name(a)+' '+a.spec

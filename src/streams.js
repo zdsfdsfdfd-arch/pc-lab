@@ -60,7 +60,7 @@ function buildLines(field){
     position.push(...q)
     tangent.push(...b.map((x,k)=>x-a[k]))
     data.push(side,time,phase,h)
-    gpu.push(line[i].g||0,local?1:0)
+    gpu.push(line[i].g||0,Number(local))
     strand.push(fade)
    }
    const v=base+2*i
@@ -127,6 +127,30 @@ function buildLines(field){
    add(line,card.stopped?.42:.86,true)
   }
  }
+ // The PSU has an isolated duct outside the motherboard air volume. Follow
+ // its actual intake and outlet faces, including the rotated SFX cradle.
+ const psu=field.psu
+ if(psu){
+  const {compact,r,intake,exhaust}=psu
+  const air=compact?2:1,exit=compact?1:0
+  for(let j=0;j<24;j++){
+   const angle=j*2.39996,rad=r*(.37+.49*Math.sqrt(j/24))
+   const cold=[],hot=[]
+   for(let i=0;i<=24;i++){
+    const t=i/24,turn=angle+.32*t,wide=rad*(1+.38*t*t)
+    const a=intake.slice(),b=exhaust.slice()
+    a[air]+=(compact?1:-1)*(3+78*t)
+    a[0]+=wide*Math.cos(turn)
+    a[compact?1:2]+=wide*Math.sin(turn)
+    b[exit]-=2+103*t
+    b[compact?0:2]+=(j%8-3.5)*psu.grille.width*.108*(1+.5*t)
+    b[compact?2:1]+=(Math.floor(j/8)-1)*psu.grille.height*.3+11*t*t
+    cold.push({q:a,speed:1.2-.54*t,h:0,g:0})
+    hot.push({q:b,speed:1.25-.48*t,h:0,g:1-.4*t})
+   }
+   add(cold.reverse(),.86,2);add(hot,.86,2)
+  }
+ }
  // Interior tracers also reveal recirculation pockets which don't reach a vent.
  for(let j=0;j<(blocked?70:31);j++){
   const q=low.map((v,i)=>v+(high[i]-v)*(((j+1)*[.618034,.754878,.56984][i])%1))
@@ -164,7 +188,7 @@ function ribbons(geo,uniforms,hidden){
    vec4 p=modelViewMatrix*vec4(position,1.);
    vec2 dir=(modelViewMatrix*vec4(tangentFlow,0.)).xy;
    vec2 ortho=vec2(-dir.y,dir.x)/max(.01,length(dir));
-   p.xy+=ortho*signals.x*(mode==1.?3.15:2.0+gpuFlow.y*(.8+gpuFlow.x*1.25));
+   p.xy+=ortho*signals.x*(mode==1.?3.15:2.0+min(1.,gpuFlow.y)*(.8+gpuFlow.x*1.25));
    gl_Position=projectionMatrix*p;
    flow=signals;alpha=strength;depth=position.z;card=gpuFlow;
   }`,
@@ -173,18 +197,23 @@ function ribbons(geo,uniforms,hidden){
   varying vec2 card;
   varying float alpha,depth;
   uniform float phase,gpuPhase,heatScale,gpuScale,weight,mode,zCut,focus;
+  uniform float psuPhase,psuScale,psuStrength;
   void main(){
    float particles=float(mode==1.);
-   float f=fract((mix(phase,gpuPhase,card.y)-flow.y)/mix(mix(144.,76.,card.y),46.,particles)+flow.z);
+   float local=min(1.,card.y);
+   float clock=card.y>1.5?psuPhase:mix(phase,gpuPhase,local);
+   float f=fract((clock-flow.y)/mix(mix(144.,76.,local),46.,particles)+flow.z);
    float trace=exp(-f*mix(5.,13.,particles))+exp(-pow((1.-f)*29.,2.));
    float dotGlow=exp(-pow(min(f,1.-f)*32.,2.));
    float edge=exp(-5.*flow.x*flow.x);
    float body=mix(.15,0.,particles)+trace*.84+dotGlow*.39;
-   float a=edge*alpha*body*weight*mix(1.,card.y,focus);
-   if(weight<.5)a*=1.-card.y;
+   if(focus>.5&&abs(card.y-focus)>.5)discard;
+   float a=edge*alpha*body*weight;
+   if(card.y>1.5)a*=psuStrength;
+   if(weight<.5)a*=1.-local;
    if(mode==2.)a*=1.-smoothstep(14.,44.,abs(depth-zCut));
    if(a<.012)discard;
-   gl_FragColor=vec4(mix(palette(flow.w*heatScale+card.x*gpuScale),vec3(1.),dotGlow*.6),min(a,1.));
+   gl_FragColor=vec4(mix(palette(flow.w*heatScale+card.x*(card.y>1.5?psuScale:gpuScale)),vec3(1.),dotGlow*.6),min(a,1.));
   }`
  })
  material.forceSinglePass=true
@@ -200,6 +229,7 @@ export function streams(o,m,fans){
  })
  const root=new T.Group(),sets=new Map()
  const uniforms={phase:{value:0},gpuPhase:{value:0},heatScale:{value:1},gpuScale:{value:1},mode:{value:0},zCut:{value:0},focus:{value:0}}
+ Object.assign(uniforms,{psuPhase:{value:0},psuScale:{value:0},psuStrength:{value:1}})
  const size=90,map=new Uint8Array(size*size*4)
  const texture=new T.DataTexture(map,size,size)
  texture.magFilter=texture.minFilter=T.LinearFilter
@@ -208,10 +238,10 @@ export function streams(o,m,fans){
   uniforms:{...uniforms,tex:{value:texture}},
   vertexShader:'varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:ramp+`
-   varying vec2 st;uniform sampler2D tex;uniform float heatScale,gpuScale;
+   varying vec2 st;uniform sampler2D tex;uniform float heatScale,gpuScale,psuScale;
    void main(){
     vec4 val=texture2D(tex,st);
-    float k=val.r*heatScale+val.g*gpuScale;
+    float k=val.r*heatScale+val.g*gpuScale+val.b*psuScale;
     float d=abs(fract(k*8.)-.5);
     float ring=1.-smoothstep(0.,max(.01,fwidth(k)*8.),d);
     vec2 frame=min(st,1.-st);
@@ -225,7 +255,11 @@ export function streams(o,m,fans){
  let lastField,lastZ,lastFocus
  function updateSlice(field,depth,focus){
   const low=field.low.slice(),high=field.high.slice()
-  if(focus){
+  if(focus===2&&field.psu){
+   field.psu.center.forEach((c,i)=>{
+    low[i]=c-field.psu.size[i]/2-39;high[i]=c+field.psu.size[i]/2+39
+   })
+  }else if(focus){
    const [gx,gy,gz]=o.gpu
    low[0]=Math.max(low[0],gx-o.len/2-28)
    high[0]=Math.min(high[0],gx+o.len/2+28)
@@ -246,6 +280,16 @@ export function streams(o,m,fans){
   slice.scale.set(w,h,1)
   for(let i=0;i<size*size;i++){
    const x=low[0]+w*((i%size)+.5)/size,y=low[1]+h*(Math.floor(i/size)+.5)/size
+   if(focus===2&&field.psu){
+    const {exhaust,intake,size:box,compact}=field.psu
+    const q=[x,y,z],axis=compact?1:0
+    const warm=(exhaust[axis]-q[axis])/39
+    const tail=warm>=0&&Math.abs(z-exhaust[2])<(compact?field.psu.grille.height:field.psu.grille.width)*.49&&Math.abs(q[1-axis]-exhaust[1-axis])<(compact?field.psu.grille.width:field.psu.grille.height)*.49
+    const cold=compact?z>intake[2]:y<intake[1]
+    map.set([0,0,tail?255*(1-.38*warm):0,tail||cold?255:0],i*4)
+    continue
+   }
+   map[i*4+2]=0
    const v=field.sample([x,y,z])
    map[i*4]=Math.round(v[3]*255)
    map[i*4+1]=Math.round(v[4]*255)
@@ -253,7 +297,7 @@ export function streams(o,m,fans){
   }
   texture.needsUpdate=true
  }
- return {root,update(time,load,blocked,visible,mode,depth,cpu,gpu=cpu,gpuTime=time,focus=false,idleGPU=false){
+ return {root,update(time,load,blocked,visible,mode,depth,cpu,gpu=cpu,gpuTime=time,focus=false,idleGPU=false,psuTime=time,psuTemp=30,psuBlocked=false){
   root.visible=visible
   if(!visible)return
   const regime=Number(blocked)+2*Number(idleGPU&&m.gpuFans.count>0)
@@ -266,6 +310,9 @@ export function streams(o,m,fans){
   uniforms.phase.value=time*166
   uniforms.gpuPhase.value=gpuTime*143
   uniforms.focus.value=Number(focus)
+  uniforms.psuPhase.value=psuTime*174
+  uniforms.psuScale.value=Math.min(1.35,.24+.026*Math.max(0,psuTemp-23))
+  uniforms.psuStrength.value=psuBlocked?.3:1
   uniforms.mode.value=mode
   uniforms.heatScale.value=Math.min(1.55,.18+.24*load+.017*Math.max(0,cpu-25))
   uniforms.gpuScale.value=Math.min(1.45,.13+.024*Math.max(0,gpu-25))

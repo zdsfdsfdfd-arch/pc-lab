@@ -11,7 +11,7 @@ export const titles={case:'Корпус',board:'Материнская плат�
 export const keys=Object.keys(titles)
 export const info={
  disk:'Дополнительное место для данных. Диски SATA требуют кабеля данных к плате и питания от блока питания.',
- fan:'Вентилятор из каталога занимает заднее крепление. В «Обдуве» можно менять направление и обороты, ставить дополнительные учебные вентиляторы на свободные места.',
+ fan:'Выбери подходящее место в корпусе. Закрепи вентилятор четырьмя винтами, подключи к SYS_FAN и настрой направление и обороты в «Обдуве».',
  paste:'Для тренировки шприц доступен всегда. Добавляй тюбик в смету, только если хочешь купить пасту отдельно. Поверх готового слоя её наносить не нужно.',
  case:'Определяет, поместятся ли плата, видеокарта и кулер. Передние вентиляторы обычно подают свежий воздух, задний выводит нагретый.',
  board:'Соединяет все детали. Сокет должен подходить процессору, слоты памяти — модулям DDR, а размер платы — корпусу.',
@@ -63,7 +63,7 @@ card('35_0','Sapphire RX 9060 XT Pulse OC','RADEON','16 ГБ GDDR6',240,450,'SAP
 card('42_0','Gigabyte RTX 5070 Windforce OC','GEFORCE RTX','12 ГБ GDDR7',282,750,'GIGABYTE')
 for(const [id,gb] of [['34_0',1000],['38_0',500],['31_0',2000]]) item('ssd',id,'Kingston NV3 '+(gb===500?'500 ГБ':gb/1000+' ТБ'),'M.2 2280 · PCIe 4.0 ×4 · NVMe',{gb})
 for(const [id,name,watt,cert] of [['30_0','MSI MAG A650BN',650,'Bronze'],['32_0','DeepCool PK550D',550,'Bronze'],['36_0','MSI MAG A750GL PCIe5',750,'Gold'],['37_0','DeepCool PF450',450,'Standard']]) item('psu',id,name+' '+watt+' Вт',watt+' Вт · ATX · 80 PLUS '+cert,{watt,cert})
-import {air,graphics,updateHardware,record,motherboard} from './hardware'
+import {air,graphics,updateHardware,record,motherboard,supply} from './hardware'
 import {setFitProfile,positionFor,radiatorFit,clearanceWarnings} from './fit'
 import {isA4} from './chassis'
 import {liquidDesign} from './liquid'
@@ -79,11 +79,18 @@ function form(a){
  const text=[a.spec,a.name,a.url].join(' ')
  if(a.type==='board'&&record(a).form)return record(a).form
  if(a.type==='board')return /mini[ -]?itx|\bitx\b|\d{3}itx\b/i.test(text)?'Mini-ITX':/micro[ -]?atx|\bmatx\b/i.test(text)?'Micro-ATX':a.atx||/\batx\b/i.test(text)?'ATX':''
- if(a.type==='psu')return /\bp?sfx(?:-l)?(?:\b|\d)/i.test(text)?'SFX':/\b(?:tfx|flex.atx)\b/i.test(text)?'другой':/\batx\b(?!\s*[23])/i.test(text)?'ATX':''
+ if(a.type==='psu')return supply(a).sfx?'SFX':/\b(?:tfx|flex.atx)\b/i.test(text)?'другой':/\batx\b/i.test(text+' '+a.form)?'ATX':''
  return ''
 }
 const tooLarge=(c,b)=>c?.itxOnly?!!form(b)&&form(b)!=='Mini-ITX':!!(c&&b&&(c.mini&&['ATX','E-ATX'].includes(form(b))||form(b)==='E-ATX'&&c.boardSpec&&!/E-ATX/i.test(c.boardSpec)))
-const wrongPSU=(c,s)=>c?.sfxOnly&&!!form(s)&&form(s)!=='SFX'
+function psuIssue(c,s){
+ if(!c||!s)return ''
+ const unit=supply(s),limit=c.psuLimit||(c.sfxOnly?130:null)
+ if(c.sfxOnly&&!unit.sfx)return (form(s)?'Формат '+unit.form+' не подходит.':'Формат БП не подтверждён.')+' Для этого корпуса нужен SFX или SFX-L длиной до '+limit+' мм.'
+ if(c.atxPower&&['TFX','Flex ATX'].includes(unit.form))return 'Крепления рассчитаны на ATX, SFX или SFX-L.'
+ if(limit&&unit.dims[0]>limit)return (unit.exact?'Длина':'Оценочная длина')+' БП '+unit.form+' — '+unit.dims[0]+' мм. В корпусе доступно '+limit+' мм. Выбери более короткий блок.'
+ return ''
+}
 export const storeExtra=(a)=>{
  if(!a||parts[a.id]||!keys.includes(a.type))return
  dimensions(a)
@@ -146,7 +153,7 @@ for(const a of catalog.cooler)if(a.aio){
 for(let a of catalog.cooler)if(!a.sockets)a.sockets=a.old?['AM4','LGA 1700','LGA 1851']:['AM4','AM5','LGA 1700','LGA 1851']
 export const defaultSet=keys.map((k,i)=>i>=8?null:catalog[k][0].id)
 export function gpuClearance({case:c,psu:s,cooler:h}){
- if(c?.atxPower&&form(s)==='ATX')return 230
+ if(c?.atxPower&&s&&supply(s).form==='ATX')return 230
  if(h?.aio&&h.front&&c?.limit)return c.gpuWithRadiator||c.limit-liquidDesign(h).depth
  return c?.limit
 }
@@ -179,7 +186,8 @@ export function check(p){
  function err(a,b,why){errors.push({a,b,why})}
  const {case:c,board:b,cpu:t,cooler:h,ram:r,gpu:g,psu:s}=p
  if(p.fan&&(c?.a4h2o||c?.terra))err('fan','case','У этого корпуса нет заднего крепления для вентилятора из каталога. Убери его из комплекта. Доступные места можно проверить в разделе «Вентиляторы».')
- if(wrongPSU(c,s))err('psu','case','Корпус рассчитан на SFX или SFX-L. Выбранный блок не подходит по размерам и креплениям.')
+ const supplyError=psuIssue(c,s)
+ if(supplyError)err('psu','case',supplyError)
  if(tooLarge(c,b))err('board','case',c.itxOnly?'В корпусе предусмотрено место под Mini-ITX (170 × 170 мм). Для платы '+form(b)+' не хватит места.':'Плата '+form(b)+' больше допустимого формата корпуса. Выбери плату меньшего размера или другой корпус.')
  if(r?.count>2&&b&&motherboard(b).slots===2)err('ram','board','У выбранной платы два слота памяти. В наборе '+r.count+' модулей. Выбери комплект из одной или двух планок.')
  if(t?.socket&&b?.socket&&t.socket!==b.socket)err('cpu','board','Процессору нужен сокет '+t.socket+', а на плате стоит '+b.socket+'.')
@@ -247,7 +255,7 @@ export function fix(arr,keep){
    if(c?.a4h2o&&g&&check({case:c,gpu:g}).length)continue
    if(cost(g)>=scoreG)continue
    if(g&&c?.limit&&g.length>c.limit)continue
-   let ps=candidates.psu.find(s=>(!s||!c?.itxOnly||form(s)==='SFX'||c.atxPower&&form(s)==='ATX'&&!(g?.length>230))&&(!g||!s||s.watt>=g.power))
+   let ps=candidates.psu.find(s=>!psuIssue(c,s)&&(!s||!c?.itxOnly||form(s)==='SFX'||c.atxPower&&supply(s).form==='ATX'&&!(g?.length>230))&&(!g||!s||s.watt>=g.power))
    if(ps===undefined)continue
    let score=cost(g)+cost(ps)
    if(score<scoreG){scoreG=score;gpuPair={gpu:g,psu:ps}}

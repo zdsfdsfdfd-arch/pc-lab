@@ -3,6 +3,7 @@ const root=path.resolve(__dirname,'..'),file=path.join(root,'dist','check.cjs')
 fs.mkdirSync(path.dirname(file),{recursive:true})
 require('esbuild').buildSync({
  stdin:{resolveDir:path.join(root,'src'),contents:[
+ "export * from './fanParts.js'",
  "export * from './field.js'", "export * from './streams.js'", "export * from './boardio.js'", "export * from './fanRack.js'",
  "export * from './parts.js'", "export * from './grouping.js'", "export * from './hardware.js'", "export * from './fit.js'", "export * from './casekit.js'",
  "export * from './practice.js'", "export * from './liquid.js'", "export * from './catalogGeometry.js'", "export * from './model.js'", "export * from './thermal.js'", "export * from './mounts.js'", "export * from './money.js'", "export * as T from 'three'"
@@ -210,12 +211,34 @@ for(const [socket,pitch] of Object.entries({AM4:[54,90],AM5:[54,90],LGA1200:[75,
 const rigs=require('../src/rigs.json')
 const {withFans,vacantSites}=require(file)
 {
+ const {fanBill,billIds,fanOptions,fanSpec,pendingFans,amount,fasteners}=require(file)
+ const list=fanOptions(),pack=list.find(a=>fanSpec(a).pack===3)
+ assert(list.length>170&&pack)
+ assert.equal(fanSpec(list.find(a=>a.id==='d01193182763633c3')).max,2500)
+ const b={ids:defaultSet,fanLayout:{slots:{}}},slots=b.fanLayout.slots
+ for(let i=1;i<=4;i++){
+  slots['front'+i]={installed:true,product:pack.id,bolts:15,port:i+1}
+  assert.equal(fanBill(b)[0].quantity,Math.ceil(i/3))
+  assert.equal(amount(billIds(b))-amount(defaultSet),Math.ceil(i/3)*pack.price)
+ }
+ assert(!pendingFans(b).length)
+ slots.front1.port=null
+ assert.equal(pendingFans(b).length,1)
+ const fixture={R:200,L:-200,U:210,B:-210,Z:103}
+ for(const [axis,face] of ['front','top','side'].entries()){
+  const {points}=fasteners({pos:[0,0,0],size:140,axis,face},fixture)
+  assert.equal(new Set(points.map(q=>q[axis])).size,1)
+  assert.equal(Math.abs(points[0][(axis+1)%3]-points[1][(axis+1)%3]),124.5)
+ }
+}
+{
  const p=byKey(rigs[0].ids)
  const o=coords(p.case,p.board,p.gpu,p.cooler,null,null,null,p)
  const sites=[{face:'front',axis:0,side:1,pos:[o.R-14,-63,0],size:120,installed:true,rpm:1100,exhaust:false},
   {face:'rear',axis:0,side:-1,pos:[o.L+24,o.U-83,15],size:120,installed:true,rpm:1100,exhaust:true}]
  assert.equal(vacantSites(o,p,sites).filter(s=>s.face==='top').length,2)
  const profile=thermalProfile(p,o)
+ assert.equal(withFans(profile,[{...sites[0],powered:false}],o).vents.length,0)
  const model=(rpm,exhaust=false)=>withFans(profile,[{...sites[0],rpm,exhaust},sites[1]],o)
  const temp=m=>heatStep({cpu:26,gpu:25,ambient:23},m,145,.73,false)
  const off=temp(model(0)),slow=temp(model(700)),max=temp(model(2000)),reversed=temp(model(2000,true))
@@ -235,6 +258,27 @@ const {withFans,vacantSites}=require(file)
 const {fix,airField:solveAir}=require(file)
 assert.deepEqual(fix(rigs[2].ids,'case'),rigs[2].ids)
 const compactRig=byKey(rigs[2].ids)
+{
+ const sfxL={type:'psu',name:'SFX-L',watt:850,form:'SFX-L'}
+ const psu={type:'psu',name:'ATX',form:'ATX',watt:850,length:140}
+ assert(candidateFit(compactRig,sfxL).ok)
+ assert(!candidateFit(compactRig,{...sfxL,length:135}).ok)
+ assert(!candidateFit(compactRig,{type:'psu',name:'Unknown 850',watt:850}).ok)
+ for(const name of ['Terra','TR100','Mood','Ridge','2000D','Era 2']){
+  const c=catalog.case.find(a=>a.itxOnly&&a.name.includes(name))
+  assert(c?.sfxOnly&&c.psuLimit===130,name)
+  assert(!candidateFit({case:c},psu).ok)
+  assert(!candidateFit({psu},c).ok)
+ }
+ const c=catalog.case.find(a=>a.name.includes('CH160 MESH'))
+ assert(candidateFit({case:c},psu).ok)
+ assert(!candidateFit({case:c},{...psu,length:160}).ok)
+ const {case:ch,board,gpu,cooler}=compactRig
+ const short=coords(ch,board,gpu,cooler,null,null,null,compactRig)
+ const long=coords(ch,board,gpu,cooler,null,null,null,{...compactRig,psu:sfxL})
+ assert.equal(short.psu[1]+50,long.psu[1]+65)
+ assert.equal(short.psuBolts[1][1]-long.psuBolts[1][1],30)
+}
 assert.match(candidateFit(compactRig,{type:'fan',name:'120 mm',size:120}).issue.why,/заднего крепления/)
 const tightCard={...compactRig.gpu,dim3:[235,120,60]}
 const estimated={type:'gpu',name:'RTX 5080',length:300}
@@ -329,6 +373,8 @@ for(const {ids,front} of rigs){
   assert(channel.every(Number.isFinite))
   assert(channel.some((v,i)=>i%2===0&&v>.75&&channel[i+1]===1))
   assert(channel.some((v,i)=>i%2===0&&v<.2&&channel[i+1]===1))
+  assert(channel.some((v,i)=>i%2===0&&v>.75&&channel[i+1]===2))
+  assert(channel.some((v,i)=>i%2===0&&v===0&&channel[i+1]===2))
   const pts=geo.attributes.position.array
   for(let i=0;i<pts.length;i+=6){
    const q=[pts[i],pts[i+1],pts[i+2]]
@@ -346,6 +392,12 @@ for(const {ids,front} of rigs){
   return state
  }
  const idle=simulate(.12,false),peak=simulate(1,false),hot=simulate(1,true)
+ const clogged=heatStep(peak,heat,125,1,false,1,true)
+ assert(peak.psu>idle.psu&&peak.watts>idle.watts&&peak.psuFan>idle.psuFan)
+ assert(peak.loss>0&&peak.loss<peak.watts*.4)
+ assert(clogged.psu>peak.psu+4&&clogged.ambient>peak.ambient)
+ assert(field.psu.compact===o.compact)
+ assert(field.psu.intake[o.compact?2:1]*(o.compact?1:-1)>0)
  const cooled=simulate(.12,false,hot)
  let gpuIdle=peak
  for(let i=0;i<180;i++)gpuIdle=heatStep(gpuIdle,heat,1,1,false,gpuLoadFor(1,false))

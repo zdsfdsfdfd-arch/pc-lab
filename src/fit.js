@@ -42,7 +42,10 @@ export function setFitProfile(c){
   c.itxOnly=true;c.mini=true
  }
  if(/(?:micro|standard|e).atx|mini.itx/i.test(spec))c.boardSpec=spec
- if(c.itxOnly&&!c.atxPower)c.sfxOnly=isA4(c)||/thermaltake.*tr100|fractal.*terra/.test(name)
+ if(isA4(c)||/thermaltake.*tr\s?100\b|fractal.*\b(terra|ridge|mood|era 2)\b|corsair.*2000d\b|jonsbo.*\bn2\b/.test(name)){
+  Object.assign(c,{itxOnly:true,mini:true,sfxOnly:true,psuLimit:/jonsbo.*\bn2\b/.test(name)?150:130})
+ }
+ if(/deepcool.*\b(ch160(?: mesh)?|ch170 digital)\b(?! plus)/.test(name))Object.assign(c,{itxOnly:true,mini:true,atxPower:true,psuLimit:140,limit:305})
 }
 const shapes=new WeakMap()
 function size(c){
