@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {vectorLayer,vectorPlot,speedRamp} from './vectors'
 import {airField} from './field'
 
 function buildLines(field){
@@ -54,7 +55,7 @@ function buildLines(field){
   for(let i=0;i<line.length;i++){
    const {q,speed,h}=line[i],a=line[i-1]?.q||q,b=line[i+1]?.q||q
    const len=Math.hypot(...q.map((v,k)=>v-a[k]))
-   time+=len/(.32+Math.min(1.8,speed)*.9)
+   time+=len/Math.max(.075,speed)
    const fade=Math.min(1,i/(local?4:6),(line.length-1-i)/(local?4:5))*opacity
    for(const side of [-1,1]){
     position.push(...q)
@@ -77,12 +78,12 @@ function buildLines(field){
    q[b]+=r*Math.cos(theta);q[c]+=r*Math.sin(theta);q[a]-=f.side*.2
    if(!inside(q)||solid(...q))continue
    const traceIn=trace(q,sign)
-   if(!traceIn.length)continue
+   if(!traceIn.length||traceIn[0].speed<.02||sample(q)[a]*f.side*sign>=0)continue
    const far=blocked&&!f.exhaust?6:16
    for(let i=1;i<=far;i++){
     const outside=q.slice();outside[a]+=i*f.side*step
     outside[b]+=Math.cos(theta)*i*.26;outside[c]+=Math.sin(theta)*i*.26
-    traceIn.unshift({q:outside,speed:.8*f.drive,h:f.exhaust?traceIn[0].h:0,g:f.exhaust?traceIn[0].g:0})
+    traceIn.unshift({q:outside,speed:traceIn[0].speed,h:f.exhaust?traceIn[0].h:0,g:f.exhaust?traceIn[0].g:0})
    }
    add(f.exhaust?traceIn.reverse():traceIn,blocked&&!f.exhaust?.42:.91)
   }
@@ -91,39 +92,22 @@ function buildLines(field){
  // streamlines along the fins. No segment traverses the solid card.
  for(const f of card.intake)for(let j=0;j<15;j++){
   const theta=j*2.399963,r=f.r*(.32+.50*Math.sqrt((j+.5)/15))
-  // The last few centimetres of flow turn into the annulus around the hub.
-  // Resolve this close to the rotor, below the spacing of the pressure grid.
-  const span=Math.min(f.r*.85,(card.face-low[card.axis])*.85)
-  const line=[]
-  for(let n=0;n<=10;n++){
-   const u=n/10,q=f.center.slice(),angle=theta+f.spin*.42*u*(1-.42*u)
-   const radius=r*(1+.29*u*u)
-   q[0]+=Math.cos(angle)*radius;q[card.edge]+=Math.sin(angle)*radius
-   q[card.axis]-=.22+(span-.22)*u
-   if(!inside(q)||solid(...q))break
-   const field=sample(q)
-   line.push({q,h:field[3],g:field[4],speed:1.25-.65*u})
-  }
-  if(!line.length)continue
-  const tail=trace(line.at(-1).q,-1).slice(1,23+Math.floor(7*Math.sin(j*17)))
-  line.push(...tail)
-  if(card.axis===2&&line.length&&line.at(-1).q[2]-low[2]<step*1.2){
-   const at=line.at(-1).q
-   for(let i=1;i<=11;i++)line.push({q:[at[0],at[1],low[2]-step*i],speed:.8,h:0})
-  }
+  const q=f.center.slice()
+  q[0]+=Math.cos(theta)*r;q[card.edge]+=Math.sin(theta)*r
+  q[card.axis]-=.55
+  const line=trace(q,-1).slice(0,48)
   add(line.reverse(),.94,true)
  }
  for(const f of card.outlets)for(let j=0;j<12;j++){
   const q=f.center.slice(),s=(j+.5)/6-1
   q[card.blower?card.edge:0]+=f.r*.88*s
   q[f.through?card.edge:card.axis]+=Math.sin(j*3.6)*f.width*.63
-  if(card.blower){
+  if(card.blower&&field.stats.gpu){
    const line=Array.from({length:18},(_,i)=>({q:[q[0]-step*i,q[1]+i*.24,q[2]],h:0,g:1,speed:.9}))
    add(line,1,true)
   }else{
    q[f.axis]+=.55
    const line=trace(q,1).slice(0,42+Math.floor(9*Math.cos(j*2.4)))
-   for(let i=0;i<line.length;i++)line[i].g=Math.max(line[i].g,.95*Math.exp(-i/30))
    add(line,card.stopped?.42:.86,true)
   }
  }
@@ -230,15 +214,16 @@ export function streams(o,m,fans){
  const root=new T.Group(),sets=new Map()
  const uniforms={phase:{value:0},gpuPhase:{value:0},heatScale:{value:1},gpuScale:{value:1},mode:{value:0},zCut:{value:0},focus:{value:0}}
  Object.assign(uniforms,{psuPhase:{value:0},psuScale:{value:0},psuStrength:{value:1}})
- const size=90,map=new Uint8Array(size*size*4)
+ const vectors=vectorLayer(uniforms)
+ const size=110,map=new Uint8Array(size*size*4)
  const texture=new T.DataTexture(map,size,size)
  texture.magFilter=texture.minFilter=T.LinearFilter
  const slice=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
   transparent:true,depthTest:false,depthWrite:false,side:T.DoubleSide,
   uniforms:{...uniforms,tex:{value:texture}},
   vertexShader:'varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:ramp+`
-   varying vec2 st;uniform sampler2D tex;uniform float heatScale,gpuScale,psuScale;
+  fragmentShader:ramp+speedRamp+`
+   varying vec2 st;uniform sampler2D tex;uniform float heatScale,gpuScale,psuScale,mode;
    void main(){
     vec4 val=texture2D(tex,st);
     float k=val.r*heatScale+val.g*gpuScale+val.b*psuScale;
@@ -246,15 +231,28 @@ export function streams(o,m,fans){
     float ring=1.-smoothstep(0.,max(.01,fwidth(k)*8.),d);
     vec2 frame=min(st,1.-st);
     float outline=1.-step(.003,min(frame.x,frame.y));
+    if(mode==3.){
+     vec3 tint=mix(vec3(.021,.051,.092),velocityColour(val.b*2.),.21);
+     gl_FragColor=vec4(mix(tint,vec3(.57,.89,1.),outline*.55),max(outline*.6,val.a*.79));
+     return;
+    }
     vec3 ink=mix(palette(k),vec3(.84,1.,1.),ring*.46+outline*.52);
     gl_FragColor=vec4(ink,max(outline*.7,val.a*(.43+.15*ring)));
    }`
  }))
  slice.renderOrder=190;slice.material.forceSinglePass=true
- root.add(slice)
- let lastField,lastZ,lastFocus
- function updateSlice(field,depth,focus){
-  const low=field.low.slice(),high=field.high.slice()
+ root.add(slice,vectors)
+ let lastField,lastZ,lastFocus,lastMode,lastAxis
+ function updateSlice(field,depth,focus,axis){
+  // Work in the plane's local coordinates. The ray probe always samples
+  // the original XYZ field. The two permutations are their own inverse.
+  const axes=axis===0?[2,1,0]:axis===1?[0,2,1]:[0,1,2]
+  const project=q=>axes.map(a=>q[a])
+  const plane=axis===2?field:{
+   solid:(x,y,z)=>field.solid(...project([x,y,z])),
+   sample:q=>{const v=field.sample(project(q));return [...project(v),v[3],v[4]]}
+  }
+  const low=project(field.low),high=project(field.high)
   if(focus===2&&field.psu){
    field.psu.center.forEach((c,i)=>{
     low[i]=c-field.psu.size[i]/2-39;high[i]=c+field.psu.size[i]/2+39
@@ -273,10 +271,20 @@ export function streams(o,m,fans){
   }
   const z=low[2]+(high[2]-low[2])*depth
   uniforms.zCut.value=z
-  if(lastField===field&&lastZ===z&&lastFocus===focus)return
+  if(lastField===field&&lastZ===z&&lastFocus===focus&&lastMode===uniforms.mode.value&&axis===lastAxis)return
+  lastAxis=axis
+  lastMode=uniforms.mode.value
+  if(vectors.visible){
+   vectors.geometry.dispose();vectors.geometry=vectorPlot(plane,low,high,z,focus)
+  }
   lastField=field;lastZ=z;lastFocus=focus
   const w=high[0]-low[0],h=high[1]-low[1]
-  slice.position.set((low[0]+high[0])/2,(low[1]+high[1])/2,z)
+  slice.position.set(...project([(low[0]+high[0])/2,(low[1]+high[1])/2,z]))
+  // A quarter-turn maps local +Z to the negative world normal. The
+  // overlay is two-sided and translation restores the selected plane.
+  slice.rotation.set(axis===1?Math.PI/2:0,axis===0?-Math.PI/2:0,0)
+  vectors.rotation.copy(slice.rotation)
+  vectors.position.set(0,0,0).setComponent(axis,axis===2?0:2*z)
   slice.scale.set(w,h,1)
   for(let i=0;i<size*size;i++){
    const x=low[0]+w*((i%size)+.5)/size,y=low[1]+h*(Math.floor(i/size)+.5)/size
@@ -289,24 +297,39 @@ export function streams(o,m,fans){
     map.set([0,0,tail?255*(1-.38*warm):0,tail||cold?255:0],i*4)
     continue
    }
-   map[i*4+2]=0
-   const v=field.sample([x,y,z])
+   const v=plane.sample([x,y,z])
+   map[i*4+2]=lastMode===3?Math.min(255,Math.round(Math.hypot(v[0],v[1],v[2])*127.5)):0
    map[i*4]=Math.round(v[3]*255)
    map[i*4+1]=Math.round(v[4]*255)
-   map[i*4+3]=field.solid(x,y,z)?0:255
+   map[i*4+3]=plane.solid(x,y,z)?0:255
   }
   texture.needsUpdate=true
  }
- return {root,update(time,load,blocked,visible,mode,depth,cpu,gpu=cpu,gpuTime=time,focus=false,idleGPU=false,psuTime=time,psuTemp=30,psuBlocked=false){
+ function resolve(blocked,idleGPU,load){
+  const duty=idleGPU&&m.gpuFans.count>0?0:load===1?2:1
+  const regime=Number(blocked)+2*duty
+  if(!sets.has(regime)){
+   const field=airField(o,m,openings,blocked,!duty,undefined,duty===1?.84:1)
+   sets.set(regime,{field,lines:[]})
+  }
+  return sets.get(regime)
+ }
+ function probe(ray){
+  if(!root.visible||!vectors.visible||!lastField)return
+  const hit=ray.intersectObject(slice,false)[0]
+  if(!hit||lastField.solid(...hit.point.toArray()))return
+  return lastField.sample(hit.point.toArray()).slice(0,3)
+ }
+ return {root,probe,stats:(blocked,idle,load)=>resolve(blocked,idle,load).field.stats,update(time,load,blocked,visible,mode,depth,cpu,gpu=cpu,gpuTime=time,focus=false,idleGPU=false,psuTime=time,psuTemp=30,psuBlocked=false,sliceAxis=2){
   root.visible=visible
   if(!visible)return
-  const regime=Number(blocked)+2*Number(idleGPU&&m.gpuFans.count>0)
-  if(!sets.has(regime)){
-   const field=airField(o,m,openings,blocked,idleGPU)
-   const geo=buildLines(field),lines=[ribbons(geo,uniforms,false),ribbons(geo,uniforms,true)]
-   root.add(...lines);sets.set(regime,{field,geo,lines})
+  const current=resolve(blocked,idleGPU,load)
+  if(mode!==3&&!current.geo){
+   current.geo=buildLines(current.field)
+   current.lines=[ribbons(current.geo,uniforms,false),ribbons(current.geo,uniforms,true)]
+   root.add(...current.lines)
   }
-  for(const [state,{lines}] of sets)for(const line of lines)line.visible=state===regime
+  for(const set of sets.values())for(const line of set.lines)line.visible=mode!==3&&set===current
   uniforms.phase.value=time*166
   uniforms.gpuPhase.value=gpuTime*143
   uniforms.focus.value=Number(focus)
@@ -316,13 +339,16 @@ export function streams(o,m,fans){
   uniforms.mode.value=mode
   uniforms.heatScale.value=Math.min(1.55,.18+.24*load+.017*Math.max(0,cpu-25))
   uniforms.gpuScale.value=Math.min(1.45,.13+.024*Math.max(0,gpu-25))
-  slice.visible=mode===2
-  if(slice.visible)updateSlice(sets.get(regime).field,depth,focus)
+  vectors.visible=mode===3
+  slice.visible=mode===2||mode===3
+  if(slice.visible)updateSlice(current.field,depth,focus,mode===3&&!focus?sliceAxis:2)
  },dispose(){
   root.removeFromParent()
   for(const {geo,lines} of sets.values()){
-   geo.dispose();for(const l of lines)l.material.dispose()
+   geo?.dispose();for(const l of lines)l.material.dispose()
   }
+  sets.clear()
+  vectors.geometry.dispose();vectors.material.dispose()
   slice.geometry.dispose();slice.material.dispose();texture.dispose()
  }}
 }

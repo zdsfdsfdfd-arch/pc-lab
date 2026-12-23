@@ -312,7 +312,12 @@ export function scene(pick){
     full=null
    }
   }
-  const simulation=partial?null:runAirflow(s,groups,o,p,draw,el,reduceMotion.matches,focusCard,rack)
+  function faceSlice(axis){
+   const a=axis===0?Math.PI/2:0,t=axis===1?Math.PI/2-.001:0
+   home={a,t,center:V(0,0,0)}
+   reset()
+  }
+  const simulation=partial?null:runAirflow(s,groups,o,p,draw,el,reduceMotion.matches,focusCard,rack,canvas,cam,faceSlice)
   let mounted
   function stopMount(){
    if(!mounted)return

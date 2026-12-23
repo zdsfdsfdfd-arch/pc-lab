@@ -134,6 +134,19 @@ const {pathToFileURL}=require('node:url')
    await page.keyboard.press('Escape')
    await click('air')
    await page.locator('#thermal').waitFor()
+   assert.equal(await page.locator('[data-flow="3"]').getAttribute('aria-pressed'),'true')
+   const flowRate=()=>page.locator('#flowRate').innerText()
+   const initialRate=parseFloat((await flowRate()).replace(',','.'))
+   assert(initialRate>0)
+   if(i===0){
+    const slider=page.locator('#sliceDepth')
+    for(const [axis,depth] of [[0,96],[1,95],[2,63]]){
+     await page.locator('[data-slice="'+axis+'"]').click()
+     assert.equal(await slider.inputValue(),String(depth))
+     assert.match(await page.locator('.speedKey').innerText(),/м\/с/)
+    }
+   }
+   assert.equal(await page.locator('#flowIn').textContent(),await page.locator('#flowOut').textContent())
    const focus=page.locator('#gpuView'),load=page.locator('#gpuLoad')
    assert.match(await page.locator('#gpuCooling').innerText(),i===1?/×3/:/×2/)
    assert.equal(await page.locator('#gpuPercent').innerText(),'90 %')
@@ -186,6 +199,7 @@ const {pathToFileURL}=require('node:url')
    }
    await page.locator('[data-load="1"]').click()
    await page.locator('#blockedAir').check()
+   await page.waitForFunction(initial=>parseFloat(document.querySelector('#flowRate').innerText.replace(',','.'))<initial,initialRate)
    await page.locator('#airArrows').uncheck()
    await page.locator('#pauseAir').click()
    await page.locator('#resetAir').click()

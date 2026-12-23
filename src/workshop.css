@@ -388,3 +388,26 @@ body.showAir:has(#fanLater:not([hidden])) #thermal:has(#fanJob:not([hidden]))>:n
 #thermal .pinBoard .rgb{background:#8cc7ff}
 #thermal .pinBoard .selected{outline:2px solid white;outline-offset:2px;z-index:1}
 .pinEditor>button{margin:3px}
+
+.flowKey.speedKey i{display:block;height:6px;background:linear-gradient(90deg,#2454fa,#0de3ff,#1ff07a,#ffeb30,#ff3d1f)}
+.flowKey.speedKey>div>div{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;font-size:10px;margin-top:4px}
+.flowKey.speedKey i{width:clamp(148px,17vw,235px)}
+#thermal .flowControls{margin-top:15px}
+#thermal .depthControl label{display:flex;justify-content:space-between;margin:12px 0 2px;font-size:12px}
+#depthValue,.flowData b{font-weight:550;color:#9bdef4;font-variant-numeric:tabular-nums}
+.flowData{margin-top:8px;font-size:12px;line-height:1.5;color:#bac6cd;border-top:1px solid #ffffff19}
+.flowData summary{cursor:pointer;padding:9px 0;color:#e5edf2}
+.flowData summary b{float:right}
+.flowData div{display:flex;justify-content:space-between;padding:2px 0}
+.flowData p{margin:8px 0}
+#thermal .flowControls button:disabled{opacity:.38;cursor:default}
+@media(max-width:800px){
+ .flowKey.speedKey{gap:8px}
+ #thermal .depthControl label{margin-top:5px}
+}
+.flowProbe{position:fixed;z-index:10;pointer-events:none;padding:9px 12px;border:1px solid #a8e3ff42;background:#0b131af5;border-radius:10px;font-size:12px;color:#b3cddb;white-space:nowrap;font-variant-numeric:tabular-nums;box-shadow:0 3px 12px #0003}
+.flowProbe b{display:block;color:#f2faff;font-size:15px;margin-bottom:2px}
+#thermal .planeChoice:not([hidden]){display:flex;gap:5px;margin:9px 0}
+#thermal .planeChoice button{flex:1;color:#c6d2df;background:transparent;height:29px;border:1px solid #ffffff24;border-radius:7px}
+#thermal .planeChoice button[aria-pressed=true]{background:#223944;color:#a1e2fa;border-color:#75cce583}
+#thermal .planeChoice button:hover{border-color:#94def3}

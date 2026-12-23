@@ -179,6 +179,7 @@ export function caseRack(groups,o,p,config={}){
     s.unit.translateZ(-7*s.unit.scale.z)
     s.unit.rotateY(Math.PI)
    }
+   s.spin=Math.sign(new T.Vector3(0,0,1).applyQuaternion(s.unit.quaternion).getComponent(s.axis))
   }
   if(!init){
    if(s===rear&&stockRear()&&!hub?.rear){

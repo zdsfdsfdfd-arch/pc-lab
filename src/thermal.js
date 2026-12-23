@@ -69,7 +69,9 @@ export function withFans(base,sites,o){
  const cooling=base.water?radFlow/Math.max(1,base.sections):0
  const cpuFactor=base.water?1/(.34+.66*Math.sqrt(cooling)):
   1+.26/(.65+Math.max(0,cpuFeed))-.12+.06*Math.max(0,-cpuFeed)
- return {...base,vents,intake,out,exchange,radFraction:radFlow?radOut/radFlow:.5,
+ const apertures=sites.map(s=>({pos:s.pos,axis:s.axis,side:s.side,r:s.size*.46,radiator:s.radiator,
+  exhaust:s.exhaust,spin:s.spin,drive:s.installed&&s.powered!==false?s.rpm/1100:0}))
+ return {...base,vents,apertures,intake,out,exchange,radFraction:radFlow?radOut/radFlow:.5,
   exhaust:vents.some(f=>f.face==='rear'&&f.exhaust&&f.rpm),
   cpuFactor:Math.max(.72,cpuFactor),
   gpuFactor:Math.max(.83,1.13-.28*Math.tanh(gpuFeed*.55))}
@@ -96,19 +98,22 @@ export function heatStep(state,m,dt,load,blocked,gpuLoad=gpuLoadFor(load),psuBlo
  const loss=u?watts*(1/(u.efficiency-.08*(Math.min(1.3,ratio)-.55)**2)-1):0
  const psuFan=u?approach(state.psuFan||0,Math.min(1,.17+.58*ratio+.013*Math.max(0,(state.psu||25)-38)),3):0
  const leak=(m.compact?.27:.06)+(psuBlocked?.25:0)
- const warm=23+(dumped+loss*leak)/(6+q*23)
+ // Sensible heat removal in W/K from the solved exchange with the room.
+ // Retain the lumped fallback for offline catalog comparisons without geometry.
+ const conductance=m.airStats?1.19*1006*m.airStats.intake/3600:q*23
+ const warm=23+(dumped+loss*leak)/(6+conductance)
  const ambient=approach(state.ambient,warm,21)
  const flow=psuFan*(u?.fan||120)/120*(psuBlocked?.13:1)
  const psu=approach(state.psu??25,23+(ambient-23)*leak+loss/(.74+flow*4.2),18)
  const coolant=ambient-(m.water?.65*(1-radOut)*(ambient-23):0)
- const cpu=approach(state.cpu,coolant+6+packageW*m.sink*(m.cpuFactor??1)*(blocked?1.62:1),12)
+ const cpu=approach(state.cpu,coolant+6+packageW*m.sink*(m.cpuFactor??1)*(blocked&&!m.airStats?1.62:1),12)
  const {count,diameter}=m.gpuFans
  const quiet=m.alternate&&gpuLoad<=.06&&state.gpu<48
  const demand=quiet?0:Math.min(1,.17+.35*gpuLoad+.011*Math.max(0,state.gpu-39))
  const fan=count?approach(state.fan||0,demand,2.5):0
  const area=count*(diameter/100)**2
  const sink=count?(.072+11/(m.gpu+55))*Math.max(.84,1.22-.105*area)/(.49+.68*fan):.95
- const gpu=approach(state.gpu,ambient+5+cardW*sink*(m.gpuFactor??1)*(blocked?1.66:1),16)
+ const gpu=approach(state.gpu,ambient+5+cardW*sink*(m.gpuFactor??1)*(blocked&&!m.airStats?1.66:1),16)
  return {ambient,cpu,gpu,fan,cpuLimit,gpuLimit,psu,psuFan,watts,loss}
 }
 export const heatStatus=({cpu,gpu})=>Math.round(Math.max(cpu,gpu))>=90?'hot':Math.round(Math.max(cpu,gpu))>=80?'warm':'normal'
@@ -116,6 +121,27 @@ export function thermalPanel(){
  return `<section id="thermal">
   <div class="loadMode" role="group" aria-label="Режим нагрузки"><button data-load="0.12">Простой</button><button data-load="0.73" aria-pressed="true">Игра</button><button data-load="1">Пик</button></div>
   <div class="readouts">${[['cpu','Процессор'],['gpu','Видеокарта'],['ambient','В корпусе']].map(([id,name])=>'<div><span>'+name+'</span><b data-temp="'+id+'">23°</b></div>').join('')}</div>
+  <div class="flowControls">
+   <div class="loadMode" role="group" aria-label="Визуализация потока">
+    <button data-flow="3" aria-pressed="true">Векторы</button><button data-flow="0" aria-pressed="false">Линии</button><button data-flow="1" aria-pressed="false">Частицы</button><button data-flow="2" aria-pressed="false">Нагрев</button>
+   </div>
+   <div class="planeChoice" role="group" aria-label="Направление среза">
+    <button data-slice="2" aria-pressed="true">Сбоку</button><button data-slice="0" aria-pressed="false">Спереди</button><button data-slice="1" aria-pressed="false">Сверху</button>
+   </div>
+   <div class="depthControl"><label for="sliceDepth">Глубина среза <output id="depthValue" for="sliceDepth"></output></label><input id="sliceDepth" type="range" min="0" max="100" value="63"><div><span>У платы</span><span>У боковины</span></div></div>
+   <details class="flowData">
+    <summary>Воздухообмен <b id="flowRate"></b></summary>
+    <div><span>Приток</span><b id="flowIn"></b></div>
+    <div><span>Вытяжка</span><b id="flowOut"></b></div>
+    <div><span>Через кулер GPU</span><b id="flowCard"></b></div>
+    <div><span>Расчётная сетка</span><b id="flowMesh"></b></div>
+    <div><span>Невязка баланса</span><b id="flowError"></b></div>
+    <p>Стрелки показывают проекцию потока на срез. Цвет в режиме «Векторы» показывает скорость в трёх измерениях. Наведи курсор на срез, чтобы увидеть скорость в точке. Положительные оси X, Y и Z направлены к передней стенке, крышке и боковине со стороны процессора. В остальных режимах цвет показывает относительный нагрев.</p>
+    <p>Расход через кулер GPU может включать повторно нагретый воздух. Канал БП рассматривается отдельно. Невязка показывает разницу притока и вытяжки, по ней нельзя судить о точности прогноза.</p>
+    <p>Чтобы увидеть закрутку за передними вентиляторами, выбери «Спереди» и двигай срез от передней стенки вглубь. Доля вращения, переданная воздуху, задана приближённо.</p>
+    <p>Учебная модель с приближёнными характеристиками вентиляторов и решёток. Не учитывает естественную конвекцию и мелкие вихри. Анимация замедлена.</p>
+   </details>
+  </div>
   <section id="fanControls"></section>
   <div class="gpuAir">
    <div class="gpuSummary"><span id="cardName"></span><button type="button" id="gpuView" aria-pressed="false">Крупный план</button></div>
@@ -139,12 +165,6 @@ export function thermalPanel(){
   <div class="airResult" data-level="normal"><strong>Вентиляторы набирают обороты</strong><p></p></div>
   <label><input type="checkbox" id="blockedAir"> Перекрыть приток воздуха в модели</label>
   <label><input type="checkbox" id="airArrows" checked> Показать воздушные потоки</label>
-  <div class="flowControls">
-   <div class="loadMode" role="group" aria-label="Визуализация потока">
-    <button data-flow="0" aria-pressed="true">Линии тока</button><button data-flow="1" aria-pressed="false">Частицы</button><button data-flow="2" aria-pressed="false">Тепловой срез</button>
-   </div>
-   <div class="depthControl" hidden><label for="sliceDepth">Глубина среза</label><input id="sliceDepth" type="range" min="0" max="100" value="63"><div><span>У платы</span><span>У боковины</span></div></div>
-  </div>
-  <p class="small">Сними галочку GPU, чтобы оставить видеокарту в простое при той же нагрузке на процессор. Цвет показывает нагрев потока. В комнате 23 °C, время ×6. Нагрузка, скорость вентиляторов, температуры и порог 90 °C — учебные оценки.</p>
+  <p class="small">Сними галочку GPU, чтобы оставить видеокарту в простое при той же нагрузке на процессор. В комнате 23 °C, время ×6. Нагрузка, скорость вентиляторов, температуры и порог 90 °C — учебные оценки.</p>
  </section>`
 }
