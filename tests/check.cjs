@@ -3,7 +3,7 @@ const root=path.resolve(__dirname,'..'),file=path.join(root,'dist','check.cjs')
 fs.mkdirSync(path.dirname(file),{recursive:true})
 require('esbuild').buildSync({
  stdin:{resolveDir:path.join(root,'src'),contents:[
- "export * from './games.js'", "export {viaHub} from './headers.js'", "export * from './fanParts.js'",
+ "export * from './performance.js'", "export * from './games.js'", "export {viaHub} from './headers.js'", "export * from './fanParts.js'",
  "export {transportDyes} from './airDyes.js'", "export * from './pressure.js'","export * from './field.js'", "export * from './streams.js'", "export * from './boardio.js'", "export * from './fanRack.js'",
  "export * from './parts.js'", "export * from './grouping.js'", "export * from './hardware.js'", "export * from './fit.js'", "export * from './casekit.js'",
  "export * from './practice.js'", "export * from './liquid.js'", "export * from './catalogGeometry.js'", "export * from './model.js'", "export * from './thermal.js'", "export * from './mounts.js'", "export * from './money.js'", "export * as T from 'three'"
@@ -210,7 +210,7 @@ for(const [socket,pitch] of Object.entries({AM4:[54,90],AM5:[54,90],LGA1200:[75,
 }
 const rigs=require('../src/rigs.json')
 {
- const {games,gameHardware,gameResults,formatTime}=require(file)
+ const {games,gameHardware,gameResults,formatTime,predict}=require(file)
  const videos=require('../src/game-videos.json'),runs=require('../src/game-runs.json')
  for(const row of videos){
   assert.match(row.id,/^[a-zA-Z0-9_-]{11}$/)
@@ -226,6 +226,11 @@ const rigs=require('../src/rigs.json')
  for(const {ids} of rigs){
   const hw=gameHardware(byKey(ids))
   assert(gameResults('cs',hw).list[0].same)
+  for(const k of Object.keys(games)){
+   const values=[1080,1440,2160].map(res=>predict(k,hw,res))
+   assert(values.every(m=>m.avg>=m.low&&m.low>0&&m.ref.game===k))
+   assert(values[0].avg>values[1].avg&&values[1].avg>values[2].avg)
+  }
   for(const game in games)for(const res of [0,1080,1440,2160]){
    const {list,records,search}=gameResults(game,hw,res)
    if(!res)assert(list[0]?.same&&records.length,game+' · '+hw.gpu)
@@ -235,7 +240,12 @@ const rigs=require('../src/rigs.json')
    assert(new URL(search).searchParams.get('search_query').includes(hw.gpu))
   }
  }
+ for(const {a} of rtxRows)assert(predict('cs',gameHardware({...byKey(rigs[2].ids),gpu:a})),a.name)
  const pc=gameHardware(byKey(rigs[2].ids))
+ assert.equal(predict('cs',{...pc,gpu:'Unknown'}),null)
+ assert.equal(predict('cs',{...pc,ram:null}),null)
+ assert(predict('cs',{...pc,gpu:'RTX 4070'}).avg>predict('cs',pc).avg)
+ assert(predict('rust',{...pc,ram:8}).low<predict('rust',pc).low)
  const clip=gameResults('cs',pc,1080).list[0]
  assert.equal(clip.id,'d-ig6o6AiXk');assert.equal(formatTime(clip.chapters.cs[0][0]),'08:27')
  assert.equal(gameResults('rust',pc).list[0].chapters.rust[0][0],1174)

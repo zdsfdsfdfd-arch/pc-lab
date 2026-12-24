@@ -20,8 +20,10 @@ export function gameHardware(p){
  const raw=p.gpu?.name||''
  const chip=raw.match(/\b(?:RTX|GTX|RX)\s*[\d]{3,4}\s*(?:Ti\s*SUPER|SUPER|Ti|XTX|XT|GRE)?\b/i)
  // Accept explicit RTX series from the catalog even for vendor SKU names.
- const gpu=p.gpu?.rtx?'RTX '+p.gpu.rtx:chip?.[0].trim()||raw
- return {cpu,gpu,ram:Number(p.ram?.gb)||null}
+ const alt=raw.match(/\bARC\s*[AB]\d{3}\b/i)?.[0]||raw.replace(/.*Radeon (90[67]0)\s*(XT|GRE)?.*/i,'RX $1 $2').trim()
+ const gpu=p.gpu?.rtx?'RTX '+p.gpu.rtx:chip?.[0].trim()||alt
+ const vram=Number((p.gpu?.spec||'').match(/\b(\d+)\s*(?:ГБ|GB)/i)?.[1])||null
+ return {cpu,gpu,ram:Number(p.ram?.gb)||null,vram}
 }
 const resolution=n=>n===2160?'4K':n+'p'
 export function gameResults(game,pc,screen=0){
@@ -61,33 +63,34 @@ function picker(items,label){
  }).join('')
  return '<label class="gameMore"><span>'+label+' · '+items.length+'</span><select aria-label="'+label+'">'+opts+'</select></label>'
 }
-export function gamePanel(p,el,icon,start){
- const pc=gameHardware(p)
- let game='cs',screen=0,active=false,shown=-1
- el.innerHTML='<summary>'+icon('Gamepad2')+'Тесты в играх<span class="gameTag">8 игр</span>'+icon('ChevronDown')+'</summary>'+
-  '<div class="gamesBody"><div class="gameGrid" role="group" aria-label="Игра">'+Object.entries(games).map(([k,a])=>'<button data-game="'+k+'" title="'+a[0]+'">'+a[1]+'</button>').join('')+'</div>'+
-  '<div class="gameTest"><div class="benchLine"><strong class="gameTitle"></strong><span>Твоя сборка</span></div><div class="ownRig">'+chipLine(pc)+'</div>'+
-  '<button class="runGame"></button><div class="gameTrack" hidden><i></i></div><div class="runResult" role="status"></div><small class="gameHint"></small></div>'+
-  '<div class="benchLine benchFilter">Разрешение в обзоре<select aria-label="Разрешение в обзоре"><option value="0">Все</option><option value="1080">1080p</option><option value="1440">1440p</option><option value="2160">4K</option></select></div>'+
-  '<div class="reviewList"></div></div>'
- const get=q=>el.querySelector(q),btn=get('.runGame'),result=get('.runResult'),track=get('.gameTrack'),tag=get('.gameTag')
- function clear(){
-  active=false;shown=-1
-  tag.textContent='8 игр';btn.innerHTML=icon('Play')+'Проверить нагрев · 60 с'
-  track.hidden=true;result.textContent=''
- }
- function reviews(){
+export function renderReviews(el,game,pc,screen,icon){
+  const get=q=>el.querySelector(q)
   const {list,records,search}=gameResults(game,pc,screen)
   const clip=v=>video(v,game,icon),record=v=>measurement(v,icon)
-  get('.reviewList').innerHTML='<div class="benchLine benchTitle">Видео на YouTube<span>По главам</span></div>'+
+  el.innerHTML='<div class="benchLine benchTitle">Видео на YouTube<span>Таймкоды</span></div>'+
    (list.length?clip(list[0])+picker(list,'Выбрать видео'):'<small>Для этого разрешения пока нет видео. Попробуй «Все».</small>')+
    '<a '+outside+' href="'+search+'" class="searchClips">'+icon('Search')+'Найти видео с моими CPU и GPU'+icon('ArrowUpRight')+'</a>'+
-   '<div class="benchLine benchTitle">Замеры FPS<span>Отдельные записи</span></div>'+
+   '<div class="benchLine benchTitle">Замеры FPS<span>Из игровых сессий</span></div>'+
    (records.length?record(records[0])+picker(records,'Выбрать замер')+'<small>1% low показывает редкие просадки. Карта, сцена и настройки игры могут отличаться от видео.</small>':'<small>Для этого разрешения нет записей FPS. Выбери «Все» или посмотри видео.</small>')
   for(const [key,items,render] of [['gameClip',list,clip],['gameRun',records,record]]){
    const select=get('.'+key+'+.gameMore select')
    if(select)select.onchange=()=>{get('.'+key).outerHTML=render(items[Number(select.value)])}
   }
+ }
+
+export function gamePanel(p,el,icon,start){
+ const pc=gameHardware(p)
+ let game='cs',active=false,shown=-1
+ el.innerHTML='<summary>'+icon('Gamepad2')+'Нагрев в играх<span class="gameTag">8 игр</span>'+icon('ChevronDown')+'</summary>'+
+  '<div class="gamesBody"><div class="gameGrid" role="group" aria-label="Игра">'+Object.entries(games).map(([k,a])=>'<button data-game="'+k+'" title="'+a[0]+'">'+a[1]+'</button>').join('')+'</div>'+
+  '<div class="gameTest"><div class="benchLine"><strong class="gameTitle"></strong><span>Твоя сборка</span></div><div class="ownRig">'+chipLine(pc)+'</div>'+
+  '<button class="runGame"></button><div class="gameTrack" hidden><i></i></div><div class="runResult" role="status"></div><small class="gameHint"></small></div>'+
+  '<button class="goToFps" data-act="fps">'+icon('ChartNoAxesColumn')+'Открыть тесты FPS'+icon('ArrowRight')+'</button></div>'
+ const get=q=>el.querySelector(q),btn=get('.runGame'),result=get('.runResult'),track=get('.gameTrack'),tag=get('.gameTag')
+ function clear(){
+  active=false;shown=-1
+  tag.textContent='8 игр';btn.innerHTML=icon('Play')+'Проверить нагрев · 60 с'
+  track.hidden=true;result.textContent=''
  }
  function choose(k){
   if(active)start(null)
@@ -96,10 +99,9 @@ export function gamePanel(p,el,icon,start){
   get('.gameTitle').textContent=name
   get('.gameHint').textContent='Симуляция нагрузки · CPU '+Math.round(cpu*100)+' % · GPU '+Math.round(gpu*100)+' %. Игра на устройстве не запускается.'
   for(const b of el.querySelectorAll('[data-game]'))b.setAttribute('aria-pressed',String(b.dataset.game===game))
-  reviews()
+  get('.goToFps').dataset.act='fps:'+game
  }
  for(const b of el.querySelectorAll('[data-game]'))b.onclick=()=>{if(game!==b.dataset.game)choose(b.dataset.game)}
- get('select').onchange=e=>{screen=Number(e.target.value);reviews()}
  btn.onclick=()=>{
   if(active){start(null);clear();return}
   const [,label,cpu,gpu]=games[game]

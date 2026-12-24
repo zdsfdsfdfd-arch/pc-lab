@@ -26,6 +26,25 @@ const {pathToFileURL}=require('node:url')
   const example=(await readSave()).current
   const fanPrice=async selector=>Number((await page.locator(selector).first().innerText()).replace(/\D/g,''))
   const beforeFans=await fanPrice('.total')
+  await click('fps')
+  assert.equal(await page.locator('.fpsRows button').count(),8)
+  const fps=()=>page.locator('.fpsRows [data-game="cs"] .fpsAverage').innerText().then(Number)
+  const first=await fps()
+  await page.locator('.fpsModes [data-res="2160"]').click()
+  assert(first>await fps())
+  await page.locator('.rigSelect select').selectOption('3')
+  for(const [game,url] of [['cs','d-ig6o6AiXk&t=507s'],['dota','D-C7fnGA2AY&t=530s'],['rust','d-ig6o6AiXk&t=1174s'],['eft','H-lQbVoWXr8&t=0s']]){
+   await page.locator('#fpsPage [data-game="'+game+'"]').click()
+   assert((await page.locator('#fpsPage .chapter').first().getAttribute('href')).endsWith(url))
+  }
+  await page.locator('.gameClip+.gameMore select').selectOption('1')
+  assert((await page.locator('.chapter').first().getAttribute('href')).includes('mZxaQ7Mn41o'))
+  await page.locator('.benchFilter select').selectOption('2160')
+  assert.equal(await page.locator('.chapter').count(),0)
+  await page.keyboard.press('Escape')
+  assert(await page.locator('#fpsPage').isHidden())
+  assert.deepEqual((await readSave()).current,example)
+  await locked()
   // Install an independent roof unit with the mouse, tune it under load,
   // then verify the case layout survives a reload without unlocking POST.
   await click('fanLab')
@@ -152,14 +171,7 @@ const {pathToFileURL}=require('node:url')
    assert.equal(await page.locator('.gauge .trend polyline[points]').count(),3)
    if(i===2){
     await page.locator('#gameBench>summary').click()
-    for(const [game,url] of [['cs','d-ig6o6AiXk&t=507s'],['dota','D-C7fnGA2AY&t=530s'],['rust','d-ig6o6AiXk&t=1174s'],['eft','H-lQbVoWXr8&t=0s']]){
-     await page.locator('[data-game="'+game+'"]').click()
-     assert((await page.locator('.chapter').first().getAttribute('href')).endsWith(url))
-    }
-    await page.locator('.gameClip+.gameMore select').selectOption('1')
-    assert((await page.locator('.chapter').first().getAttribute('href')).includes('mZxaQ7Mn41o'))
-    await page.locator('.benchFilter select').selectOption('2160')
-    assert.equal(await page.locator('.chapter').count(),0)
+    await page.locator('#gameBench [data-game="eft"]').click()
     await page.locator('.runGame').click()
     assert(await page.locator('#gpuLoad').isDisabled())
     await page.locator('#resetAir').click()

@@ -2,6 +2,7 @@ import {boardHeaders,headerSummary} from './headers'
 import {socketMount} from './mounts'
 import {diagnostic} from './inspection'
 import {thermalPanel} from './thermal'
+import {fpsPage} from './fps'
 import {billIds,fanBill,fanSpec,pendingFans} from './fanParts'
 import rigs from './rigs.json'
 import rigPhotos from './rigthumbs.json'
@@ -1013,12 +1014,38 @@ function jump(n){
  }
  session.skipped=session.skipped.filter(k=>session.list.slice(0,n).some(s=>s.part===k));Object.assign(session,{n,order:[],ok:false,hint:false,err:''});manualView()
 }
+const fpsRoot=$('#fpsPage')
+function toggleFPS(on,game){
+ if(on===!fpsRoot.hidden)return
+ if(on){
+  exitExpanded();endAir()
+  const sets=[{name:build.name,group:'Сейчас',p:data()},
+   ...rigs.map(x=>({name:x.title,group:'Готовая',p:byKey(x.ids)})),
+   ...saved.map(x=>({name:x.name,group:'Мои ПК',p:byKey(x.ids)}))]
+  fpsPage(fpsRoot,sets,game,icon,esc)
+ }else fpsRoot.replaceChildren()
+ fpsRoot.hidden=!on
+ $('main').inert=on
+ document.body.classList.toggle('showFPS',on)
+ $('#fps').classList.toggle('active',on)
+ if(on)$('#fps').setAttribute('aria-current','page')
+ else $('#fps').removeAttribute('aria-current')
+ if(on!== (location.hash==='#fps')){
+  try{history.replaceState(history.state,'',on?'#fps':location.href.split('#')[0])}catch{}
+ }
+}
+window.addEventListener('hashchange',()=>toggleFPS(location.hash==='#fps'))
 document.addEventListener('click',e=>{
  let button=e.target.closest('button[data-act]')
  if(!button){if(e.target===modal){let r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}return}
  let [a,v]=button.dataset.act.split(':')
  if(modal.classList.contains('airReport')&&!['plus','minus','resetView'].includes(a))endAir()
  if(modal.open&&button.closest('dialog'))modal.close()
+ if(a==='fps'){toggleFPS(true,v);return}
+ if(!fpsRoot.hidden){
+  toggleFPS(false)
+  if((a==='manual'&&session)||(a==='design'&&!session&&!sandboxMode&&!lesson))return
+ }
  switch(a){
  case 'dismiss':break
  case 'design':returnStep=null;exitExpanded();show();break
@@ -1130,7 +1157,11 @@ document.addEventListener('click',e=>{
  case 'palette':palette=!palette;controls();break
  }
 })
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#guideClose')&&!modal.open){$('#guideClose').click();return}if(e.key==='Escape'&&modal.classList.contains('airReport')){endAir();return}if(e.key==='Escape'&&!modal.open){if($('#stage').classList.contains('expanded'))expand();else if(palette){palette=false;controls()}else if(chosen){cancelChoose()}else if(lesson||session||sandboxMode||$('#mountView'))show()}})
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!fpsRoot.hidden&&!modal.open){
+  toggleFPS(false);$('#fps').focus();return
+ }
+ if(e.key==='Escape'&&$('#guideClose')&&!modal.open){$('#guideClose').click();return}if(e.key==='Escape'&&modal.classList.contains('airReport')){endAir();return}if(e.key==='Escape'&&!modal.open){if($('#stage').classList.contains('expanded'))expand();else if(palette){palette=false;controls()}else if(chosen){cancelChoose()}else if(lesson||session||sandboxMode||$('#mountView'))show()}})
 initCurrency(oldRate=>{
  if(searchState.max)searchState.max=String(fromRub(+searchState.max/oldRate))
  if(chosen&&browserList)browserList.refresh()
@@ -1138,4 +1169,5 @@ initCurrency(oldRate=>{
  if(modal.open&&$('#feedtext'))sources()
 })
 show();persist()
+if(location.hash==='#fps')toggleFPS(true)
 startSync(()=>billIds(build).map(id=>parts[id]).filter(Boolean),refreshPrices)
