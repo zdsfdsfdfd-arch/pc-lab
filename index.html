@@ -1007,30 +1007,30 @@ body[data-money=UZS] .rigBottom{flex-wrap:wrap}
 .gameTrack i{display:block;height:100%;background:#ffb577;border-radius:5px}
 .runResult{color:#ffcca1;font:530 12px/1.5 Onest,sans-serif}
 .benchFilter{margin:11px 0 0;color:#c1cbd7}
-#thermal .benchFilter select{width:110px;font:510 12px Onest,sans-serif;border:1px solid #ffffff1f;background:#191e24;color:#e7f3ff;padding:5px 8px;border-radius:7px;cursor:pointer}
+#fpsPage .benchFilter select{width:110px;font:510 12px Onest,sans-serif;border:1px solid #ffffff1f;background:#191e24;color:#e7f3ff;padding:5px 8px;border-radius:7px;cursor:pointer}
 .benchTitle{font-size:14px;margin:15px 0 8px}
 .gameClip,.gameRun{padding:11px;background:#191e24;border-radius:11px;margin-top:7px}
 .gameClip>b,.gameRun>b{display:block;color:#edf3f8;font-size:12px;font-weight:550;margin:8px 0 0;line-height:1.45}
-#thermal .gameClip>small{margin:2px 0 0}
+#fpsPage .gameClip>small{margin:2px 0 0}
 .benchLine .matchGrade{font-size:11px;padding:3px 7px;border-radius:6px;color:#ced4da;background:#363c43;font-weight:530}
 .benchLine .same{background:#65d3a91a;color:#8ce5b6}
 .benchLine .one{background:#f0c36b17;color:#f4cb82}
 .chapters{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
-#gameBench a{display:inline-flex;align-items:center;gap:5px;font:500 12px Onest,sans-serif;text-decoration:none;line-height:1.35;color:#a6dbf8}
-#gameBench .chapter{color:#e9edf3;background:#2b323a;border-radius:7px;padding:8px;gap:6px;font-size:11px;min-height:30px}
-#gameBench .chapter:hover{background:#3f4854}
-#gameBench .chapter b{font-weight:570;font-variant-numeric:tabular-nums}
+#fpsPage a{display:inline-flex;align-items:center;gap:5px;font:500 12px Onest,sans-serif;text-decoration:none;line-height:1.35;color:#a6dbf8}
+#fpsPage .chapter{color:#e9edf3;background:#2b323a;border-radius:7px;padding:8px;gap:6px;font-size:11px;min-height:30px}
+#fpsPage .chapter:hover{background:#3f4854}
+#fpsPage .chapter b{font-weight:570;font-variant-numeric:tabular-nums}
 .chapter .airGlyph{color:#ff827d;fill:currentColor;width:11px;height:11px}
-#gameBench a:hover{color:white}
-#gameBench .searchClips{margin-top:10px}
-#gameBench .searchClips svg,#gameBench .runSource svg{width:14px;height:14px}
-#gameBench .gameMore{display:flex;align-items:center;gap:8px;margin:8px 0;font:500 11px Onest,sans-serif;color:#b5c2cf}
+#fpsPage a:hover{color:white}
+#fpsPage .searchClips{margin-top:10px}
+#fpsPage .searchClips svg,#fpsPage .runSource svg{width:14px;height:14px}
+#fpsPage .gameMore{display:flex;align-items:center;gap:8px;margin:8px 0;font:500 11px Onest,sans-serif;color:#b5c2cf}
 .gameMore span{flex-shrink:0}
-#gameBench .gameMore select{min-width:0;width:100%;height:30px;color:#c2e6fc;background:#1b2026;border:1px solid var(--line);border-radius:7px;font:500 11px Onest,sans-serif;padding:0 5px;text-overflow:ellipsis;cursor:pointer}
+#fpsPage .gameMore select{min-width:0;width:100%;height:30px;color:#c2e6fc;background:#1b2026;border:1px solid var(--line);border-radius:7px;font:500 11px Onest,sans-serif;padding:0 5px;text-overflow:ellipsis;cursor:pointer}
 .fpsReadout{display:grid;grid-template-columns:1fr 1fr;margin:10px 0 8px;gap:10px;border-block:1px solid var(--line);padding:9px 0;color:#b6c3d0;font-size:11px}
 .fpsReadout strong{font-size:21px;line-height:1.15;color:#95e2ff;margin-right:3px;font-weight:610}
 .fpsReadout>div+div strong{color:#c2b2ff}
-#gameBench a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#fpsPage a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:800px){
  #thermal .gameBench{margin-top:9px}
  .gamesBody{padding:0 10px 10px}
@@ -1038,11 +1038,152 @@ body[data-money=UZS] .rigBottom{flex-wrap:wrap}
  #thermal .gameBench>summary{min-height:39px;font-size:13px;padding:0 10px}
 }
 @media(max-width:370px){#thermal .gameGrid button{font-size:10px}.fpsReadout strong{display:block}}
+/* Full-width benchmark tab. The workshop stays mounted behind it. */
+.goToFps{width:100%;justify-content:flex-start;color:#a4dff9;font-size:13px;padding:12px 2px 0}
+.goToFps svg:last-child{margin-left:auto}
+body.showFPS{overflow:hidden}
+.showFPS main{visibility:hidden}
+.showFPS nav :is(#design,#manual).active{color:var(--muted)}
+.showFPS nav :is(#design,#manual).active:after{display:none}
+nav #fps.active:after{box-shadow:none}
+nav #fps{white-space:nowrap}
+#fpsPage{position:fixed;z-index:2;inset:var(--bar) 0 0;overflow:auto;overscroll-behavior:contain;background:#15171a;color:#f3f4f5;--accent:#ffb576;--rim:#343940;scrollbar-color:#424851 transparent}
+#fpsPage button,#fpsPage select{font-family:inherit}
+#fpsPage select{cursor:pointer}
+.fpsWrap{max-width:1320px;margin:0 auto;padding:clamp(20px,3.6vh,39px) clamp(22px,4vw,62px) 60px}
+.fpsTop,.fpsParts,.fpsControls,.fpsFoot,.fpsMethod summary,.fpsParts span,.fpsTitle,.rigSelect,.fpsTarget,.fpsMetrics,.fpsModes{display:flex;align-items:center}
+.fpsTop,.fpsFoot,.fpsControls{justify-content:space-between;gap:16px}
+.fpsTop h1{font-size:clamp(26px,2.7vw,36px);font-weight:635;letter-spacing:-1.12px}
+.rigSelect,.fpsTarget{border:1px solid #41454a;border-radius:10px;background:#23272b;position:relative;display:flex;overflow:hidden}
+.rigSelect{width:clamp(260px,28vw,370px)}
+.rigSelect .ico,.fpsTarget .ico{position:absolute;pointer-events:none;width:17px;color:#ffb576;left:13px}
+.rigSelect .ico:last-child,.fpsTarget .ico:last-child{left:auto;right:12px;width:15px;color:#bac3cf}
+.rigSelect select,.fpsTarget select{color:#f0f1f2;font-size:14px;appearance:none;border:0;outline-offset:-2px;background:transparent;width:100%;min-width:0;text-overflow:ellipsis;padding:10px 33px 10px 39px;font-weight:520;line-height:1.4}
+.rigSelect option,.fpsTarget option{background:#25282e}
+.fpsParts{flex-wrap:wrap;gap:9px 22px;color:#b4bcc5;margin:13px 0 24px;font-size:14px}
+.fpsParts span{gap:7px;overflow-wrap:anywhere}
+.fpsParts svg{width:17px;color:#888f99}
+.fpsLayout{display:grid;grid-template-columns:minmax(0,1.68fr) minmax(366px,1fr);gap:22px;align-items:start}
+.fpsBox,.fpsDetails{background:#202328;border:1px solid var(--rim);border-radius:18px;overflow:hidden}
+.fpsControls{padding:18px 21px}
+.fpsModes{border-radius:10px;gap:3px;padding:4px;background:#15181c;border:1px solid #31363c}
+.fpsModes button{font-size:13px;padding:7px 19px;color:#b9c0ca;border-radius:7px}
+.fpsModes button[aria-pressed=true]{color:#24170d;background:var(--accent);font-weight:650}
+.fpsTarget{background:#282d33}
+.fpsTarget select{font-size:13px;padding:8px 31px 8px 38px}
+.fpsTarget .ico{color:#b4c0cc}
+.fpsHead,.fpsRows button{display:grid;align-items:center;text-align:left;width:100%;grid-template-columns: minmax(190px,1fr) minmax(72px,1.15fr) 67px 58px 15px;column-gap:12px;padding:0 21px}
+.fpsHead{height:40px;background:#1a1d21;border-block:1px solid var(--rim);font-size:12px;color:#a6afb9;font-weight:510}
+.fpsHead :is(span:nth-child(3),span:nth-child(4)),.fpsAverage,.fpsLow{text-align:right}
+.scaleHint{color:#9da6b1;white-space:nowrap}
+.fpsRows button{height:clamp(57px,6.9vh,74px);border-radius:0;border-bottom:1px solid #ffffff0c;outline-offset:-2px;transition:background .14s;font-size:14px;font-weight:510;color:#e6e9ee;font-variant-numeric:tabular-nums}
+.fpsRows button:hover{background:#2a2e34}
+.fpsRows button[aria-pressed=true]{background:linear-gradient(90deg,color-mix(in srgb,var(--hue) 10%,#202328),color-mix(in srgb,var(--hue) 4%,#202328));box-shadow:inset 3px 0 var(--hue);color:white}
+.fpsRows button>.ico{color:#727b86;width:15px}
+.fpsRows button[aria-pressed=true]>.ico{color:var(--hue)}
+.fpsTitle{gap:11px;min-width:0}
+.fpsTitle i{width:33px;height:33px;flex:none;display:grid;place-items:center;color:var(--hue);background:color-mix(in srgb,var(--hue) 11%,#1c1f23);border-radius:9px}
+.fpsTitle i .ico{width:18px;height:18px}
+.fpsScale{height:8px;position:relative;border-radius:4px;background:#343942}
+.fpsScale i,.fpsScale em{position:absolute;inset:0 auto 0 0;border-radius:4px;background:color-mix(in srgb,var(--hue) 45%,#343942)}
+.fpsScale em{background:var(--hue)}
+.fpsScale:after{content:"";position:absolute;left:var(--hz);top:-5px;bottom:-5px;border-right:1px dashed #c7cad6aa}
+.fpsAverage{color:#f7f7fa;font-size:18px;font-weight:625}
+.fpsLow{font-size:15px;color:#c1cad5}
+.fpsFoot{padding:15px 21px;color:#aab5bf;font-size:12px}
+.fpsFoot span:last-child{color:#f2c69d}
+.fpsMethod{color:#aeb7c1;margin:16px 5px;font-size:13px;line-height:1.55}
+.fpsMethod summary{list-style:none;gap:7px;cursor:pointer;font-weight:520}
+.fpsMethod summary::-webkit-details-marker{display:none}
+.fpsMethod summary svg{width:16px}
+.fpsMethod[open] summary svg:last-child{transform:rotate(180deg)}
+.fpsMethod p{margin-top:9px}
+.fpsHero{padding:23px 23px 19px;position:relative;isolation:isolate;overflow:hidden;border-bottom:1px solid #ffffff14;background:linear-gradient(114deg,#22262c 18%,color-mix(in srgb,var(--hue) 13%,#212529))}
+.fpsScene{position:absolute;inset:0;pointer-events:none;z-index:-1;overflow:hidden;background:repeating-linear-gradient(130deg,transparent 0 24px,#ffffff07 24px 25px);mask-image:linear-gradient(75deg,transparent 26%,black)}
+.fpsScene .ico{position:absolute;right:-23px;top:-24px;width:170px;height:170px;stroke-width:.8;color:var(--hue);opacity:.15;transform:rotate(-12deg)}
+.fpsKicker{color:var(--hue);font-size:12px;font-weight:580}
+.fpsHero h2{font-size:clamp(22px,1.95vw,28px);letter-spacing:-.65px;margin-top:5px}
+.fpsMetrics{margin:19px 0 12px;gap:10px;align-items:baseline;justify-content:space-between;max-width:375px}
+.fpsMetrics strong{font-size:clamp(32px,2.75vw,41px);font-weight:655;color:var(--hue);letter-spacing:-1px}
+.fpsMetrics b{font-size:21px;font-weight:560;letter-spacing:-.3px}
+.fpsMetrics span{font-size:12px;color:#c2c9d2;display:block;margin-top:1px}
+#fpsPage .fpsOrigin{color:#c9d0d9;font-size:11px;opacity:.91}
+.fpsOrigin .ico,.runSource .ico,.searchClips .ico{width:14px;height:14px}
+.fpsBackList{display:none}
+.fpsMissing{margin:16px 0;color:#c7cdd4;font-size:13px;line-height:1.55}
+.fpsSources{padding:16px 21px 20px}
+.fpsSources small{display:block;color:#aeb8c5;font-size:12px;line-height:1.46;margin-top:7px}
+#fpsPage .benchFilter{margin:0;font-size:12px;color:#bbc3cd}
+#fpsPage .benchTitle{font-size:15px;margin-top:18px}
+#fpsPage .gameClip,#fpsPage .gameRun{border:1px solid #ffffff08;padding:13px}
+#fpsPage .gameClip>b,#fpsPage .gameRun>b{font-size:13px}
+#fpsPage .chapter{font-size:12px}
+#fpsPage .chapter .ico{width:12px;height:12px;fill:#ff8c80;color:#ff8c80}
+#fpsPage .gameMore select{font-size:12px}
+@media(max-width:1300px){header nav{gap:18px}header .actions .outline span{display:none}}
+@media(max-width:1120px){
+ .fpsHead,.fpsRows button{grid-template-columns:minmax(173px,1.4fr) minmax(66px,1fr) 54px 47px 12px;gap:7px;padding:0 13px}
+ .fpsLayout{grid-template-columns:minmax(0,1.5fr) minmax(336px,1fr);gap:14px}
+ .fpsWrap{padding-inline:20px}
+ .fpsTitle{gap:8px;font-size:13px}
+ .fpsControls{padding:14px}
+ .fpsSources,.fpsHero{padding:16px}
+ .fpsModes button{padding-inline:13px}
+}
+@media(max-width:880px){
+ .fpsLayout{display:block}
+ .fpsDetails,.fpsMain{scroll-margin:12px}
+ .fpsBackList{display:inline-flex;margin-top:12px;font-size:13px;color:var(--hue);padding:4px}
+ .fpsBackList .ico{width:15px}
+ .fpsRows button{height:54px}
+ .fpsParts{margin-bottom:15px}
+}
+@media(max-width:600px){
+ header nav #fps .ico,header nav #fps span span{display:none}
+ .fpsWrap{padding:17px 11px 44px}
+ .fpsTop{display:block}
+ .fpsTop h1{font-size:23px;letter-spacing:-.5px;margin-bottom:10px}
+ .rigSelect{width:100%}
+ .rigSelect select{font-size:13px;padding-block:8px}
+ .fpsParts{font-size:11px;gap:4px 11px;margin:8px 0 13px}
+ .fpsParts span{gap:4px}
+ .fpsParts svg{width:14px;height:14px}
+ .fpsBox,.fpsDetails{border-radius:13px}
+ .fpsFoot{padding:12px;font-size:11px}
+ .fpsTitle{font-size:12px;gap:7px}
+ .fpsTitle i{width:25px;height:25px;border-radius:7px}
+ .fpsTitle i .ico{width:15px;height:15px}
+ .fpsRows button,.fpsHead{grid-template-columns:1fr 51px 44px 12px;gap:6px;padding:0 10px}
+ .fpsRows button{position:relative;height:50px}
+ .fpsAverage{font-size:16px}
+ .fpsLow{font-size:14px}
+ .fpsScale{position:absolute;bottom:4px;height:3px;left:42px;right:129px}
+ .fpsScale:after{top:-2px;bottom:-2px}
+ .scaleHint{display:none}
+ .fpsControls{padding:10px;gap:6px}
+ .fpsModes{padding:3px;gap:1px}
+ .fpsModes button{font-size:12px;padding:7px 10px}
+ .fpsTarget .ico:first-child{display:none}
+ .fpsTarget select{font-size:12px;padding:8px 25px 8px 10px}
+ .fpsTarget .ico:last-child{right:7px}
+ .fpsHead{height:31px;font-size:11px}
+ .fpsMethod{margin:11px 3px 16px;font-size:12px}
+}
+@media(max-width:380px){
+ header nav button{font-size:11px;padding-inline:1px}
+ header nav{gap:6px}
+ .fpsModes button{padding-inline:7px}
+ .fpsTitle{font-size:11px}
+ .fpsTitle i{width:21px}
+ .fpsScale{left:37px}
+ .fpsHero,.fpsSources{padding:12px}
+}
+@media(max-width:340px){header nav button{font-size:10px}header nav{gap:4px}header .actions .outline{width:22px}}
 </style><link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzNiAzOCIgd2lkdGg9IjM2IiBoZWlnaHQ9IjM4IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZjlkNDkiIHN0cm9rZS13aWR0aD0iMy4xIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTggMiAzMyAxMC41IDE4IDE5IDMgMTAuNVogTTMgMTAuNVYyN0wxOCAzNiAzMyAyN1YxMC41TTE4IDE5VjM2Ii8+PHBhdGggZD0ibTEwLjUgMTV2Ny42bDcuNSA0LjUgNy41LTQuNVYxNSIgc3Ryb2tlLXdpZHRoPSIyLjgiLz48L3N2Zz4="></head><body><header>
  <button class="brand" data-act="design" aria-label="PC Lab. Мастерская">
  <svg viewBox="0 0 36 38" width="36" height="38" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linejoin="round"><path d="M18 2 33 10.5 18 19 3 10.5Z M3 10.5V27L18 36 33 27V10.5M18 19V36"/><path d="m10.5 15v7.6l7.5 4.5 7.5-4.5V15" stroke-width="2.8"/></svg>
  <span>PC<span>Lab</span></span></button>
- <nav><button data-act="design" id="design" class="active"><i data-i="Box"></i>Мастерская</button><button data-act="manual" id="manual"><i data-i="Wrench"></i>Сборка</button><button data-act="boot" id="boot"><i data-i="Power"></i><span>Пробный запуск</span></button></nav>
+ <nav><button data-act="design" id="design" class="active"><i data-i="Box"></i>Мастерская</button><button data-act="manual" id="manual"><i data-i="Wrench"></i>Сборка</button><button data-act="boot" id="boot"><i data-i="Power"></i><span>Пробный запуск</span></button><button data-act="fps" id="fps" aria-label="Тесты FPS" aria-controls="fpsPage"><i data-i="Gamepad2"></i><span><span>Тесты </span>FPS</span></button></nav>
  <div class="actions"><label class="moneyPick"><select id="currency" aria-label="Валюта цен"><option value="RUB">RUB</option><option value="USD">USD</option><option value="UZS">UZS</option></select></label><button data-act="rigs" class="outline rigButton" title="Готовые сборки" aria-label="Готовые сборки"><i data-i="PcCase"></i><span>Готовые сборки</span></button><button class="outline actionRef" data-act="gallery" aria-label="Библиотека 3D" title="Библиотека 3D"><i data-i="Boxes"></i><span>3D-модели</span></button><button data-act="library" class="outline"><i data-i="FolderOpen"></i><span>Мои сборки</span></button><button data-act="help" class="icon" aria-label="Помощь" title="Как пользоваться"><i data-i="CircleHelp"></i></button></div>
 </header>
 <main>
@@ -1069,9 +1210,10 @@ body[data-money=UZS] .rigBottom{flex-wrap:wrap}
  </section>
  <aside id="side"></aside>
 </main>
+<section id="fpsPage" hidden aria-label="Тесты FPS"></section>
 <input id="modelInput" type="file" accept=".glb" hidden><dialog id="modal"></dialog>
 <div id="toast" role="status"></div>
-<div id="siteStart" style="position:fixed;inset:0;background:#191b1c;display:grid;place-content:center;text-align:center;z-index:5000"><strong style="font-size:30px;color:white">PC <span style="color:#ffa75e">Lab</span></strong><p id="siteHint" style="color:#c3c9cb;max-width:360px;padding:14px">Открываем мастерскую…</p><noscript>Для работы нужен JavaScript.</noscript></div><script defer src="./lab.js?v=66adcf5f393f" onerror="document.getElementById('siteHint').textContent='Не удалось загрузить мастерскую. Проверь соединение и обнови страницу.'"></script><!--The MIT License
+<div id="siteStart" style="position:fixed;inset:0;background:#191b1c;display:grid;place-content:center;text-align:center;z-index:5000"><strong style="font-size:30px;color:white">PC <span style="color:#ffa75e">Lab</span></strong><p id="siteHint" style="color:#c3c9cb;max-width:360px;padding:14px">Открываем мастерскую…</p><noscript>Для работы нужен JavaScript.</noscript></div><script defer src="./lab.js?v=f1af26a5aa1f" onerror="document.getElementById('siteHint').textContent='Не удалось загрузить мастерскую. Проверь соединение и обнови страницу.'"></script><!--The MIT License
 
 Copyright © 2010-2025 three.js authors
 
